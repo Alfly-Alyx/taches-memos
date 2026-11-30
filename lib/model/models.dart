@@ -1,0 +1,196 @@
+/// Modèle de données de l'application.
+///
+/// Tâches et mémos partagent une même structure ([Item]) distinguée par
+/// [ItemKind]. Cela rend la transformation mémo ↔ tâche triviale et sans
+/// perte. Chaque enregistrement porte un identifiant UUID, une date de
+/// modification et l'identifiant de l'appareil auteur, en vue de la
+/// synchronisation par fichiers (étape 2).
+library;
+
+enum ItemKind {
+  task,
+  memo;
+
+  ItemKind get other => this == task ? memo : task;
+
+  String get label => this == task ? 'Tâche' : 'Mémo';
+}
+
+/// Importance d'une tâche. Affichée par du texte, jamais par une couleur.
+enum Importance {
+  none(0, ''),
+  low(1, 'Basse'),
+  normal(2, 'Normale'),
+  high(3, 'Haute');
+
+  const Importance(this.value, this.label);
+  final int value;
+  final String label;
+
+  static Importance fromValue(int? v) =>
+      Importance.values.firstWhere((e) => e.value == v, orElse: () => none);
+}
+
+class TaskList {
+  TaskList({
+    required this.id,
+    required this.name,
+    required this.position,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deleted = false,
+  });
+
+  final String id;
+  String name;
+  int position;
+  final int createdAt;
+  int updatedAt;
+  String updatedBy;
+  bool deleted;
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'name': name,
+    'position': position,
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+    'updated_by': updatedBy,
+    'deleted': deleted ? 1 : 0,
+  };
+
+  factory TaskList.fromMap(Map<String, Object?> m) => TaskList(
+    id: m['id'] as String,
+    name: m['name'] as String,
+    position: m['position'] as int,
+    createdAt: m['created_at'] as int,
+    updatedAt: m['updated_at'] as int,
+    updatedBy: m['updated_by'] as String,
+    deleted: (m['deleted'] as int) == 1,
+  );
+}
+
+class Item {
+  Item({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.listId,
+    this.body = '',
+    this.done = false,
+    this.dueDate,
+    this.importance = Importance.none,
+    this.estimateMinutes,
+    this.position = 0,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.completedAt,
+    this.deleted = false,
+  });
+
+  final String id;
+  ItemKind kind;
+  String? listId;
+  String title;
+  String body;
+  bool done;
+
+  /// Échéance, au format AAAA-MM-JJ (date locale, sans heure).
+  String? dueDate;
+  Importance importance;
+  int? estimateMinutes;
+  int position;
+  final int createdAt;
+  int updatedAt;
+  String updatedBy;
+  int? completedAt;
+  bool deleted;
+
+  bool get isTask => kind == ItemKind.task;
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'kind': kind.name,
+    'list_id': listId,
+    'title': title,
+    'body': body,
+    'done': done ? 1 : 0,
+    'due_date': dueDate,
+    'importance': importance.value,
+    'estimate_minutes': estimateMinutes,
+    'position': position,
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+    'updated_by': updatedBy,
+    'completed_at': completedAt,
+    'deleted': deleted ? 1 : 0,
+  };
+
+  factory Item.fromMap(Map<String, Object?> m) => Item(
+    id: m['id'] as String,
+    kind: ItemKind.values.byName(m['kind'] as String),
+    listId: m['list_id'] as String?,
+    title: m['title'] as String,
+    body: (m['body'] as String?) ?? '',
+    done: (m['done'] as int) == 1,
+    dueDate: m['due_date'] as String?,
+    importance: Importance.fromValue(m['importance'] as int?),
+    estimateMinutes: m['estimate_minutes'] as int?,
+    position: m['position'] as int,
+    createdAt: m['created_at'] as int,
+    updatedAt: m['updated_at'] as int,
+    updatedBy: m['updated_by'] as String,
+    completedAt: m['completed_at'] as int?,
+    deleted: (m['deleted'] as int) == 1,
+  );
+}
+
+/// Lien non orienté entre deux éléments (tâche ↔ mémo, plusieurs-à-plusieurs).
+///
+/// Les deux identifiants sont stockés triés ([aId] < [bId]) pour qu'un même
+/// lien n'existe qu'une fois, quel que soit le sens de création.
+class Link {
+  Link({
+    required this.id,
+    required this.aId,
+    required this.bId,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deleted = false,
+  });
+
+  final String id;
+  final String aId;
+  final String bId;
+  final int createdAt;
+  int updatedAt;
+  String updatedBy;
+  bool deleted;
+
+  bool involves(String itemId) => aId == itemId || bId == itemId;
+
+  String otherThan(String itemId) => aId == itemId ? bId : aId;
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'a_id': aId,
+    'b_id': bId,
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+    'updated_by': updatedBy,
+    'deleted': deleted ? 1 : 0,
+  };
+
+  factory Link.fromMap(Map<String, Object?> m) => Link(
+    id: m['id'] as String,
+    aId: m['a_id'] as String,
+    bId: m['b_id'] as String,
+    createdAt: m['created_at'] as int,
+    updatedAt: m['updated_at'] as int,
+    updatedBy: m['updated_by'] as String,
+    deleted: (m['deleted'] as int) == 1,
+  );
+}
