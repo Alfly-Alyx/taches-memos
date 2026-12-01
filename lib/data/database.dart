@@ -13,10 +13,16 @@ class AppDatabase {
 
   final Database _db;
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
 
   /// Tables synchronisées, dans l'ordre d'application.
-  static const syncedTables = ['lists', 'items', 'links', 'deps'];
+  static const syncedTables = [
+    'lists',
+    'items',
+    'links',
+    'deps',
+    'suggestions',
+  ];
 
   static Future<AppDatabase> open(
     DatabaseFactory factory,
@@ -88,7 +94,20 @@ class AppDatabase {
     batch.execute('CREATE INDEX idx_links_b ON links(b_id)');
     await batch.commit(noResult: true);
     await _createDeps(db);
+    await _createSuggestions(db);
   }
+
+  /// Version 4 : suggestions d'IA (synchronisées entre appareils).
+  static Future<void> _createSuggestions(Database db) => db.execute('''
+      CREATE TABLE suggestions (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        dirty INTEGER NOT NULL DEFAULT 1
+      )''');
 
   /// Version 3 : dépendances entre tâches.
   static Future<void> _createDeps(Database db) async {
@@ -118,6 +137,7 @@ class AppDatabase {
       }
     }
     if (from < 3) await _createDeps(db);
+    if (from < 4) await _createSuggestions(db);
   }
 
   /// Identifiant de cet appareil, créé au premier lancement.
@@ -156,6 +176,12 @@ class AppDatabase {
       (await _db.query('deps')).map(Dependency.fromMap).toList();
 
   Future<void> saveDep(Dependency d) => _upsert('deps', d.toMap());
+
+  Future<List<StoredSuggestion>> allSuggestions() async =>
+      (await _db.query('suggestions')).map(StoredSuggestion.fromMap).toList();
+
+  Future<void> saveSuggestion(StoredSuggestion s) =>
+      _upsert('suggestions', s.toMap());
 
   /// Écriture locale : l'enregistrement est marqué à envoyer.
   Future<void> _upsert(String table, Map<String, Object?> row) => _db.insert(

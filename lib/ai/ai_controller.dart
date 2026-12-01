@@ -90,8 +90,6 @@ class AiController extends ChangeNotifier {
   bool busy = false;
   String? lastError;
 
-  /// Suggestions calculées en tâche de fond, par identifiant de tâche.
-  final Map<String, TaskSuggestion> pending = {};
   final Set<String> _seen = {};
   final List<String> _queue = [];
   bool _draining = false;
@@ -110,6 +108,25 @@ class AiController extends ChangeNotifier {
 
   bool get hasModel => _engine != null;
 
+  /// Suggestion en attente pour une tâche : calculée ici ou sur un autre
+  /// appareil (par exemple le PC), puis reçue par la synchronisation.
+  TaskSuggestion? suggestionFor(String taskId) {
+    final raw = state.suggestionFor(taskId);
+    if (raw == null) return null;
+    try {
+      final s = TaskSuggestion.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+      return s.isEmpty ? null : s;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Enregistre une suggestion (synchronisée avec les autres appareils).
+  Future<void> storeSuggestion(String taskId, TaskSuggestion s) =>
+      state.saveSuggestion(taskId, s.isEmpty ? null : jsonEncode(s.toJson()));
+
   Future<void> init() async {
     final raw = await db.getMeta('ai_config');
     if (raw != null) {
@@ -121,11 +138,15 @@ class AiController extends ChangeNotifier {
         lastError = '$e';
       }
     }
-    // Les tâches déjà présentes ne sont pas analysées en masse au démarrage.
+    // Les tâches antérieures à la mise en service de l'IA ne sont pas
+    // analysées en masse. Celles créées depuis (y compris sur un autre
+    // appareil, reçues par la synchronisation) le sont.
+    final since = int.tryParse(await db.getMeta('ai_since') ?? '');
     for (final t in state.openTasks) {
-      _seen.add(t.id);
+      if (since == null || t.createdAt < since) _seen.add(t.id);
     }
     notifyListeners();
+    _onState();
   }
 
   /// Enregistre de nouveaux réglages (et vérifie le moteur si [check]).
@@ -135,6 +156,12 @@ class AiController extends ChangeNotifier {
       await run((_) async => _engine!.check());
     }
     await db.setMeta('ai_config', jsonEncode(c.toJson()));
+    if (c.mode != AiMode.none && await db.getMeta('ai_since') == null) {
+      await db.setMeta('ai_since', '${DateTime.now().millisecondsSinceEpoch}');
+      for (final t in state.openTasks) {
+        _seen.add(t.id);
+      }
+    }
     notifyListeners();
   }
 
@@ -144,7 +171,6 @@ class AiController extends ChangeNotifier {
     _engine = c.mode == AiMode.none ? null : _engineFactory(c);
     assistant = Assistant(_engine);
     lastError = null;
-    pending.clear();
   }
 
   /// Exécute une action d'IA demandée par l'utilisateur. Toujours autorisée,
@@ -182,6 +208,7 @@ class AiController extends ChangeNotifier {
     if (!backgroundEnabled || !config.autoSuggest || _engine == null) return;
     for (final t in state.openTasks) {
       if (_seen.add(t.id) &&
+          !state.hasSuggestionRecord(t.id) &&
           (t.dueDate == null ||
               t.importance == Importance.none ||
               t.estimateMinutes == null)) {
@@ -219,16 +246,14 @@ class AiController extends ChangeNotifier {
         final id = _queue.removeAt(0);
         final task = state.itemById(id);
         if (task == null || !task.isTask || task.done) continue;
+        if (state.hasSuggestionRecord(id)) continue;
         try {
           final s = await assistant.suggest(
             task,
             state.openTasks,
             DateTime.now(),
           );
-          if (!s.isEmpty) {
-            pending[id] = s;
-            notifyListeners();
-          }
+          await storeSuggestion(id, s);
         } catch (e) {
           lastError = e is AiException ? e.message : '$e';
           notifyListeners();
@@ -263,14 +288,11 @@ class AiController extends ChangeNotifier {
         if (other != null) await state.addDependency(task, other);
       }
     }
-    pending.remove(task.id);
-    notifyListeners();
+    await state.clearSuggestion(task.id);
   }
 
-  void dismissSuggestion(String taskId) {
-    pending.remove(taskId);
-    notifyListeners();
-  }
+  Future<void> dismissSuggestion(String taskId) =>
+      state.clearSuggestion(taskId);
 
   /// Teste si un fichier existe (pour l'écran de réglages).
   static bool fileExists(String path) =>

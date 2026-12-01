@@ -5,8 +5,9 @@ simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA locale**
 (aucune donnée envoyée à un service d'IA en ligne) et une synchronisation par
 fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
-> État : étapes 1 à 4 terminées (base, synchronisation SFTP chiffrée,
-> import, IA locale sur PC), avec économie d'énergie. Voir la
+> État : étapes 1 à 5 terminées (base, synchronisation SFTP chiffrée,
+> import, IA locale sur PC, IA partagée avec Android), avec économie
+> d'énergie. Voir la
 > [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
 
 | Téléphone | Détail et IA | Compte | PC |
@@ -77,6 +78,19 @@ un PC de la maison). Seules les adresses locales sont acceptées
 
 L'application lance le modèle à la demande et le décharge après
 inactivité (voir [Énergie](#énergie)).
+
+Sur **Android** :
+
+- Les suggestions calculées par le PC pour les nouvelles tâches (y compris
+  celles créées sur le téléphone) sont synchronisées et s'affichent sur le
+  téléphone. Appliquées ou ignorées d'un côté, elles disparaissent de
+  l'autre.
+- Mode « Serveur local » : le téléphone peut interroger le `llama-server`
+  d'un PC de la maison (lancé avec `--host 0.0.0.0`) pour Reformuler,
+  Scinder, Fusionner ou demander une suggestion.
+- Sans l'un ni l'autre, les règles simples restent actives.
+- Pas encore de modèle directement sur le téléphone (voir la feuille de
+  route).
 
 ## Énergie
 
