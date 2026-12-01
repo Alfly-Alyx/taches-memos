@@ -75,7 +75,7 @@ class ItemTile extends StatelessWidget {
     final meta = _metadata(
       state.linkCount(item),
       state,
-      hasSuggestion: AiScope.of(context).pending.containsKey(item.id),
+      hasSuggestion: AiScope.of(context).suggestionFor(item.id) != null,
     );
 
     final tile = ListTile(

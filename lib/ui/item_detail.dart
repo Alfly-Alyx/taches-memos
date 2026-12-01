@@ -433,7 +433,7 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
       final s = await ai.run(
         (a) => a.suggest(widget.task, state.openTasks, DateTime.now()),
       );
-      ai.pending[widget.task.id] = s;
+      await ai.storeSuggestion(widget.task.id, s);
       if (s.isEmpty) _error = 'Aucune suggestion.';
     } catch (e) {
       _error = '$e';
@@ -448,7 +448,7 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final task = widget.task;
-    final s = ai.pending[task.id];
+    final s = ai.suggestionFor(task.id);
     final chips = <Widget>[];
     if (s != null) {
       if (s.dueDate != null) {

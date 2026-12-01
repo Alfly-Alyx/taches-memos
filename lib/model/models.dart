@@ -274,3 +274,55 @@ class Dependency {
     deleted: (m['deleted'] as int) == 1,
   );
 }
+
+/// Suggestion d'IA enregistrée pour une tâche (une au plus par tâche :
+/// l'identifiant est celui de la tâche).
+///
+/// Synchronisée : une suggestion calculée sur le PC s'affiche sur le
+/// téléphone. `deleted` vaut vrai une fois la suggestion appliquée, ignorée
+/// ou vide ; la tâche n'est alors plus analysée automatiquement.
+class StoredSuggestion {
+  StoredSuggestion({
+    required this.id,
+    required this.data,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deleted = false,
+  });
+
+  /// Identifiant de la tâche.
+  final String id;
+
+  /// Contenu de la suggestion, en JSON.
+  String data;
+  final int createdAt;
+  int updatedAt;
+  String updatedBy;
+  bool deleted;
+
+  void copyFrom(StoredSuggestion o) {
+    data = o.data;
+    updatedAt = o.updatedAt;
+    updatedBy = o.updatedBy;
+    deleted = o.deleted;
+  }
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'data': data,
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+    'updated_by': updatedBy,
+    'deleted': deleted ? 1 : 0,
+  };
+
+  factory StoredSuggestion.fromMap(Map<String, Object?> m) => StoredSuggestion(
+    id: m['id'] as String,
+    data: m['data'] as String,
+    createdAt: m['created_at'] as int,
+    updatedAt: m['updated_at'] as int,
+    updatedBy: m['updated_by'] as String,
+    deleted: (m['deleted'] as int) == 1,
+  );
+}
