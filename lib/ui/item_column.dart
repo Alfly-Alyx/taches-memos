@@ -10,21 +10,23 @@ import 'theme.dart';
 /// Colonne de tâches ou de mémos : liste des éléments et champ d'ajout.
 ///
 /// Sur téléphone (onglet), le champ d'ajout est en bas. Sur PC
-/// ([showHeader]), la colonne a un en-tête (nom de la liste et date pour
-/// les tâches, « Mémos » pour les mémos) et le champ d'ajout est en haut.
+/// ([showHeader]), la colonne a un en-tête (nom de la liste, date,
+/// bascule Tâches / Mémos) et le champ d'ajout est en haut.
 class ItemColumn extends StatelessWidget {
   const ItemColumn({
     super.key,
     required this.kind,
     this.showHeader = false,
-    this.dragAndDrop = false,
     this.headerTrailing,
+    this.switcher,
   });
 
   final ItemKind kind;
   final bool showHeader;
-  final bool dragAndDrop;
   final Widget? headerTrailing;
+
+  /// Bascule Tâches / Mémos affichée sous le titre (PC).
+  final Widget? switcher;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,7 @@ class ItemColumn extends StatelessWidget {
     final isTask = kind == ItemKind.task;
     final items = isTask ? state.openTasks : state.memos;
     final completed = isTask ? state.completedTasks : const <Item>[];
-    final hPad = showHeader ? (isTask ? 28.0 : 16.0) : 12.0;
+    final hPad = showHeader ? 28.0 : 12.0;
 
     final list = items.isEmpty && completed.isEmpty
         ? _EmptyHint(kind: kind)
@@ -45,7 +47,7 @@ class ItemColumn extends StatelessWidget {
                 ItemTile(
                   key: ValueKey(i.id),
                   item: i,
-                  dragAndDrop: dragAndDrop,
+                  hoverActions: showHeader,
                 ),
               if (completed.isNotEmpty) ...[
                 Align(
@@ -69,7 +71,7 @@ class ItemColumn extends StatelessWidget {
                     ItemTile(
                       key: ValueKey(i.id),
                       item: i,
-                      dragAndDrop: dragAndDrop,
+                      hoverActions: showHeader,
                     ),
               ],
             ],
@@ -93,45 +95,43 @@ class ItemColumn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(hPad, isTask ? 24 : 26, 8, 12),
+          padding: EdgeInsets.fromLTRB(hPad, 24, 8, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: isTask
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            state.selectedListName,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _capitalize(
-                              DateFormat('EEEE d MMMM', 'fr_FR').format(now),
-                            ),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: p.muted,
-                            ),
-                          ),
-                        ],
-                      )
-                    : Text(
-                        'Mémos',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      state.selectedListName,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _capitalize(
+                        DateFormat('EEEE d MMMM', 'fr_FR').format(now),
+                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: p.muted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               if (isTask) const SortMenuButton(),
               ?headerTrailing,
             ],
           ),
         ),
+        if (switcher != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
+            child: Align(alignment: Alignment.centerLeft, child: switcher),
+          ),
         Padding(
           padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 8),
           child: _AddField(kind: kind),

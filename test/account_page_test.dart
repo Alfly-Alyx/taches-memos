@@ -24,8 +24,9 @@ void main() {
 
     await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
     expect(find.text('Non synchronisé'), findsOneWidget);
-
     await tester.tap(find.text('Compte et synchronisation'));
     await tester.pumpAndSettle();
     expect(find.text('Serveur'), findsOneWidget); // SFTP par défaut
@@ -78,6 +79,8 @@ void main() {
     await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ouvrir le menu de navigation'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paramètres'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Compte et synchronisation'));
     await tester.pumpAndSettle();

@@ -61,34 +61,33 @@ void main() {
     expect(find.text('Tâches (2)'), findsOneWidget);
   });
 
-  testWidgets('PC : trois colonnes et lien par glisser-déposer', (
+  testWidgets('PC : tâches ou mémos par bascule, réglages dans Paramètres', (
     tester,
   ) async {
-    final state = await pumpApp(tester, const Size(1400, 900));
+    await pumpApp(tester, const Size(1400, 900));
 
     expect(find.text('Nouvelle liste'), findsOneWidget);
-    expect(find.text('Ajouter une tâche'), findsOneWidget);
-    expect(find.text('Mémos'), findsOneWidget);
-
+    expect(find.text('Paramètres'), findsOneWidget);
+    expect(find.text('Compte et synchronisation'), findsNothing);
     await addVia(tester, ItemKind.task, 'Préparer la réunion');
+    expect(find.text('Tâches (1)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-memo')), findsNothing);
+
+    await tester.tap(find.text('Mémos (0)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Préparer la réunion'), findsNothing);
     await addVia(tester, ItemKind.memo, 'Notes de la réunion');
+    expect(find.text('Mémos (1)'), findsOneWidget);
 
-    final memo = find.text('Notes de la réunion');
-    final task = find.text('Préparer la réunion');
-    final gesture = await tester.startGesture(tester.getCenter(memo));
-    await tester.pump(const Duration(milliseconds: 50));
-    await gesture.moveTo(tester.getCenter(task));
-    await tester.pump();
-    await gesture.up();
+    await tester.tap(find.text('Tâches (1)'));
     await tester.pumpAndSettle();
-
-    final t = state.openTasks.single;
-    expect(state.linkedItems(t).single.title, 'Notes de la réunion');
-
-    // Masquer la colonne des mémos.
-    await tester.tap(find.byTooltip('Masquer les mémos'));
-    await tester.pumpAndSettle();
+    expect(find.text('Préparer la réunion'), findsOneWidget);
     expect(find.text('Notes de la réunion'), findsNothing);
+
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compte et synchronisation'), findsOneWidget);
+    expect(find.text('IA locale'), findsOneWidget);
   });
 
   testWidgets('détail : échéance, importance et lien affichés', (tester) async {

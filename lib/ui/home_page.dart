@@ -5,12 +5,12 @@ import 'app_scope.dart';
 import 'item_column.dart';
 import 'list_sidebar.dart';
 import 'sync_status.dart';
-import 'theme.dart';
 
 /// Largeur à partir de laquelle on affiche la disposition « PC ».
 const desktopBreakpoint = 840.0;
 
-/// Écran principal : deux onglets sur téléphone, colonnes sur PC.
+/// Écran principal : onglets Tâches / Mémos sur téléphone, barre latérale
+/// et bascule Tâches / Mémos sur PC.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -68,8 +68,8 @@ class MobileLayout extends StatelessWidget {
   }
 }
 
-/// PC : listes à gauche, tâches au centre, mémos à droite (repliables).
-/// Glisser un élément sur un élément de l'autre colonne crée un lien.
+/// PC : listes à gauche, puis tâches OU mémos (bascule sous le titre,
+/// comme les onglets du téléphone). Les réglages sont dans « Paramètres ».
 class DesktopLayout extends StatefulWidget {
   const DesktopLayout({super.key});
 
@@ -78,57 +78,50 @@ class DesktopLayout extends StatefulWidget {
 }
 
 class _DesktopLayoutState extends State<DesktopLayout> {
-  bool _memosVisible = true;
+  ItemKind _kind = ItemKind.task;
 
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context);
+    final state = AppScope.of(context);
     return Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(width: 260, child: ListSidebar()),
           Expanded(
-            child: ItemColumn(
-              kind: ItemKind.task,
-              showHeader: true,
-              dragAndDrop: true,
-              headerTrailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: _memosVisible
-                        ? 'Masquer les mémos'
-                        : 'Afficher les mémos',
-                    icon: Icon(
-                      _memosVisible
-                          ? Icons.view_sidebar
-                          : Icons.view_sidebar_outlined,
-                    ),
-                    onPressed: () =>
-                        setState(() => _memosVisible = !_memosVisible),
-                  ),
-                  const SyncButton(),
-                  const SizedBox(width: 12),
-                ],
-              ),
-            ),
-          ),
-          if (_memosVisible)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.sidebar.withValues(alpha: 0.45),
-                border: Border(left: BorderSide(color: p.line)),
-              ),
-              child: const SizedBox(
-                width: 360,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
                 child: ItemColumn(
-                  kind: ItemKind.memo,
+                  key: ValueKey(_kind),
+                  kind: _kind,
                   showHeader: true,
-                  dragAndDrop: true,
+                  headerTrailing: const Padding(
+                    padding: EdgeInsets.only(right: 12),
+                    child: SyncButton(),
+                  ),
+                  switcher: SegmentedButton<ItemKind>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: ItemKind.task,
+                        icon: const Icon(Icons.check_circle_outline),
+                        label: Text('Tâches (${state.openTasks.length})'),
+                      ),
+                      ButtonSegment(
+                        value: ItemKind.memo,
+                        icon: const Icon(Icons.notes),
+                        label: Text('Mémos (${state.memos.length})'),
+                      ),
+                    ],
+                    selected: {_kind},
+                    onSelectionChanged: (s) => setState(() => _kind = s.first),
+                  ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );
