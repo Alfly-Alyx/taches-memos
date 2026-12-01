@@ -135,11 +135,37 @@ Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
 - Les propositions de l'IA sont toujours **présentées pour validation**,
   jamais appliquées sans accord.
 
-## Import
+## Import (étape 3, fait)
 
-- **Texte libre / copier-coller depuis Microsoft To Do** : détection des
-  lignes de tâches (puces, cases, dates), puis propositions de l'IA.
-- **PDF** : extraction du texte sur l'appareil, puis même traitement.
+- **Texte libre / copier-coller depuis Microsoft To Do** : analyse par
+  règles (`lib/import/text_import.dart`, `french_dates.dart`) : puces et
+  cases, titres de section → listes, métadonnées To Do (« Échéance : … »,
+  « Importante »), dates en français, importance, durée. Les paragraphes
+  sans action deviennent des mémos. L'IA (étape 4) pourra affiner.
+- **PDF** : extraction du texte sur l'appareil avec PDFium (`pdfrx`), puis
+  même analyse. Les PDF scannés (sans texte) ne sont pas encore lus.
+- Aperçu modifiable avant l'ajout ; listes existantes réutilisées (même
+  nom, sans tenir compte des majuscules).
+
+## Énergie
+
+Exigence : économiser batterie et ressources sans empêcher l'IA de
+travailler. Les règles sont dans `lib/energy/energy_policy.dart` (testées) ;
+`energy_monitor.dart` suit le premier plan, le secteur, le niveau de
+batterie et le mode économie (`battery_plus`).
+
+| Activité | Règle |
+|---|---|
+| Synchro périodique | Premier plan seulement ; 5 → 10 → 20 → 30 min tant que rien ne change ; 10 → 60 min sur batterie faible. |
+| Synchro après modification | 10 s (60 s sur batterie faible). |
+| Passage en arrière-plan | Envoi des modifications restantes, puis arrêt. |
+| IA à la demande | Toujours autorisée. |
+| IA de fond | En charge, ou au premier plan avec ≥ 40 % et hors mode économie. |
+| Modèle d'IA en mémoire | Déchargé après 2 min d'inactivité (15 min sur secteur). |
+
+L'IA elle-même n'est pas utilisée pour économiser l'énergie : c'est le
+principal consommateur. L'« apprentissage » se limite à l'intervalle de
+synchronisation qui s'adapte à l'activité réelle.
 
 ## Feuille de route
 
@@ -149,8 +175,8 @@ Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
 2. **Synchronisation SFTP chiffrée** (fait) : écran « Compte », journaux,
    fusion, chiffrement. Reste à faire : QR code d'ajout d'appareil,
    instantanés.
-3. **Import** : texte collé, export To Do, PDF ; détection de tâches par
-   règles.
+3. **Import** (fait) : texte collé, copie To Do, PDF ; détection par
+   règles. Économie d'énergie (fait).
 4. **IA locale sur PC** : suggestions (échéance, importance, durée,
    dépendances), détection de tâches, reformuler / fusionner / scinder.
 5. **IA sur Android** : petit modèle ou délégation au PC.

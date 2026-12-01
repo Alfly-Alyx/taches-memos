@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import 'app_scope.dart';
+import 'import_page.dart';
 import 'sync_scope.dart';
 import 'sync_status.dart';
 
@@ -60,6 +61,15 @@ class ListSidebar extends StatelessWidget {
                 openAccountPage(context);
               },
             );
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.download_outlined),
+          title: const Text('Importer'),
+          subtitle: const Text('Texte, To Do, PDF'),
+          onTap: () {
+            onSelected?.call();
+            openImportPage(context);
           },
         ),
         ListTile(

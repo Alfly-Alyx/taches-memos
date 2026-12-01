@@ -1,0 +1,325 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../import/pdf_text.dart';
+import '../import/text_import.dart';
+import '../model/models.dart';
+import 'app_scope.dart';
+import 'format.dart';
+
+void openImportPage(BuildContext context) {
+  Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const ImportPage()));
+}
+
+/// Écran « Importer » : texte collé (notes, Microsoft To Do) ou PDF, analysé
+/// sur l'appareil, puis aperçu modifiable avant l'ajout.
+class ImportPage extends StatefulWidget {
+  const ImportPage({super.key});
+
+  @override
+  State<ImportPage> createState() => _ImportPageState();
+}
+
+class _ImportPageState extends State<ImportPage> {
+  final _text = TextEditingController();
+  List<ImportCandidate>? _candidates;
+  bool _createLists = true;
+  bool _skipDone = true;
+  String? _targetListId;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _targetListId = AppScope.read(context).selectedListId;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _analyze() {
+    final result = parseImportText(_text.text, DateTime.now());
+    for (final c in result) {
+      if (_skipDone && c.done) c.include = false;
+    }
+    setState(() {
+      _candidates = result;
+      _error = result.isEmpty ? 'Aucune tâche ni aucun mémo trouvé.' : null;
+    });
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final t = data?.text ?? '';
+    if (t.isEmpty) return;
+    _text.text = _text.text.isEmpty ? t : '${_text.text}\n$t';
+    _analyze();
+  }
+
+  Future<void> _openPdf() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+      dialogTitle: 'Choisir un PDF',
+    );
+    final path = picked.isEmpty ? null : picked.first.path;
+    if (path == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final text = await extractPdfText(path);
+      if (text.trim().isEmpty) {
+        setState(
+          () => _error =
+              'Ce PDF ne contient pas de texte lisible (document scanné ?).',
+        );
+        return;
+      }
+      _text.text = text;
+      _analyze();
+    } catch (e) {
+      setState(() => _error = 'Lecture du PDF impossible : $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _import() async {
+    final state = AppScope.read(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final n = await state.importCandidates(
+      _candidates!,
+      targetListId: _targetListId,
+      createLists: _createLists,
+    );
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '$n élément${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}',
+        ),
+      ),
+    );
+    navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final candidates = _candidates;
+    final selected = candidates?.where((c) => c.include).length ?? 0;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Importer')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                'Collez des notes, une liste copiée depuis Microsoft To Do, '
+                'ou ouvrez un PDF. Le texte est analysé sur cet appareil ; '
+                'vous vérifiez le résultat avant l\'ajout.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('import-text'),
+                controller: _text,
+                minLines: 5,
+                maxLines: 12,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  hintText:
+                      '- Envoyer le devis avant vendredi\n'
+                      '- Appeler le garage (urgent)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.content_paste),
+                    label: const Text('Coller'),
+                    onPressed: _busy ? null : _paste,
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: const Text('Ouvrir un PDF'),
+                    onPressed: _busy ? null : _openPdf,
+                  ),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.manage_search),
+                    label: const Text('Analyser'),
+                    onPressed: _busy ? null : _analyze,
+                  ),
+                ],
+              ),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(_error!),
+                ),
+              if (candidates != null && candidates.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Divider(),
+                ..._options(candidates),
+                for (final c in candidates)
+                  _CandidateTile(
+                    candidate: c,
+                    onChanged: () => setState(() {}),
+                  ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  key: const ValueKey('import-confirm'),
+                  onPressed: selected == 0 ? null : _import,
+                  child: Text(
+                    'Ajouter $selected élément${selected > 1 ? 's' : ''}',
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _options(List<ImportCandidate> candidates) {
+    final state = AppScope.of(context);
+    final detected = {
+      for (final c in candidates)
+        if (c.listName != null) c.listName!,
+    };
+    final doneCount = candidates.where((c) => c.done).length;
+    return [
+      if (detected.isNotEmpty)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _createLists,
+          title: Text(
+            'Ranger dans les listes détectées : ${detected.join(', ')}',
+          ),
+          subtitle: const Text('Créées si elles n\'existent pas.'),
+          onChanged: (v) => setState(() => _createLists = v ?? true),
+        ),
+      if (doneCount > 0)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _skipDone,
+          title: Text('Ignorer les tâches déjà terminées ($doneCount)'),
+          onChanged: (v) => setState(() {
+            _skipDone = v ?? true;
+            for (final c in candidates.where((c) => c.done)) {
+              c.include = !_skipDone;
+            }
+          }),
+        ),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(
+          detected.isEmpty || !_createLists
+              ? 'Ajouter dans la liste'
+              : 'Éléments sans liste détectée',
+        ),
+        trailing: DropdownButton<String?>(
+          value: state.listById(_targetListId)?.id,
+          underline: const SizedBox.shrink(),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Aucune')),
+            for (final l in state.lists)
+              DropdownMenuItem(value: l.id, child: Text(l.name)),
+          ],
+          onChanged: (v) => setState(() => _targetListId = v),
+        ),
+      ),
+      const Divider(),
+    ];
+  }
+}
+
+class _CandidateTile extends StatelessWidget {
+  const _CandidateTile({required this.candidate, required this.onChanged});
+
+  final ImportCandidate candidate;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = candidate;
+    final meta = <String>[
+      if (c.kind == ItemKind.task && c.done) 'Terminée',
+      if (c.kind == ItemKind.task && c.dueDate != null)
+        formatDue(c.dueDate!, DateTime.now()),
+      if (c.kind == ItemKind.task && c.importance != Importance.none)
+        'Importance ${c.importance.label.toLowerCase()}',
+      if (c.kind == ItemKind.task && c.estimateMinutes != null)
+        formatDuration(c.estimateMinutes!),
+      if (c.listName != null) c.listName!,
+      if (c.body.isNotEmpty) c.body.split('\n').first,
+    ];
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Checkbox(
+        value: c.include,
+        onChanged: (v) {
+          c.include = v ?? false;
+          onChanged();
+        },
+      ),
+      title: Text(c.title),
+      subtitle: meta.isEmpty ? null : Text(meta.join(' · ')),
+      trailing: TextButton.icon(
+        icon: Icon(
+          c.kind == ItemKind.task ? Icons.check_box_outline_blank : Icons.notes,
+        ),
+        label: Text(c.kind.label),
+        onPressed: () {
+          c.kind = c.kind.other;
+          onChanged();
+        },
+      ),
+      onTap: () async {
+        final controller = TextEditingController(text: c.title);
+        final v = await showDialog<String>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Modifier le titre'),
+            content: TextField(controller: controller, autofocus: true),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, controller.text),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        controller.dispose();
+        if (v != null && v.trim().isNotEmpty) {
+          c.title = v.trim();
+          onChanged();
+        }
+      },
+    );
+  }
+}

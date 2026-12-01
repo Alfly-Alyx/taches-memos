@@ -9,6 +9,7 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'data/database.dart';
+import 'energy/energy_monitor.dart';
 import 'state/app_state.dart';
 import 'sync/account.dart';
 import 'sync/sync_controller.dart';
@@ -33,10 +34,13 @@ Future<void> main() async {
   final state = AppState(db);
   await state.load();
 
+  final energy = EnergyMonitor();
+  await energy.start();
   final sync = SyncController(
     db: db,
     state: state,
     secrets: SecureSecretStore(),
+    energy: energy,
   );
   // La première synchronisation se fait en arrière-plan.
   unawaited(sync.init());
