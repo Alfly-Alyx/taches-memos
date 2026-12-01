@@ -203,6 +203,15 @@ Un tag `vX.Y.Z` publie ces fichiers dans une *Release* GitHub.
 Prérequis : [Flutter](https://docs.flutter.dev/get-started/install) 3.50 ou
 plus récent.
 
+Pour compiler sous Windows :
+
+- Visual Studio 2022 (ou ses Build Tools) avec la charge « Développement
+  Desktop en C++ » **et le composant « ATL C++ »**
+  (`Microsoft.VisualStudio.Component.VC.ATL`, exigé par
+  `flutter_secure_storage`) ;
+- le **Mode développeur** de Windows activé (Paramètres › Espace
+  développeurs), nécessaire aux plugins Flutter.
+
 ```sh
 flutter pub get
 flutter test          # tests unitaires et d'interface
