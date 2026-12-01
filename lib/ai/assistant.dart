@@ -1,0 +1,413 @@
+import 'dart:convert';
+
+import '../import/text_import.dart';
+import '../model/models.dart';
+import '../ui/format.dart' show toIsoDate;
+import 'ai_engine.dart';
+
+/// Suggestions pour une tâche. Les champs `null` : pas de proposition.
+class TaskSuggestion {
+  TaskSuggestion({
+    this.dueDate,
+    this.importance,
+    this.estimateMinutes,
+    this.dependsOn = const [],
+    this.reason = '',
+    this.byAi = false,
+  });
+
+  final String? dueDate;
+  final Importance? importance;
+  final int? estimateMinutes;
+
+  /// Identifiants des tâches dont celle-ci devrait dépendre.
+  final List<String> dependsOn;
+  final String reason;
+
+  /// Vrai si la suggestion vient du modèle (sinon des règles).
+  final bool byAi;
+
+  bool get isEmpty =>
+      dueDate == null &&
+      importance == null &&
+      estimateMinutes == null &&
+      dependsOn.isEmpty;
+}
+
+/// Résultat d'une fusion de deux éléments.
+class MergeResult {
+  MergeResult(this.title, this.body);
+  final String title;
+  final String body;
+}
+
+const _weekdays = [
+  'lundi',
+  'mardi',
+  'mercredi',
+  'jeudi',
+  'vendredi',
+  'samedi',
+  'dimanche',
+];
+
+String _todayText(DateTime t) => '${_weekdays[t.weekday - 1]} ${toIsoDate(t)}';
+
+const _system =
+    'Tu es l\'assistant d\'une application de tâches et de mémos. Tu réponds '
+    'en français, brièvement, uniquement au format JSON demandé. Tu ne '
+    'inventes pas d\'information absente du texte.';
+
+/// Fonctions d'IA de l'application. Sans moteur ([engine] `null`), elles
+/// se replient sur les règles quand c'est possible.
+///
+/// Toutes les réponses du modèle sont vérifiées (format des dates, bornes,
+/// identifiants connus) avant d'être proposées ; rien n'est appliqué sans
+/// l'accord de l'utilisateur.
+class Assistant {
+  Assistant(this.engine);
+
+  final AiEngine? engine;
+
+  bool get hasModel => engine != null;
+
+  // ------------------------------------------------------------ Suggestions
+
+  static const _suggestSchema = {
+    'type': 'object',
+    'properties': {
+      'echeance': {
+        'type': ['string', 'null'],
+        'pattern': r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+      },
+      'importance': {
+        'type': 'string',
+        'enum': ['aucune', 'basse', 'normale', 'haute'],
+      },
+      'duree_minutes': {
+        'type': ['integer', 'null'],
+        'minimum': 5,
+        'maximum': 480,
+      },
+      'depend_de': {
+        'type': 'array',
+        'items': {'type': 'integer', 'minimum': 1, 'maximum': 99},
+        'maxItems': 5,
+      },
+      'raison': {'type': 'string', 'maxLength': 160},
+    },
+    'required': [
+      'echeance',
+      'importance',
+      'duree_minutes',
+      'depend_de',
+      'raison',
+    ],
+  };
+
+  /// Propose échéance, importance, durée et dépendances pour [task], parmi
+  /// les tâches ouvertes [others].
+  Future<TaskSuggestion> suggest(
+    Item task,
+    List<Item> others,
+    DateTime today,
+  ) async {
+    final rules = parseTaskHints(task.title, today);
+    final ruleSuggestion = TaskSuggestion(
+      dueDate: task.dueDate == null ? rules.dueDate : null,
+      importance:
+          task.importance == Importance.none &&
+              rules.importance != Importance.none
+          ? rules.importance
+          : null,
+      estimateMinutes: task.estimateMinutes == null
+          ? rules.estimateMinutes
+          : null,
+      reason: 'Indices trouvés dans le titre.',
+    );
+    final e = engine;
+    if (e == null) return ruleSuggestion;
+
+    final candidates = others
+        .where((o) => o.id != task.id && o.isTask && !o.done)
+        .take(30)
+        .toList();
+    final list = StringBuffer();
+    for (var i = 0; i < candidates.length; i++) {
+      list.writeln('${i + 1}. ${candidates[i].title}');
+    }
+    final prompt =
+        '''
+Aujourd'hui : ${_todayText(today)}.
+Tâche : « ${task.title} »
+${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}
+Autres tâches en cours :
+${list.isEmpty ? '(aucune)' : list}
+Propose :
+- echeance : date limite raisonnable (AAAA-MM-JJ) seulement si le texte en donne une ou si l'urgence est évidente, sinon null ;
+- importance : aucune, basse, normale ou haute ;
+- duree_minutes : temps de travail estimé, entre 5 et 480 ;
+- depend_de : numéros des autres tâches qui doivent être terminées avant celle-ci (souvent aucune) ;
+- raison : une phrase courte.''';
+    final raw = await e.complete(
+      system: _system,
+      user: prompt,
+      jsonSchema: _suggestSchema,
+      maxTokens: 400,
+    );
+    final j = _decode(raw);
+    String? due = _validDate(j['echeance'], today);
+    final imp = switch (j['importance']) {
+      'basse' => Importance.low,
+      'normale' => Importance.normal,
+      'haute' => Importance.high,
+      _ => null,
+    };
+    var minutes = j['duree_minutes'] is int ? j['duree_minutes'] as int : null;
+    if (minutes != null && (minutes < 5 || minutes > 480)) minutes = null;
+    final deps = <String>{};
+    for (final n in (j['depend_de'] as List? ?? const [])) {
+      if (n is int && n >= 1 && n <= candidates.length) {
+        deps.add(candidates[n - 1].id);
+      }
+    }
+    // Les indices explicites du titre l'emportent sur le modèle.
+    due = rules.dueDate ?? due;
+    return TaskSuggestion(
+      dueDate: task.dueDate == null ? due : null,
+      importance: task.importance == Importance.none ? imp : null,
+      estimateMinutes: task.estimateMinutes == null
+          ? (rules.estimateMinutes ?? minutes)
+          : null,
+      dependsOn: deps.toList(),
+      reason: (j['raison'] as String? ?? '').trim(),
+      byAi: true,
+    );
+  }
+
+  // -------------------------------------------------------------- Détection
+
+  static const _detectSchema = {
+    'type': 'object',
+    'properties': {
+      'elements': {
+        'type': 'array',
+        'maxItems': 30,
+        'items': {
+          'type': 'object',
+          'properties': {
+            'type': {
+              'type': 'string',
+              'enum': ['tache', 'memo'],
+            },
+            'titre': {'type': 'string', 'maxLength': 120},
+            'texte': {'type': 'string', 'maxLength': 400},
+            'echeance': {
+              'type': ['string', 'null'],
+              'pattern': r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+            },
+            'importance': {
+              'type': 'string',
+              'enum': ['aucune', 'basse', 'normale', 'haute'],
+            },
+            'liste': {
+              'type': ['string', 'null'],
+              'maxLength': 60,
+            },
+          },
+          'required': [
+            'type',
+            'titre',
+            'texte',
+            'echeance',
+            'importance',
+            'liste',
+          ],
+        },
+      },
+    },
+    'required': ['elements'],
+  };
+
+  /// Repère tâches et mémos dans un texte libre. Sans modèle : règles.
+  Future<List<ImportCandidate>> detect(String text, DateTime today) async {
+    final e = engine;
+    if (e == null || text.trim().isEmpty) return parseImportText(text, today);
+    final prompt =
+        '''
+Aujourd'hui : ${_todayText(today)}.
+Repère dans le texte ci-dessous les tâches à faire (une action par tâche, titre court commençant par un verbe) et les informations à garder (mémos).
+Échéance : AAAA-MM-JJ seulement si le texte l'indique, sinon null. Liste : nom de la section si le texte en a, sinon null.
+
+Texte :
+"""
+${_clip(text, 6000)}
+"""''';
+    final raw = await e.complete(
+      system: _system,
+      user: prompt,
+      jsonSchema: _detectSchema,
+      maxTokens: 4000,
+    );
+    final j = _decode(raw);
+    final result = <ImportCandidate>[];
+    for (final el in (j['elements'] as List? ?? const [])) {
+      if (el is! Map) continue;
+      final title = (el['titre'] as String? ?? '').trim();
+      if (title.isEmpty) continue;
+      final isTask = el['type'] != 'memo';
+      final hints = parseTaskHints(title, today);
+      result.add(
+        ImportCandidate(
+          title: _clip(title, 200),
+          kind: isTask ? ItemKind.task : ItemKind.memo,
+          body: (el['texte'] as String? ?? '').trim(),
+          dueDate: isTask
+              ? (_validDate(el['echeance'], today) ?? hints.dueDate)
+              : null,
+          importance: isTask
+              ? switch (el['importance']) {
+                  'basse' => Importance.low,
+                  'normale' => Importance.normal,
+                  'haute' => Importance.high,
+                  _ => hints.importance,
+                }
+              : Importance.none,
+          estimateMinutes: isTask ? hints.estimateMinutes : null,
+          listName: (el['liste'] as String?)?.trim().isEmpty ?? true
+              ? null
+              : (el['liste'] as String).trim(),
+        ),
+      );
+    }
+    return result.isEmpty ? parseImportText(text, today) : result;
+  }
+
+  // ------------------------------------------- Reformuler, scinder, fusionner
+
+  void _requireModel() {
+    if (engine == null) {
+      throw AiException(
+        'Cette fonction demande un modèle d\'IA. Configurez-le dans '
+        '« IA locale ».',
+      );
+    }
+  }
+
+  /// Propose un titre plus clair (verbe d'action, court).
+  Future<String> rephrase(Item item) async {
+    _requireModel();
+    final raw = await engine!.complete(
+      system: _system,
+      user:
+          'Reformule ce ${item.isTask ? 'titre de tâche' : 'titre de mémo'} '
+          'pour qu\'il soit clair et court (moins de 80 caractères'
+          '${item.isTask ? ', commençant par un verbe à l\'infinitif' : ''}). '
+          'Garde le sens et les noms propres.\n'
+          'Titre : « ${item.title} »\n'
+          '${item.body.trim().isEmpty ? '' : 'Contexte : ${_clip(item.body, 500)}\n'}',
+      jsonSchema: const {
+        'type': 'object',
+        'properties': {
+          'titre': {'type': 'string', 'maxLength': 100},
+        },
+        'required': ['titre'],
+      },
+      maxTokens: 160,
+    );
+    final t = (_decode(raw)['titre'] as String? ?? '').trim();
+    if (t.isEmpty) throw AiException('Le modèle n\'a pas proposé de titre.');
+    return _clip(t, 200);
+  }
+
+  /// Découpe une tâche en sous-tâches (2 à 8).
+  Future<List<String>> split(Item task) async {
+    _requireModel();
+    final raw = await engine!.complete(
+      system: _system,
+      user:
+          'Découpe cette tâche en 2 à 6 étapes concrètes, dans l\'ordre, '
+          'chacune avec un titre court commençant par un verbe.\n'
+          'Tâche : « ${task.title} »\n'
+          '${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 800)}\n'}',
+      jsonSchema: const {
+        'type': 'object',
+        'properties': {
+          'etapes': {
+            'type': 'array',
+            'items': {'type': 'string', 'maxLength': 100},
+            'minItems': 2,
+            'maxItems': 6,
+          },
+        },
+        'required': ['etapes'],
+      },
+      maxTokens: 800,
+    );
+    final steps = [
+      for (final s in (_decode(raw)['etapes'] as List? ?? const []))
+        if (s is String && s.trim().isNotEmpty) _clip(s.trim(), 200),
+    ];
+    if (steps.length < 2) {
+      throw AiException('Le modèle n\'a pas proposé de découpage.');
+    }
+    return steps.take(8).toList();
+  }
+
+  /// Fusionne deux éléments en un seul (titre et texte).
+  Future<MergeResult> merge(Item a, Item b) async {
+    _requireModel();
+    final raw = await engine!.complete(
+      system: _system,
+      user:
+          'Fusionne ces deux éléments en un seul, sans perdre d\'information.\n'
+          '1. « ${a.title} »${a.body.trim().isEmpty ? '' : ' — ${_clip(a.body, 600)}'}\n'
+          '2. « ${b.title} »${b.body.trim().isEmpty ? '' : ' — ${_clip(b.body, 600)}'}\n'
+          'Donne un titre court et un texte qui reprend les détails.',
+      jsonSchema: const {
+        'type': 'object',
+        'properties': {
+          'titre': {'type': 'string', 'maxLength': 100},
+          'texte': {'type': 'string', 'maxLength': 1200},
+        },
+        'required': ['titre', 'texte'],
+      },
+      maxTokens: 1000,
+    );
+    final j = _decode(raw);
+    final title = (j['titre'] as String? ?? '').trim();
+    if (title.isEmpty) {
+      throw AiException('Le modèle n\'a pas proposé de fusion.');
+    }
+    return MergeResult(_clip(title, 200), (j['texte'] as String? ?? '').trim());
+  }
+
+  // ------------------------------------------------------------------ Outils
+
+  static Map<String, dynamic> _decode(String raw) {
+    var s = raw.trim();
+    // Certains modèles entourent le JSON de ```json … ```.
+    final fence = RegExp(r'^```(?:json)?\s*([\s\S]*?)\s*```$').firstMatch(s);
+    if (fence != null) s = fence[1]!;
+    try {
+      final v = jsonDecode(s);
+      if (v is Map<String, dynamic>) return v;
+    } catch (_) {}
+    throw AiException('Réponse du modèle illisible.');
+  }
+
+  /// Date AAAA-MM-JJ plausible (pas plus de 2 ans avant/après), sinon null.
+  static String? _validDate(Object? v, DateTime today) {
+    if (v is! String) return null;
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(v.trim());
+    if (m == null) return null;
+    final y = int.parse(m[1]!), mo = int.parse(m[2]!), d = int.parse(m[3]!);
+    final dt = DateTime(y, mo, d);
+    if (dt.month != mo || dt.day != d) return null;
+    if ((dt.difference(today).inDays).abs() > 730) return null;
+    return toIsoDate(dt);
+  }
+
+  static String _clip(String s, int max) =>
+      s.length <= max ? s : '${s.substring(0, max)}…';
+}

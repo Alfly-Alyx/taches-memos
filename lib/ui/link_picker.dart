@@ -5,31 +5,57 @@ import 'app_scope.dart';
 
 /// Fenêtre de recherche pour choisir l'élément à lier à [item].
 Future<Item?> showLinkPicker(BuildContext context, Item item) {
-  return showDialog<Item>(
-    context: context,
-    builder: (_) => _LinkPickerDialog(item: item),
+  final state = AppScope.read(context);
+  final wantMemo = item.kind == ItemKind.task;
+  return showItemPicker(
+    context,
+    title: wantMemo ? 'Lier à un mémo' : 'Lier à une tâche',
+    emptyText: wantMemo ? 'Aucun mémo à lier' : 'Aucune tâche à lier',
+    candidates: (q) => state.linkCandidates(item, q),
   );
 }
 
-class _LinkPickerDialog extends StatefulWidget {
-  const _LinkPickerDialog({required this.item});
-
-  final Item item;
-
-  @override
-  State<_LinkPickerDialog> createState() => _LinkPickerDialogState();
+/// Fenêtre de recherche générique parmi des éléments.
+Future<Item?> showItemPicker(
+  BuildContext context, {
+  required String title,
+  required String emptyText,
+  required List<Item> Function(String query) candidates,
+}) {
+  return showDialog<Item>(
+    context: context,
+    builder: (_) => _ItemPickerDialog(
+      title: title,
+      emptyText: emptyText,
+      candidates: candidates,
+    ),
+  );
 }
 
-class _LinkPickerDialogState extends State<_LinkPickerDialog> {
+class _ItemPickerDialog extends StatefulWidget {
+  const _ItemPickerDialog({
+    required this.title,
+    required this.emptyText,
+    required this.candidates,
+  });
+
+  final String title;
+  final String emptyText;
+  final List<Item> Function(String query) candidates;
+
+  @override
+  State<_ItemPickerDialog> createState() => _ItemPickerDialogState();
+}
+
+class _ItemPickerDialogState extends State<_ItemPickerDialog> {
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final candidates = state.linkCandidates(widget.item, _query);
-    final wantMemo = widget.item.kind == ItemKind.task;
+    final candidates = widget.candidates(_query);
     return AlertDialog(
-      title: Text(wantMemo ? 'Lier à un mémo' : 'Lier à une tâche'),
+      title: Text(widget.title),
       contentPadding: const EdgeInsets.fromLTRB(0, 16, 0, 0),
       content: SizedBox(
         width: 420,
@@ -50,11 +76,7 @@ class _LinkPickerDialogState extends State<_LinkPickerDialog> {
             const SizedBox(height: 8),
             Expanded(
               child: candidates.isEmpty
-                  ? Center(
-                      child: Text(
-                        wantMemo ? 'Aucun mémo à lier' : 'Aucune tâche à lier',
-                      ),
-                    )
+                  ? Center(child: Text(widget.emptyText))
                   : ListView.builder(
                       itemCount: candidates.length,
                       itemBuilder: (_, i) {

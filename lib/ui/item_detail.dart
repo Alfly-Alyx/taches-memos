@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import '../state/app_state.dart';
+import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'format.dart';
 import 'item_actions.dart';
+import 'link_picker.dart';
 
 /// Ouvre le détail d'un élément : page entière sur téléphone, fenêtre sur PC.
 Future<void> openItem(BuildContext context, Item item) {
@@ -140,6 +142,14 @@ class _ItemDetailState extends State<ItemDetail> {
             keyboardType: TextInputType.multiline,
             onChanged: (_) => _scheduleSave(),
           ),
+          if (isTask && !item.done) ...[
+            const SizedBox(height: 16),
+            _SuggestionSection(task: item),
+          ],
+          if (isTask) ...[
+            const SizedBox(height: 24),
+            _DependencySection(task: item),
+          ],
           const SizedBox(height: 24),
           _LinkedSection(item: item, linked: linked),
         ],
@@ -314,6 +324,259 @@ class _LinkedSection extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Section « Dépend de » : tâches à terminer avant celle-ci.
+class _DependencySection extends StatelessWidget {
+  const _DependencySection({required this.task});
+
+  final Item task;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final deps = state.dependenciesOf(task);
+    final dependents = state.dependentsOf(task);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Dépend de (${deps.length})',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.account_tree_outlined),
+              label: const Text('Ajouter'),
+              onPressed: () async {
+                final other = await showItemPicker(
+                  context,
+                  title: 'Cette tâche dépend de…',
+                  emptyText: 'Aucune tâche disponible',
+                  candidates: (q) => state.dependencyCandidates(task, q),
+                );
+                if (other != null) await state.addDependency(task, other);
+              },
+            ),
+          ],
+        ),
+        if (deps.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Aucune. Une tâche qui dépend d\'une autre non terminée passe '
+              'après les autres dans le tri par priorité.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        for (final d in deps)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              d.done ? Icons.check_box_outlined : Icons.check_box_outline_blank,
+            ),
+            title: Text(
+              d.title,
+              style: d.done
+                  ? const TextStyle(decoration: TextDecoration.lineThrough)
+                  : null,
+            ),
+            onTap: () => openItem(context, d),
+            trailing: IconButton(
+              tooltip: 'Retirer la dépendance',
+              icon: const Icon(Icons.close),
+              onPressed: () => state.removeDependency(task, d),
+            ),
+          ),
+        if (dependents.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Bloque : ${dependents.map((t) => t.title).join(', ')}',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Suggestions (IA ou règles) : échéance, importance, durée, dépendances.
+/// Rien n'est appliqué sans un clic.
+class _SuggestionSection extends StatefulWidget {
+  const _SuggestionSection({required this.task});
+
+  final Item task;
+
+  @override
+  State<_SuggestionSection> createState() => _SuggestionSectionState();
+}
+
+class _SuggestionSectionState extends State<_SuggestionSection> {
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _ask() async {
+    final ai = AiScope.read(context);
+    final state = AppScope.read(context);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final s = await ai.run(
+        (a) => a.suggest(widget.task, state.openTasks, DateTime.now()),
+      );
+      ai.pending[widget.task.id] = s;
+      if (s.isEmpty) _error = 'Aucune suggestion.';
+    } catch (e) {
+      _error = '$e';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ai = AiScope.of(context);
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final task = widget.task;
+    final s = ai.pending[task.id];
+    final chips = <Widget>[];
+    if (s != null) {
+      if (s.dueDate != null) {
+        chips.add(
+          ActionChip(
+            avatar: const Icon(Icons.event_outlined),
+            label: Text('Échéance : ${formatDue(s.dueDate!, DateTime.now())}'),
+            onPressed: () => ai.applySuggestion(
+              task,
+              s,
+              importance: false,
+              duration: false,
+              deps: false,
+            ),
+          ),
+        );
+      }
+      if (s.importance != null && s.importance != Importance.none) {
+        chips.add(
+          ActionChip(
+            avatar: const Icon(Icons.flag_outlined),
+            label: Text('Importance ${s.importance!.label.toLowerCase()}'),
+            onPressed: () => ai.applySuggestion(
+              task,
+              s,
+              due: false,
+              duration: false,
+              deps: false,
+            ),
+          ),
+        );
+      }
+      if (s.estimateMinutes != null) {
+        chips.add(
+          ActionChip(
+            avatar: const Icon(Icons.timer_outlined),
+            label: Text(formatDuration(s.estimateMinutes!)),
+            onPressed: () => ai.applySuggestion(
+              task,
+              s,
+              due: false,
+              importance: false,
+              deps: false,
+            ),
+          ),
+        );
+      }
+      for (final id in s.dependsOn) {
+        final other = state.itemById(id);
+        if (other == null) continue;
+        chips.add(
+          ActionChip(
+            avatar: const Icon(Icons.account_tree_outlined),
+            label: Text('Après : ${other.title}'),
+            onPressed: () => state.addDependency(task, other),
+          ),
+        );
+      }
+    }
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.auto_awesome_outlined),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    ai.hasModel ? 'Suggestions de l\'IA' : 'Suggestions',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                if (_loading)
+                  const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  TextButton(
+                    onPressed: _ask,
+                    child: Text(s == null ? 'Proposer' : 'Recommencer'),
+                  ),
+              ],
+            ),
+            if (s != null && s.reason.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(s.reason, style: theme.textTheme.bodySmall),
+              ),
+            if (chips.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: chips),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: () => ai.applySuggestion(task, s!),
+                    child: const Text('Tout appliquer'),
+                  ),
+                  TextButton(
+                    onPressed: () => ai.dismissSuggestion(task.id),
+                    child: const Text('Ignorer'),
+                  ),
+                ],
+              ),
+            ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(_error!, style: theme.textTheme.bodySmall),
+              ),
+            if (s == null && _error == null && !ai.hasModel)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Sans modèle d\'IA, seules les indications écrites dans le '
+                  'titre sont reconnues. Voir « IA locale ».',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

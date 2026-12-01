@@ -5,13 +5,13 @@ simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA locale**
 (aucune donnée envoyée à un service d'IA en ligne) et une synchronisation par
 fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
-> État : étapes 1 à 3 terminées (base, synchronisation SFTP chiffrée,
-> import), avec économie d'énergie. Voir la
+> État : étapes 1 à 4 terminées (base, synchronisation SFTP chiffrée,
+> import, IA locale sur PC), avec économie d'énergie. Voir la
 > [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
 
-| Téléphone | Compte | PC |
-|---|---|---|
-| ![Téléphone](docs/captures/mobile.png) | ![Compte](docs/captures/compte.png) | ![PC](docs/captures/pc.png) |
+| Téléphone | Détail et IA | Compte | PC |
+|---|---|---|---|
+| ![Téléphone](docs/captures/mobile.png) | ![Détail](docs/captures/detail.png) | ![Compte](docs/captures/compte.png) | ![PC](docs/captures/pc.png) |
 
 ## Fonctions disponibles
 
@@ -40,7 +40,43 @@ fichiers sur un espace que vous contrôlez (SFTP en priorité).
   importance (« urgent », « pas urgent »), durée (« 30 min », « (2 h) »).
   Un aperçu permet de cocher, décocher, renommer ou changer chaque élément
   en tâche ou mémo avant l'ajout.
+- **Dépendances** entre tâches (« Dépend de ») : une tâche qui attend une
+  autre tâche non terminée passe après les autres dans le tri par priorité.
+  Les cycles sont refusés.
+- **IA locale** (menu « IA locale ») : voir [IA locale](#ia-locale).
 - **Économie d'énergie** : voir [Énergie](#énergie).
+
+## IA locale
+
+L'IA tourne sur l'appareil (ou sur un PC du réseau local) ; aucune donnée
+ne part vers un service en ligne. Sans modèle, l'application fonctionne
+avec des règles simples.
+
+- **Suggestions** sur une tâche : échéance, importance, durée estimée et
+  dépendances, avec une courte justification. Rien n'est appliqué sans
+  validation (« Tout appliquer », une à une, ou « Ignorer »).
+- **Menu ⋮** : « Reformuler », « Scinder en étapes » (chaque étape devient
+  une tâche qui attend la précédente), « Fusionner avec… » (l'autre élément
+  est supprimé, ses liens et dépendances sont repris). Une fenêtre montre
+  la proposition avant toute modification.
+- **Import** : bouton « Analyser avec l'IA » en plus de l'analyse par règles.
+
+Mise en place sur PC (menu **IA locale**) :
+
+1. Télécharger `llama-server` (projet llama.cpp, archive Windows « cpu » ou
+   « vulkan ») et un modèle au format `.gguf`, par exemple
+   *Qwen2.5 3B Instruct* (`Q4_K_M`, environ 2 Go, 4 Go de mémoire) ou
+   *Qwen2.5 7B Instruct* (`Q4_K_M`, environ 4,7 Go, 8 Go de mémoire).
+2. Dans « Moteur », choisir « llama.cpp sur cet ordinateur », indiquer les
+   deux fichiers, puis « Enregistrer et tester ».
+
+Autre mode : « Serveur local » (un `llama-server` déjà lancé sur ce PC ou
+un PC de la maison). Seules les adresses locales sont acceptées
+(127.0.0.1, 192.168.x.x, 10.x.x.x, 172.16–31.x.x, noms en `.local` ou
+`.lan`).
+
+L'application lance le modèle à la demande et le décharge après
+inactivité (voir [Énergie](#énergie)).
 
 ## Énergie
 
@@ -127,6 +163,7 @@ lib/
   sync/       Chiffrement, espace, moteur de synchronisation, compte
   import/     Analyse de texte, dates en français, extraction PDF
   energy/     Règles d'économie d'énergie et suivi de la batterie
+  ai/         Moteur d'IA local (llama.cpp), assistant, file de suggestions
   ui/         Écrans (téléphone et PC)
 ```
 

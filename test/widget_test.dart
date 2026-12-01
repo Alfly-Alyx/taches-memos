@@ -106,6 +106,12 @@ void main() {
 
     await tester.tap(find.text('Déclarer les impôts'));
     await tester.pumpAndSettle();
+    expect(find.text('Dépend de (0)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Mémos liés (0)'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Mémos liés (0)'), findsOneWidget);
     expect(find.text('Haute'), findsOneWidget);
   });

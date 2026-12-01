@@ -13,10 +13,10 @@ class AppDatabase {
 
   final Database _db;
 
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
 
   /// Tables synchronisées, dans l'ordre d'application.
-  static const syncedTables = ['lists', 'items', 'links'];
+  static const syncedTables = ['lists', 'items', 'links', 'deps'];
 
   static Future<AppDatabase> open(
     DatabaseFactory factory,
@@ -87,18 +87,37 @@ class AppDatabase {
     batch.execute('CREATE INDEX idx_links_a ON links(a_id)');
     batch.execute('CREATE INDEX idx_links_b ON links(b_id)');
     await batch.commit(noResult: true);
+    await _createDeps(db);
+  }
+
+  /// Version 3 : dépendances entre tâches.
+  static Future<void> _createDeps(Database db) async {
+    await db.execute('''
+      CREATE TABLE deps (
+        id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL,
+        depends_on_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        dirty INTEGER NOT NULL DEFAULT 1
+      )''');
+    await db.execute('CREATE INDEX idx_deps_task ON deps(task_id)');
+    await db.execute('CREATE INDEX idx_deps_on ON deps(depends_on_id)');
   }
 
   /// Version 2 : colonne `dirty` (modification locale pas encore envoyée).
   /// Les données existantes sont marquées à envoyer.
   static Future<void> _upgrade(Database db, int from, int to) async {
     if (from < 2) {
-      for (final t in syncedTables) {
+      for (final t in ['lists', 'items', 'links']) {
         await db.execute(
           'ALTER TABLE $t ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1',
         );
       }
     }
+    if (from < 3) await _createDeps(db);
   }
 
   /// Identifiant de cet appareil, créé au premier lancement.
@@ -132,6 +151,11 @@ class AppDatabase {
   Future<void> saveItem(Item i) => _upsert('items', i.toMap());
 
   Future<void> saveLink(Link l) => _upsert('links', l.toMap());
+
+  Future<List<Dependency>> allDeps() async =>
+      (await _db.query('deps')).map(Dependency.fromMap).toList();
+
+  Future<void> saveDep(Dependency d) => _upsert('deps', d.toMap());
 
   /// Écriture locale : l'enregistrement est marqué à envoyer.
   Future<void> _upsert(String table, Map<String, Object?> row) => _db.insert(
