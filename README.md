@@ -5,9 +5,10 @@ simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA locale**
 (aucune donnée envoyée à un service d'IA en ligne) et une synchronisation par
 fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
-> État : étapes 1 à 5 terminées (base, synchronisation SFTP chiffrée,
-> import, IA locale sur PC, IA partagée avec Android), avec économie
-> d'énergie. Voir la
+> État : étapes 1 à 6 terminées (base, synchronisation SFTP chiffrée,
+> import, IA locale sur PC, IA partagée avec Android, connecteurs
+> Nextcloud, Google Drive et OneDrive), avec économie d'énergie. Pas encore
+> essayé sur un vrai téléphone ni un vrai PC Windows. Voir la
 > [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
 
 | Téléphone | Détail et IA | Compte | PC |
@@ -135,6 +136,38 @@ et des fichiers chiffrés `journaux/<appareil>/<numéro>.bin`.
 À la première connexion, l'empreinte du serveur est mémorisée. Si elle
 change ensuite, la connexion est bloquée par sécurité.
 
+### Autres stockages
+
+| Stockage | Réglages | Statut |
+|---|---|---|
+| SFTP | serveur, utilisateur, mot de passe ou clé, dossier | principal |
+| Nextcloud | adresse (`https://cloud.exemple.fr`), utilisateur, **mot de passe d'application**, dossier | disponible |
+| Google Drive | bouton « Se connecter à Google », dossier | test |
+| OneDrive | bouton « Se connecter à Microsoft », dossier | test |
+| Dossier local | chemin d'un dossier déjà synchronisé | dépannage |
+
+Dans tous les cas, les données sont chiffrées sur l'appareil avec la phrase
+secrète avant l'envoi.
+
+- **Nextcloud** : le mot de passe d'application se crée dans Nextcloud,
+  Paramètres personnels › Sécurité. Toute adresse WebDAV complète
+  (contenant `/remote.php/` ou `/dav`) est aussi acceptée.
+- **Google Drive** : accès limité aux fichiers créés par l'application
+  (dossier `taches-memos` visible dans le Drive).
+- **OneDrive** : accès limité au dossier de l'application
+  (« Applications » dans OneDrive).
+- Google Drive et OneDrive demandent un **identifiant d'application**,
+  créé une fois par le mainteneur (Google Cloud Console, type « Application
+  de bureau » ; Microsoft Entra, plateforme « Applications mobiles et de
+  bureau » avec la redirection `http://127.0.0.1`, à ajouter dans le
+  manifeste si le portail la refuse). Il est fourni à la compilation et
+  n'est pas dans le dépôt :
+  `flutter build windows --dart-define=ONEDRIVE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_SECRET=…`.
+  Sur GitHub, les secrets du même nom sont utilisés par les builds. Sans
+  identifiant, ces deux choix sont grisés. En statut « test » chez Google,
+  seuls les comptes ajoutés comme testeurs peuvent se connecter, et la
+  connexion est à refaire tous les 7 jours.
+
 ## Installer une version de test
 
 Chaque envoi sur la branche `main` construit l'application avec GitHub
@@ -173,7 +206,8 @@ lib/
   model/      Structures de données (tâche, mémo, liste, lien)
   data/       Base SQLite locale
   state/      État de l'application et règles de priorité
-  storage/    Interface de stockage commune et connecteurs (dossier, SFTP)
+  storage/    Interface de stockage commune et connecteurs (dossier, SFTP,
+              WebDAV/Nextcloud, OneDrive, Google Drive, connexion OAuth)
   sync/       Chiffrement, espace, moteur de synchronisation, compte
   import/     Analyse de texte, dates en français, extraction PDF
   energy/     Règles d'économie d'énergie et suivi de la batterie
