@@ -163,6 +163,15 @@ class AppState extends ChangeNotifier {
       )
       .length;
 
+  int memoCount(String? listId) => _items.values
+      .where(
+        (i) =>
+            !i.deleted &&
+            i.kind == ItemKind.memo &&
+            (listId == null || i.listId == listId),
+      )
+      .length;
+
   Iterable<Item> get _visibleItems => _items.values.where(
     (i) => !i.deleted && (selectedListId == null || i.listId == selectedListId),
   );

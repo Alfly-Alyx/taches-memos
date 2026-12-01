@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,33 +62,40 @@ void main() {
     expect(find.text('Tâches (2)'), findsOneWidget);
   });
 
-  testWidgets('PC : tâches ou mémos par bascule, réglages dans Paramètres', (
-    tester,
-  ) async {
+  testWidgets('PC : Tâches / Mémos dans le volet, réglages et import dans '
+      'Paramètres', (tester) async {
     await pumpApp(tester, const Size(1400, 900));
 
     expect(find.text('Nouvelle liste'), findsOneWidget);
     expect(find.text('Paramètres'), findsOneWidget);
+    expect(find.text('Importer'), findsNothing);
     expect(find.text('Compte et synchronisation'), findsNothing);
     await addVia(tester, ItemKind.task, 'Préparer la réunion');
-    expect(find.text('Tâches (1)'), findsOneWidget);
     expect(find.byKey(const ValueKey('add-memo')), findsNothing);
 
-    await tester.tap(find.text('Mémos (0)'));
+    await tester.tap(find.byKey(const ValueKey('nav-memo')));
     await tester.pumpAndSettle();
     expect(find.text('Préparer la réunion'), findsNothing);
     await addVia(tester, ItemKind.memo, 'Notes de la réunion');
-    expect(find.text('Mémos (1)'), findsOneWidget);
+    expect(find.text('Notes de la réunion'), findsOneWidget);
 
-    await tester.tap(find.text('Tâches (1)'));
+    await tester.tap(find.byKey(const ValueKey('nav-task')));
     await tester.pumpAndSettle();
     expect(find.text('Préparer la réunion'), findsOneWidget);
     expect(find.text('Notes de la réunion'), findsNothing);
+
+    // Ctrl+2 : mémos.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Notes de la réunion'), findsOneWidget);
 
     await tester.tap(find.text('Paramètres'));
     await tester.pumpAndSettle();
     expect(find.text('Compte et synchronisation'), findsOneWidget);
     expect(find.text('IA locale'), findsOneWidget);
+    expect(find.text('Importer'), findsOneWidget);
   });
 
   testWidgets('détail : échéance, importance et lien affichés', (tester) async {

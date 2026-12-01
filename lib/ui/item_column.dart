@@ -9,24 +9,21 @@ import 'theme.dart';
 
 /// Colonne de tâches ou de mémos : liste des éléments et champ d'ajout.
 ///
-/// Sur téléphone (onglet), le champ d'ajout est en bas. Sur PC
-/// ([showHeader]), la colonne a un en-tête (nom de la liste, date,
-/// bascule Tâches / Mémos) et le champ d'ajout est en haut.
+/// Sur téléphone (onglet), les éléments sont des cartes et le champ
+/// d'ajout est en bas. Sur PC ([showHeader]), la vue a un en-tête (Tâches
+/// ou Mémos, liste choisie, date), une barre avec le champ d'ajout, puis
+/// une liste de lignes séparées par un trait, comme une appli de bureau.
 class ItemColumn extends StatelessWidget {
   const ItemColumn({
     super.key,
     required this.kind,
     this.showHeader = false,
     this.headerTrailing,
-    this.switcher,
   });
 
   final ItemKind kind;
   final bool showHeader;
   final Widget? headerTrailing;
-
-  /// Bascule Tâches / Mémos affichée sous le titre (PC).
-  final Widget? switcher;
 
   @override
   Widget build(BuildContext context) {
@@ -36,12 +33,12 @@ class ItemColumn extends StatelessWidget {
     final isTask = kind == ItemKind.task;
     final items = isTask ? state.openTasks : state.memos;
     final completed = isTask ? state.completedTasks : const <Item>[];
-    final hPad = showHeader ? 28.0 : 12.0;
+    final hPad = showHeader ? 24.0 : 12.0;
 
     final list = items.isEmpty && completed.isEmpty
         ? _EmptyHint(kind: kind)
         : ListView(
-            padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
+            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
             children: [
               for (final i in items)
                 ItemTile(
@@ -53,7 +50,10 @@ class ItemColumn extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 12, bottom: 4),
+                    padding: EdgeInsets.only(
+                      top: 12,
+                      bottom: showHeader ? 0 : 4,
+                    ),
                     child: TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: p.muted),
                       icon: Icon(
@@ -91,31 +91,45 @@ class ItemColumn extends StatelessWidget {
     }
 
     final now = DateTime.now();
+    final listName = state.selectedListId == null
+        ? null
+        : state.selectedListName;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(hPad, 24, 8, 12),
+          padding: EdgeInsets.fromLTRB(hPad, 18, 12, 10),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      state.selectedListName,
-                      style: theme.textTheme.headlineSmall?.copyWith(
+                    Text.rich(
+                      TextSpan(
+                        text: isTask ? 'Tâches' : 'Mémos',
+                        children: [
+                          if (listName != null)
+                            TextSpan(
+                              text: '  ›  $listName',
+                              style: TextStyle(
+                                color: p.muted,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                        ],
+                      ),
+                      style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
                     Text(
                       _capitalize(
                         DateFormat('EEEE d MMMM', 'fr_FR').format(now),
                       ),
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: p.muted,
                       ),
                     ),
@@ -127,14 +141,13 @@ class ItemColumn extends StatelessWidget {
             ],
           ),
         ),
-        if (switcher != null)
-          Padding(
-            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
-            child: Align(alignment: Alignment.centerLeft, child: switcher),
-          ),
         Padding(
-          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 8),
-          child: _AddField(kind: kind),
+          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 10),
+          child: _AddField(kind: kind, desktop: true),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: hPad),
+          child: const Divider(),
         ),
         Expanded(child: list),
       ],
@@ -167,9 +180,10 @@ class _EmptyHint extends StatelessWidget {
 
 /// Champ « Ajouter une tâche » / « Ajouter un mémo ».
 class _AddField extends StatefulWidget {
-  const _AddField({required this.kind});
+  const _AddField({required this.kind, this.desktop = false});
 
   final ItemKind kind;
+  final bool desktop;
 
   @override
   State<_AddField> createState() => _AddFieldState();
@@ -199,16 +213,16 @@ class _AddFieldState extends State<_AddField> {
     final isTask = widget.kind == ItemKind.task;
     final p = Palette.of(context);
     return Material(
-      color: p.card,
+      color: widget.desktop ? p.background : p.card,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(widget.desktop ? 4 : 8),
         side: BorderSide(color: p.line),
       ),
       child: Row(
         children: [
           IconButton(
             tooltip: 'Ajouter',
-            icon: Icon(Icons.add, color: p.muted),
+            icon: Icon(Icons.add, color: p.accent),
             onPressed: _submit,
           ),
           Expanded(
@@ -220,7 +234,12 @@ class _AddFieldState extends State<_AddField> {
               decoration: InputDecoration(
                 hintText: isTask ? 'Ajouter une tâche' : 'Ajouter un mémo',
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                contentPadding: EdgeInsets.symmetric(
+                  vertical: widget.desktop ? 10 : 14,
+                ),
               ),
               onSubmitted: (_) => _submit(),
             ),

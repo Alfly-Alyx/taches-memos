@@ -67,7 +67,7 @@ connecteur.
 
 | Connecteur | Étape | Remarque |
 |---|---|---|
-| Dossier local | 1 (fait) | Tests ; variante PC avec un dossier déjà synchronisé. |
+| Dossier local | 1 (fait) | Tests automatiques seulement (non proposé dans l'appli : la synchro se fait vers un stockage distant). |
 | SFTP | 2 (fait) | Connecteur principal (hébergement OVH). |
 | Nextcloud / WebDAV | 6 (fait) | `webdav_backend.dart` : PROPFIND (profondeur 1), PUT dans un `.tmp` puis MOVE, MKCOL. Testé sur un vrai serveur WebDAV (wsgidav, en CI aussi). |
 | Google Drive | 6 (fait, « test ») | `google_drive_backend.dart`, API Drive v3, droit `drive.file`. Les chemins sont résolus par nom puis mis en cache. Testé sur un simulateur. |
