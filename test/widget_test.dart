@@ -12,8 +12,8 @@ Future<AppState> pumpApp(WidgetTester tester, Size size) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await initializeDateFormatting('fr_FR');
-  final state = (await tester.runAsync(newState))!;
-  await tester.pumpWidget(TachesMemosApp(state: state));
+  final (state, sync) = (await tester.runAsync(newApp))!;
+  await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
   await tester.pumpAndSettle();
   return state;
 }
