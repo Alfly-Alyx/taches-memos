@@ -11,80 +11,23 @@ import 'theme.dart';
 
 /// Carte d'une tâche ou d'un mémo dans une liste.
 ///
-/// Sur PC ([dragAndDrop] à `true`), la carte peut être glissée sur un
-/// élément de l'autre nature pour créer un lien, et le menu ⋮ n'apparaît
-/// qu'au survol.
+/// Sur PC ([hoverActions] à `true`), le menu ⋮ n'apparaît qu'au survol.
 class ItemTile extends StatelessWidget {
-  const ItemTile({super.key, required this.item, this.dragAndDrop = false});
-
-  final Item item;
-  final bool dragAndDrop;
-
-  @override
-  Widget build(BuildContext context) {
-    final tile = _ItemCard(item: item, hoverActions: dragAndDrop);
-    if (!dragAndDrop) return tile;
-
-    final state = AppScope.of(context);
-    return DragTarget<Item>(
-      onWillAcceptWithDetails: (d) =>
-          d.data.kind != item.kind && !state.areLinked(d.data, item),
-      onAcceptWithDetails: (d) async {
-        await state.link(d.data, item);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text('« ${d.data.title} » lié à « ${item.title} »'),
-              ),
-            );
-        }
-      },
-      builder: (context, candidates, _) {
-        return Draggable<Item>(
-          data: item,
-          dragAnchorStrategy: pointerDragAnchorStrategy,
-          feedback: Material(
-            elevation: 6,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.link, size: 18),
-                  const SizedBox(width: 8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 260),
-                    child: Text(item.title, overflow: TextOverflow.ellipsis),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          childWhenDragging: Opacity(opacity: 0.4, child: tile),
-          child: _ItemCard(
-            item: item,
-            hoverActions: true,
-            highlighted: candidates.isNotEmpty,
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _ItemCard extends StatefulWidget {
-  const _ItemCard({
-    required this.item,
-    required this.hoverActions,
-    this.highlighted = false,
-  });
+  const ItemTile({super.key, required this.item, this.hoverActions = false});
 
   final Item item;
   final bool hoverActions;
-  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) =>
+      _ItemCard(item: item, hoverActions: hoverActions);
+}
+
+class _ItemCard extends StatefulWidget {
+  const _ItemCard({required this.item, required this.hoverActions});
+
+  final Item item;
+  final bool hoverActions;
 
   @override
   State<_ItemCard> createState() => _ItemCardState();
@@ -115,10 +58,7 @@ class _ItemCardState extends State<_ItemCard> {
           color: p.card,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: BorderSide(
-              color: widget.highlighted ? p.text : p.line,
-              width: widget.highlighted ? 2 : 1,
-            ),
+            side: BorderSide(color: p.line, width: 1),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
