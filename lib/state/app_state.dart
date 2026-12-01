@@ -152,6 +152,17 @@ class AppState extends ChangeNotifier {
     return (i == null || i.deleted) ? null : i;
   }
 
+  /// Nombre de tâches ouvertes d'une liste (`null` : toutes les listes).
+  int openTaskCount(String? listId) => _items.values
+      .where(
+        (i) =>
+            !i.deleted &&
+            i.isTask &&
+            !i.done &&
+            (listId == null || i.listId == listId),
+      )
+      .length;
+
   Iterable<Item> get _visibleItems => _items.values.where(
     (i) => !i.deleted && (selectedListId == null || i.listId == selectedListId),
   );
