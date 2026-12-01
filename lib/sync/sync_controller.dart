@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../data/database.dart';
+import '../energy/energy_monitor.dart';
+import '../energy/energy_policy.dart';
 import '../state/app_state.dart';
 import '../storage/local_folder_backend.dart';
 import '../storage/sftp_backend.dart';
@@ -18,25 +20,30 @@ enum SyncStatus { notConfigured, idle, syncing, error }
 /// Pilote la synchronisation : compte, déclenchements automatiques, état
 /// affiché à l'écran.
 ///
-/// La synchronisation se lance au démarrage, toutes les 5 minutes, quelques
-/// secondes après une modification, et à la demande.
+/// La synchronisation se lance au démarrage, au retour au premier plan,
+/// quelques secondes après une modification, à la demande, et
+/// périodiquement au premier plan. L'intervalle périodique s'allonge quand
+/// rien ne change et sur batterie faible (voir [EnergyPolicy]). En passant
+/// en arrière-plan, l'application envoie ses modifications puis s'arrête.
 class SyncController extends ChangeNotifier {
   SyncController({
     required this.db,
     required this.state,
     required this.secrets,
     this.autoSync = true,
-    this.changeDelay = const Duration(seconds: 10),
-    this.period = const Duration(minutes: 5),
+    EnergyMonitor? energy,
     @visibleForTesting KdfParams Function()? kdfParams,
-  }) : _kdfParams = kdfParams ?? KdfParams.generate;
+  }) : energy =
+           energy ?? EnergyMonitor.fixed(const EnergyState(charging: true)),
+       _kdfParams = kdfParams ?? KdfParams.generate {
+    this.energy.addListener(_onEnergyChange);
+  }
 
   final AppDatabase db;
   final AppState state;
   final SecretStore secrets;
   final bool autoSync;
-  final Duration changeDelay;
-  final Duration period;
+  final EnergyMonitor energy;
   final KdfParams Function() _kdfParams;
 
   static const _accountKey = 'account';
@@ -57,6 +64,12 @@ class SyncController extends ChangeNotifier {
   Timer? _debounce;
   bool _running = false;
   bool _again = false;
+  bool _wasForeground = true;
+
+  /// Synchronisations périodiques consécutives sans aucun changement.
+  int quietRuns = 0;
+
+  EnergyPolicy get _policy => energy.policy;
 
   bool get isConfigured => config != null && _engine != null;
 
@@ -120,10 +133,29 @@ class SyncController extends ChangeNotifier {
     );
     state.removeListener(_onLocalChange);
     state.addListener(_onLocalChange);
+    _scheduleNext();
+  }
+
+  /// Programme la prochaine synchronisation périodique selon l'état
+  /// énergétique et l'activité récente.
+  void _scheduleNext() {
     _periodic?.cancel();
-    if (autoSync) {
-      _periodic = Timer.periodic(period, (_) => syncNow());
+    if (!autoSync || _engine == null) return;
+    if (!_policy.periodicSyncAllowed(energy.state)) return;
+    _periodic = Timer(_policy.nextSyncDelay(energy.state, quietRuns), syncNow);
+  }
+
+  void _onEnergyChange() {
+    final fg = energy.state.foreground;
+    if (fg != _wasForeground) {
+      _wasForeground = fg;
+      if (autoSync && isConfigured) {
+        // Passage en arrière-plan : on envoie ce qui reste, puis plus rien.
+        // Retour au premier plan : on récupère les nouveautés.
+        unawaited(syncNow());
+      }
     }
+    _scheduleNext();
   }
 
   /// Connecte cet appareil à un espace : le crée si le dossier distant est
@@ -222,7 +254,7 @@ class SyncController extends ChangeNotifier {
   void _onLocalChange() {
     if (_running || !autoSync || !isConfigured) return;
     _debounce?.cancel();
-    _debounce = Timer(changeDelay, syncNow);
+    _debounce = Timer(_policy.changeDelay(energy.state), syncNow);
   }
 
   /// Lance une synchronisation. Si une synchronisation est déjà en cours,
@@ -244,6 +276,8 @@ class SyncController extends ChangeNotifier {
         lastReport = await engine.run();
         await state.reload();
       } while (_again);
+      final r = lastReport!;
+      quietRuns = (r.sent == 0 && r.received == 0) ? quietRuns + 1 : 0;
       lastSync = DateTime.now();
       lastError = null;
       status = SyncStatus.idle;
@@ -252,6 +286,7 @@ class SyncController extends ChangeNotifier {
       status = SyncStatus.error;
     } finally {
       _running = false;
+      _scheduleNext();
       notifyListeners();
     }
   }
@@ -265,6 +300,7 @@ class SyncController extends ChangeNotifier {
 
   @override
   void dispose() {
+    energy.removeListener(_onEnergyChange);
     unawaited(_close());
     super.dispose();
   }

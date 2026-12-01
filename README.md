@@ -5,8 +5,8 @@ simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA locale**
 (aucune donnée envoyée à un service d'IA en ligne) et une synchronisation par
 fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
-> État : étapes 1 et 2 terminées (base de l'application et synchronisation
-> SFTP chiffrée, sans IA pour l'instant). Voir la
+> État : étapes 1 à 3 terminées (base, synchronisation SFTP chiffrée,
+> import), avec économie d'énergie. Voir la
 > [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
 
 | Téléphone | Compte | PC |
@@ -33,6 +33,27 @@ fichiers sur un espace que vous contrôlez (SFTP en priorité).
 - **Synchronisation chiffrée** entre le PC et le téléphone, par SFTP (par
   exemple un hébergement OVH) ou par un dossier local déjà synchronisé.
   Voir [Synchroniser](#synchroniser).
+- **Import** (menu « Importer ») : texte collé, liste copiée depuis
+  Microsoft To Do, ou PDF. L'analyse se fait sur l'appareil, par règles :
+  puces et cases à cocher, titres de sections devenus listes, dates en
+  français (« demain », « vendredi », « avant le 15/12 », « mar. 3 déc. »),
+  importance (« urgent », « pas urgent »), durée (« 30 min », « (2 h) »).
+  Un aperçu permet de cocher, décocher, renommer ou changer chaque élément
+  en tâche ou mémo avant l'ajout.
+- **Économie d'énergie** : voir [Énergie](#énergie).
+
+## Énergie
+
+- La synchronisation automatique ne tourne qu'au premier plan. En passant
+  en arrière-plan, l'application envoie ses dernières modifications, puis
+  s'arrête.
+- L'intervalle s'adapte : 5 minutes après un changement, puis 10, 20 et
+  30 minutes tant que rien ne change. Sur batterie faible (moins de 20 %) ou
+  en mode économie, il démarre à 10 minutes et monte jusqu'à 60 minutes.
+- L'IA garde des créneaux : à la demande, elle est toujours disponible ; le
+  travail de fond (suggestions automatiques) tourne en charge, ou au
+  premier plan avec au moins 40 % de batterie. Le modèle est déchargé de la
+  mémoire après 2 minutes d'inactivité sur batterie, 15 minutes sur secteur.
 
 ## Synchroniser
 
@@ -104,6 +125,8 @@ lib/
   state/      État de l'application et règles de priorité
   storage/    Interface de stockage commune et connecteurs (dossier, SFTP)
   sync/       Chiffrement, espace, moteur de synchronisation, compte
+  import/     Analyse de texte, dates en français, extraction PDF
+  energy/     Règles d'économie d'énergie et suivi de la batterie
   ui/         Écrans (téléphone et PC)
 ```
 
