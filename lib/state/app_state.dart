@@ -33,6 +33,7 @@ class AppState extends ChangeNotifier {
   final Map<String, TaskList> _lists = {};
   final Map<String, Item> _items = {};
   final Map<String, Link> _links = {};
+  final Map<String, Dependency> _deps = {};
 
   /// Liste affichée. `null` signifie « Tout ».
   String? selectedListId;
@@ -60,6 +61,10 @@ class AppState extends ChangeNotifier {
     for (final l in await _db.allLinks()) {
       final cur = _links[l.id];
       cur == null ? _links[l.id] = l : cur.copyFrom(l);
+    }
+    for (final d in await _db.allDeps()) {
+      final cur = _deps[d.id];
+      cur == null ? _deps[d.id] = d : cur.copyFrom(d);
     }
     if (selectedListId != null && listById(selectedListId) == null) {
       selectedListId = null;
@@ -151,7 +156,13 @@ class AppState extends ChangeNotifier {
     final today = _clock();
     final result = _visibleItems.where((i) => i.isTask && !i.done).toList();
     if (taskSort == TaskSort.priority) {
-      result.sort((a, b) => comparePriority(a, b, today));
+      // Les tâches bloquées par une autre tâche non terminée passent après.
+      final blocked = {for (final t in result) t.id: isBlocked(t)};
+      result.sort((a, b) {
+        final ba = blocked[a.id]! ? 1 : 0;
+        final bb = blocked[b.id]! ? 1 : 0;
+        return ba != bb ? ba - bb : comparePriority(a, b, today);
+      });
     } else {
       result.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     }
@@ -222,6 +233,13 @@ class AppState extends ChangeNotifier {
       link.deleted = true;
       _touch(link);
       await _db.saveLink(link);
+    }
+    for (final d in _activeDeps.where(
+      (d) => d.taskId == item.id || d.dependsOnId == item.id,
+    )) {
+      d.deleted = true;
+      _touch(d);
+      await _db.saveDep(d);
     }
   }
 
@@ -387,6 +405,182 @@ class AppState extends ChangeNotifier {
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
+  // ------------------------------------------------- Scinder, fusionner
+
+  /// « Scinder » : crée une tâche par étape dans la même liste, chaque
+  /// étape dépendant de la précédente. La tâche d'origine reste et dépend de
+  /// la dernière étape (elle sera débloquée quand tout sera fait).
+  Future<List<Item>> splitTask(Item task, List<String> steps) async {
+    final created = <Item>[];
+    final keep = selectedListId;
+    selectedListId = task.listId;
+    try {
+      for (final step in steps) {
+        final t = await addItem(ItemKind.task, step);
+        if (created.isNotEmpty) await addDependency(t, created.last);
+        created.add(t);
+      }
+    } finally {
+      selectedListId = keep;
+    }
+    if (created.isNotEmpty) await addDependency(task, created.last);
+    notifyListeners();
+    return created;
+  }
+
+  /// Éléments de même nature que [item], pour une fusion.
+  List<Item> mergeCandidates(Item item, String query) {
+    final q = query.trim().toLowerCase();
+    return _items.values
+        .where(
+          (i) =>
+              !i.deleted &&
+              i.id != item.id &&
+              i.kind == item.kind &&
+              !(i.isTask && i.done) &&
+              (q.isEmpty || i.title.toLowerCase().contains(q)),
+        )
+        .toList()
+      ..sort((a, b) => a.title.compareTo(b.title));
+  }
+
+  /// « Fusionner » : [keep] prend le titre et le texte fusionnés, récupère
+  /// les liens et dépendances de [remove], qui est supprimé.
+  Future<void> mergeItems(
+    Item keep,
+    Item remove, {
+    required String title,
+    required String body,
+  }) async {
+    for (final other in linkedItems(remove)) {
+      if (other.id != keep.id) await link(keep, other);
+    }
+    for (final d in dependenciesOf(remove)) {
+      if (d.id != keep.id) await addDependency(keep, d);
+    }
+    for (final d in dependentsOf(remove)) {
+      if (d.id != keep.id) await addDependency(d, keep);
+    }
+    await updateItem(keep, (i) {
+      i.title = title;
+      i.body = body;
+      if (remove.isTask && i.isTask) {
+        i.dueDate = _earliest(i.dueDate, remove.dueDate);
+        if (remove.importance.value > i.importance.value) {
+          i.importance = remove.importance;
+        }
+        if (remove.estimateMinutes != null) {
+          i.estimateMinutes =
+              (i.estimateMinutes ?? 0) + remove.estimateMinutes!;
+        }
+      }
+    });
+    await deleteItem(remove);
+  }
+
+  static String? _earliest(String? a, String? b) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return a.compareTo(b) <= 0 ? a : b;
+  }
+
+  // ---------------------------------------------------------- Dépendances
+
+  Iterable<Dependency> get _activeDeps => _deps.values.where((d) => !d.deleted);
+
+  /// Tâches dont [task] dépend (à faire avant elle).
+  List<Item> dependenciesOf(Item task) => _activeDeps
+      .where((d) => d.taskId == task.id)
+      .map((d) => itemById(d.dependsOnId))
+      .whereType<Item>()
+      .toList();
+
+  /// Tâches qui dépendent de [task].
+  List<Item> dependentsOf(Item task) => _activeDeps
+      .where((d) => d.dependsOnId == task.id)
+      .map((d) => itemById(d.taskId))
+      .whereType<Item>()
+      .toList();
+
+  /// Vrai si une tâche dont [task] dépend n'est pas terminée.
+  bool isBlocked(Item task) => dependenciesOf(task).any((t) => !t.done);
+
+  /// Vrai si ajouter « [task] dépend de [dependsOn] » créerait un cycle.
+  bool wouldCreateCycle(Item task, Item dependsOn) {
+    if (task.id == dependsOn.id) return true;
+    final seen = <String>{};
+    final stack = [dependsOn.id];
+    while (stack.isNotEmpty) {
+      final id = stack.removeLast();
+      if (id == task.id) return true;
+      if (!seen.add(id)) continue;
+      stack.addAll(
+        _activeDeps.where((d) => d.taskId == id).map((d) => d.dependsOnId),
+      );
+    }
+    return false;
+  }
+
+  /// Ajoute « [task] dépend de [dependsOn] ». Renvoie `false` (sans rien
+  /// changer) si cela créerait un cycle ou si ce ne sont pas deux tâches.
+  Future<bool> addDependency(Item task, Item dependsOn) async {
+    if (!task.isTask || !dependsOn.isTask) return false;
+    if (wouldCreateCycle(task, dependsOn)) return false;
+    Dependency? existing;
+    for (final d in _deps.values) {
+      if (d.taskId == task.id && d.dependsOnId == dependsOn.id) existing = d;
+    }
+    if (existing != null) {
+      if (!existing.deleted) return true;
+      existing.deleted = false;
+      _touch(existing);
+      await _db.saveDep(existing);
+    } else {
+      final now = _now();
+      final d = Dependency(
+        id: _uuid.v4(),
+        taskId: task.id,
+        dependsOnId: dependsOn.id,
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: deviceId,
+      );
+      _deps[d.id] = d;
+      await _db.saveDep(d);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> removeDependency(Item task, Item dependsOn) async {
+    for (final d in _activeDeps.toList()) {
+      if (d.taskId == task.id && d.dependsOnId == dependsOn.id) {
+        d.deleted = true;
+        _touch(d);
+        await _db.saveDep(d);
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Tâches qu'on peut ajouter comme dépendance de [task].
+  List<Item> dependencyCandidates(Item task, String query) {
+    final q = query.trim().toLowerCase();
+    final current = dependenciesOf(task).map((i) => i.id).toSet();
+    return _items.values
+        .where(
+          (i) =>
+              !i.deleted &&
+              i.isTask &&
+              !i.done &&
+              !current.contains(i.id) &&
+              !wouldCreateCycle(task, i) &&
+              (q.isEmpty || i.title.toLowerCase().contains(q)),
+        )
+        .toList()
+      ..sort((a, b) => a.title.compareTo(b.title));
+  }
+
   // ---------------------------------------------------------------- Divers
 
   void _touch(Object record) {
@@ -402,6 +596,10 @@ class AppState extends ChangeNotifier {
           ..updatedBy = deviceId;
       case Link l:
         l
+          ..updatedAt = now
+          ..updatedBy = deviceId;
+      case Dependency d:
+        d
           ..updatedAt = now
           ..updatedBy = deviceId;
     }

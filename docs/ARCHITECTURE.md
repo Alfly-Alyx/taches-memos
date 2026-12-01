@@ -32,6 +32,8 @@ garde son identifiant, son texte et ses liens.
   estimée, terminé…).
 - `links` : liens non orientés entre deux éléments (plusieurs-à-plusieurs).
   Les deux identifiants sont stockés triés pour éviter les doublons.
+- `deps` : dépendances orientées entre tâches (`task_id` attend
+  `depends_on_id`). Les cycles sont refusés à la création.
 
 Chaque enregistrement porte un identifiant **UUID**, une date de modification
 `updated_at`, l'appareil auteur `updated_by` et un indicateur `deleted`. Les
@@ -121,19 +123,33 @@ Limites connues :
 Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
 (`www`), afin que les fichiers ne soient pas accessibles depuis Internet.
 
-## IA locale (étapes 3 et suivantes)
+## IA locale (étape 4, fait sur PC)
 
-- **Règles d'abord** : un score de priorité simple existe déjà
-  (`lib/state/priority.dart`). Il reste le repli quand aucun modèle n'est
-  installé.
-- **PC** : llama.cpp avec un modèle téléchargé à part (non inclus dans le
-  dépôt, licence propre). Il propose l'échéance, l'importance, la durée et
-  les dépendances, détecte des tâches dans un texte, reformule, fusionne et
-  scinde.
-- **Android** : petit modèle local ou règles. Les demandes lourdes peuvent
-  être mises en file et traitées par le PC à la synchronisation suivante.
-- Les propositions de l'IA sont toujours **présentées pour validation**,
-  jamais appliquées sans accord.
+- **Moteur** (`lib/ai/ai_engine.dart`) : interface `AiEngine` avec deux
+  réalisations.
+  - `ManagedLlamaEngine` : lance `llama-server` (llama.cpp) en processus
+    fils sur 127.0.0.1, port libre, sans interface web ; arrêté pour
+    libérer la mémoire.
+  - `LocalServerEngine` : serveur compatible OpenAI déjà lancé sur le
+    réseau local. Toute adresse non privée est refusée (`isLocalAddress`).
+- **Assistant** (`lib/ai/assistant.dart`) : demandes en JSON contraint par
+  schéma (`response_format`), longueurs et nombres d'éléments bornés.
+  Chaque réponse est validée (dates à ±2 ans, dépendances existantes,
+  2 à 6 étapes). Les indices explicites du titre (« demain », « urgent »,
+  « 30 min ») l'emportent sur le modèle ; en cas d'échec, repli sur les
+  règles.
+- **Contrôleur** (`lib/ai/ai_controller.dart`) : réglages stockés dans la
+  base (non synchronisés : chaque appareil a son modèle), demandes à la
+  demande, file de suggestions de fond soumise à la politique d'énergie,
+  déchargement après inactivité.
+- **Interface** : carte « Suggestions de l'IA » dans le détail d'une tâche,
+  actions Reformuler / Scinder / Fusionner, « Analyser avec l'IA » à
+  l'import. Les propositions sont toujours **présentées pour validation**.
+- **Règles** : le score de priorité (`lib/state/priority.dart`) reste
+  actif sans modèle ; les tâches bloquées par une dépendance passent après.
+- **Tests** : moteur factice pour la logique ; test réel avec
+  `llama-server` activé par `LLAMA_TEST_SERVER` et `LLAMA_TEST_MODEL`.
+- **Android** : étape 5.
 
 ## Import (étape 3, fait)
 
@@ -177,8 +193,9 @@ synchronisation qui s'adapte à l'activité réelle.
    instantanés.
 3. **Import** (fait) : texte collé, copie To Do, PDF ; détection par
    règles. Économie d'énergie (fait).
-4. **IA locale sur PC** : suggestions (échéance, importance, durée,
-   dépendances), détection de tâches, reformuler / fusionner / scinder.
+4. **IA locale sur PC** (fait) : suggestions (échéance, importance, durée,
+   dépendances), détection de tâches, reformuler / fusionner / scinder,
+   dépendances entre tâches.
 5. **IA sur Android** : petit modèle ou délégation au PC.
 6. **Connecteurs supplémentaires** : Nextcloud, Google Drive et OneDrive
    (« test »).

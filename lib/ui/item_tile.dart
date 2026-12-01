@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import '../state/app_state.dart';
+import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'format.dart';
 import 'item_actions.dart';
@@ -71,7 +72,11 @@ class ItemTile extends StatelessWidget {
   Widget _buildTile(BuildContext context, {required bool highlighted}) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    final meta = _metadata(state.linkCount(item), state);
+    final meta = _metadata(
+      state.linkCount(item),
+      state,
+      hasSuggestion: AiScope.of(context).pending.containsKey(item.id),
+    );
 
     final tile = ListTile(
       leading: item.isTask
@@ -108,7 +113,7 @@ class ItemTile extends StatelessWidget {
     );
   }
 
-  String _metadata(int links, AppState state) {
+  String _metadata(int links, AppState state, {bool hasSuggestion = false}) {
     final parts = <String>[];
     if (item.isTask) {
       if (item.dueDate != null) {
@@ -120,6 +125,12 @@ class ItemTile extends StatelessWidget {
       if (item.estimateMinutes != null) {
         parts.add(formatDuration(item.estimateMinutes!));
       }
+      if (!item.done) {
+        final blockers = state.dependenciesOf(item).where((t) => !t.done);
+        if (blockers.isNotEmpty) {
+          parts.add('Attend : ${blockers.map((t) => t.title).join(', ')}');
+        }
+      }
     } else if (item.body.trim().isNotEmpty) {
       parts.add(item.body.trim().split('\n').first);
     }
@@ -128,6 +139,7 @@ class ItemTile extends StatelessWidget {
       if (list != null) parts.add(list.name);
     }
     if (links > 0) parts.add(links == 1 ? '1\u00a0lien' : '$links\u00a0liens');
+    if (hasSuggestion) parts.add('Suggestion disponible');
     return parts.join(' · ');
   }
 }

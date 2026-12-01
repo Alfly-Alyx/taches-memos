@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:taches_memos/ai/ai_controller.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/ui/app.dart';
 
+import '../test/ai_test.dart' show FakeEngine;
 import '../test/helpers.dart';
 
 final fonts =
@@ -88,5 +90,45 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('../docs/captures/compte.png'),
     );
+  });
+
+  testWidgets('detail', (tester) async {
+    tester.view.physicalSize = const Size(412, 1300);
+    tester.view.devicePixelRatio = 1;
+    final engine = FakeEngine([
+      {
+        'echeance': null,
+        'importance': 'haute',
+        'duree_minutes': 45,
+        'depend_de': [1],
+        'raison': 'À faire après l\'appel au fournisseur, qui fixe le budget.',
+      },
+    ]);
+    final (s, sync) = (await tester.runAsync(newApp))!;
+    final ai = AiController(
+      db: sync.db,
+      state: s,
+      backgroundEnabled: false,
+      // ignore: invalid_use_of_visible_for_testing_member
+      engineFactory: (_) => engine,
+    );
+    await tester.runAsync(() async {
+      await ai.configure(const AiConfig(mode: AiMode.server), check: false);
+      await s.addItem(ItemKind.task, 'Appeler le fournisseur');
+      final t = await s.addItem(ItemKind.task, 'Préparer le budget 2027');
+      final m = await s.addItem(ItemKind.memo, 'Chiffres de 2026');
+      await s.link(t, m);
+    });
+    await tester.pumpWidget(TachesMemosApp(state: s, sync: sync, ai: ai));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Préparer le budget 2027'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Proposer'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../docs/captures/detail.png'),
+    );
+    ai.dispose();
   });
 }

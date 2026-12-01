@@ -328,3 +328,8 @@ String _truncate(String s, int max) =>
 
 String _capitalize(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// Indices tirés du titre d'une tâche par les règles (échéance, importance,
+/// durée). Sert de repli quand l'IA n'est pas disponible.
+ImportCandidate parseTaskHints(String title, DateTime today) =>
+    _taskFrom(title, today, null);
