@@ -63,34 +63,60 @@ connecteur.
 | Connecteur | Étape | Remarque |
 |---|---|---|
 | Dossier local | 1 (fait) | Tests ; variante PC avec un dossier déjà synchronisé. |
-| SFTP | 2 | Connecteur principal (hébergement OVH). |
+| SFTP | 2 (fait) | Connecteur principal (hébergement OVH). |
 | Nextcloud / WebDAV | fin | Adresse + mot de passe d'application. |
 | Google Drive | fin, « test » | Dossier propre à l'appli ; en mode test, reconnexion tous les 7 jours. |
 | OneDrive | fin, « test » | Enregistrement d'application Microsoft. |
 
-### Principe (étape 2)
+### Principe (étape 2, fait)
 
 Sans programme côté serveur, deux appareils ne doivent jamais écrire le même
 fichier. Chaque appareil écrit donc **ses propres fichiers** :
 
 ```
 <dossier de l'espace>/
-  espace.json                 identifiant, version du format, sel de la clé
+  espace.json                 identifiant, version du format, paramètres de
+                              la clé, valeur de contrôle (aucun secret)
   journaux/<appareil>/<n>.bin modifications de cet appareil, numérotées
-  instantanes/<appareil>.bin  état complet périodique (accélère l'arrivée
-                              d'un nouvel appareil, permet le ménage)
+                              sur 10 chiffres, jamais réécrites
 ```
 
-1. Chaque modification locale est ajoutée à un journal en attente.
-2. À la synchronisation, l'appareil envoie un nouveau fichier de journal,
-   puis lit les fichiers des autres appareils qu'il n'a pas encore vus.
+Plus tard : `instantanes/<appareil>.bin`, un état complet périodique pour
+accélérer l'arrivée d'un nouvel appareil et permettre de supprimer les
+vieux journaux.
+
+1. Chaque modification locale marque l'enregistrement « à envoyer »
+   (colonne `dirty`).
+2. À la synchronisation, l'appareil lit d'abord les fichiers des autres
+   appareils qu'il n'a pas encore vus, puis envoie un nouveau fichier de
+   journal avec ses enregistrements « à envoyer ».
 3. La fusion se fait enregistrement par enregistrement : la version dont
    `updated_at` est la plus récente l'emporte (à égalité, l'identifiant
    d'appareil départage). Les suppressions sont des modifications comme les
    autres.
-4. Tous les fichiers sont **chiffrés sur l'appareil** (AES-GCM, clé dérivée
-   de la phrase secrète par Argon2id). L'hébergeur ne voit que des octets
-   illisibles.
+4. Tous les fichiers sont **chiffrés sur l'appareil** (AES-256-GCM, clé
+   dérivée de la phrase secrète par Argon2id : 19 Mio, 2 passes). Le chemin
+   du fichier est authentifié : un fichier déplacé ou modifié est rejeté.
+   L'hébergeur ne voit que des octets illisibles.
+5. Un numéro de journal déjà publié n'est jamais réutilisé, même si le
+   compteur local est perdu : l'appareil repart du plus grand numéro trouvé
+   sur le serveur.
+
+Code : `lib/sync/` (`crypto.dart`, `space.dart`, `sync_engine.dart`,
+`sync_controller.dart`) et `lib/storage/sftp_backend.dart`.
+
+Limites connues :
+
+- La fusion se fait par enregistrement entier. Si deux appareils modifient
+  la même tâche hors ligne, la version la plus récente gagne en entier (les
+  champs ne sont pas fusionnés un à un). Elle repose sur l'horloge des
+  appareils.
+- Un nouvel appareil relit tous les journaux depuis le début (pas encore
+  d'instantanés).
+- Pas encore d'ajout d'appareil par QR code : les réglages se saisissent à
+  la main.
+- Sur Android, la sauvegarde automatique de l'application est désactivée,
+  pour que les secrets ne quittent pas le téléphone.
 
 Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
 (`www`), afin que les fichiers ne soient pas accessibles depuis Internet.
@@ -120,8 +146,9 @@ Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
 1. **Base** (fait) : tâches, mémos, listes, liens, onglets sur téléphone,
    colonnes sur PC, Transformer / Créer lié, interface de stockage commune,
    builds Windows et Android.
-2. **Synchronisation SFTP chiffrée** : écran « Compte », journaux, fusion,
-   chiffrement, QR code d'ajout d'appareil.
+2. **Synchronisation SFTP chiffrée** (fait) : écran « Compte », journaux,
+   fusion, chiffrement. Reste à faire : QR code d'ajout d'appareil,
+   instantanés.
 3. **Import** : texte collé, export To Do, PDF ; détection de tâches par
    règles.
 4. **IA locale sur PC** : suggestions (échéance, importance, durée,

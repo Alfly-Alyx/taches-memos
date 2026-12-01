@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:intl/date_symbol_data_local.dart';
@@ -9,6 +10,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'data/database.dart';
 import 'state/app_state.dart';
+import 'sync/account.dart';
+import 'sync/sync_controller.dart';
 import 'ui/app.dart';
 
 Future<void> main() async {
@@ -30,5 +33,13 @@ Future<void> main() async {
   final state = AppState(db);
   await state.load();
 
-  runApp(TachesMemosApp(state: state));
+  final sync = SyncController(
+    db: db,
+    state: state,
+    secrets: SecureSecretStore(),
+  );
+  // La première synchronisation se fait en arrière-plan.
+  unawaited(sync.init());
+
+  runApp(TachesMemosApp(state: state, sync: sync));
 }

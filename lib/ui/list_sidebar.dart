@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import 'app_scope.dart';
+import 'sync_scope.dart';
+import 'sync_status.dart';
 
 /// Barre des listes : « Tout » puis les listes de l'utilisateur.
 ///
@@ -46,6 +48,20 @@ class ListSidebar extends StatelessWidget {
           ),
         ),
         const Divider(),
+        Builder(
+          builder: (context) {
+            final sync = SyncScope.of(context);
+            return ListTile(
+              leading: Icon(syncStatusIcon(sync)),
+              title: const Text('Compte et synchronisation'),
+              subtitle: Text(syncStatusText(sync)),
+              onTap: () {
+                onSelected?.call();
+                openAccountPage(context);
+              },
+            );
+          },
+        ),
         ListTile(
           leading: const Icon(Icons.add),
           title: const Text('Nouvelle liste'),

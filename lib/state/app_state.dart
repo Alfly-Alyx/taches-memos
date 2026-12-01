@@ -40,14 +40,28 @@ class AppState extends ChangeNotifier {
 
   Future<void> load() async {
     deviceId = await _db.deviceId();
+    await reload();
+  }
+
+  /// Relit la base (par exemple après une synchronisation).
+  ///
+  /// Les objets déjà en mémoire sont mis à jour sur place, pour que les
+  /// écrans ouverts continuent de pointer sur les bons éléments.
+  Future<void> reload() async {
     for (final l in await _db.allLists()) {
-      _lists[l.id] = l;
+      final cur = _lists[l.id];
+      cur == null ? _lists[l.id] = l : cur.copyFrom(l);
     }
     for (final i in await _db.allItems()) {
-      _items[i.id] = i;
+      final cur = _items[i.id];
+      cur == null ? _items[i.id] = i : cur.copyFrom(i);
     }
     for (final l in await _db.allLinks()) {
-      _links[l.id] = l;
+      final cur = _links[l.id];
+      cur == null ? _links[l.id] = l : cur.copyFrom(l);
+    }
+    if (selectedListId != null && listById(selectedListId) == null) {
+      selectedListId = null;
     }
     notifyListeners();
   }

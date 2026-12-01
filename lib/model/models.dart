@@ -50,6 +50,14 @@ class TaskList {
   String updatedBy;
   bool deleted;
 
+  void copyFrom(TaskList o) {
+    name = o.name;
+    position = o.position;
+    updatedAt = o.updatedAt;
+    updatedBy = o.updatedBy;
+    deleted = o.deleted;
+  }
+
   Map<String, Object?> toMap() => {
     'id': id,
     'name': name,
@@ -110,6 +118,24 @@ class Item {
 
   bool get isTask => kind == ItemKind.task;
 
+  /// Recopie les champs d'une autre version du même élément (reçue lors
+  /// d'une synchronisation) en gardant le même objet en mémoire.
+  void copyFrom(Item o) {
+    kind = o.kind;
+    listId = o.listId;
+    title = o.title;
+    body = o.body;
+    done = o.done;
+    dueDate = o.dueDate;
+    importance = o.importance;
+    estimateMinutes = o.estimateMinutes;
+    position = o.position;
+    updatedAt = o.updatedAt;
+    updatedBy = o.updatedBy;
+    completedAt = o.completedAt;
+    deleted = o.deleted;
+  }
+
   Map<String, Object?> toMap() => {
     'id': id,
     'kind': kind.name,
@@ -169,6 +195,12 @@ class Link {
   int updatedAt;
   String updatedBy;
   bool deleted;
+
+  void copyFrom(Link o) {
+    updatedAt = o.updatedAt;
+    updatedBy = o.updatedBy;
+    deleted = o.deleted;
+  }
 
   bool involves(String itemId) => aId == itemId || bId == itemId;
 

@@ -5,12 +5,13 @@ simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA locale**
 (aucune donnée envoyée à un service d'IA en ligne) et une synchronisation par
 fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
-> État : étape 1 terminée (base de l'application, sans synchronisation ni
-> IA). Voir la [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
+> État : étapes 1 et 2 terminées (base de l'application et synchronisation
+> SFTP chiffrée, sans IA pour l'instant). Voir la
+> [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
 
-| Téléphone | PC |
-|---|---|
-| ![Téléphone](docs/captures/mobile.png) | ![PC](docs/captures/pc.png) |
+| Téléphone | Compte | PC |
+|---|---|---|
+| ![Téléphone](docs/captures/mobile.png) | ![Compte](docs/captures/compte.png) | ![PC](docs/captures/pc.png) |
 
 ## Fonctions disponibles
 
@@ -29,6 +30,39 @@ fichiers sur un espace que vous contrôlez (SFTP en priorité).
     « Créer une tâche liée / un mémo lié » (l'original reste, lié au nouveau).
   - « Lier à… » pour relier deux éléments existants.
   - Sur PC : glisser un mémo sur une tâche (ou l'inverse) crée le lien.
+- **Synchronisation chiffrée** entre le PC et le téléphone, par SFTP (par
+  exemple un hébergement OVH) ou par un dossier local déjà synchronisé.
+  Voir [Synchroniser](#synchroniser).
+
+## Synchroniser
+
+Menu **Compte et synchronisation** (en bas des listes, ou icône nuage en
+haut) :
+
+1. Choisir **SFTP** et saisir le serveur, le port (22), l'utilisateur et le
+   mot de passe (ou une clé privée). Pour un hébergement OVH, ce sont les
+   identifiants FTP/SFTP de l'espace client.
+2. Indiquer le **dossier sur le serveur**, par exemple `taches-memos`. Il
+   doit être **hors du dossier public `www`** : l'application refuse `www` et
+   `public_html`. Le dossier est créé s'il n'existe pas.
+3. Choisir une **phrase secrète** (8 caractères minimum). Elle chiffre les
+   données sur l'appareil et n'est jamais envoyée. **Sans elle, les données
+   du serveur sont irrécupérables.**
+4. **Connecter**. Le premier appareil crée l'espace. Les suivants, avec les
+   mêmes réglages et la même phrase secrète, le rejoignent et fusionnent
+   leurs données.
+
+La synchronisation se fait ensuite seule : au démarrage, environ 10 secondes
+après une modification, et toutes les 5 minutes. L'icône nuage en haut la
+lance à la demande et indique l'état.
+
+Ce qui reste sur l'appareil : mot de passe SFTP, clé privée et clé de
+chiffrement, dans le stockage sécurisé du système (Keystore sur Android,
+DPAPI sur Windows). Ce qui part sur le serveur : `espace.json` (sans secret)
+et des fichiers chiffrés `journaux/<appareil>/<numéro>.bin`.
+
+À la première connexion, l'empreinte du serveur est mémorisée. Si elle
+change ensuite, la connexion est bloquée par sécurité.
 
 ## Installer une version de test
 
@@ -53,6 +87,11 @@ flutter run -d windows
 flutter run -d <id-du-téléphone>
 ```
 
+Les tests du connecteur SFTP utilisent un vrai serveur et sont ignorés sans
+les variables `SFTP_TEST_HOST`, `SFTP_TEST_PORT`, `SFTP_TEST_USER`,
+`SFTP_TEST_PASSWORD` (et facultativement `SFTP_TEST_KEY_FILE`,
+`SFTP_TEST_ROOT`). GitHub Actions les lance avec un serveur SFTP jetable.
+
 Les captures d'écran de ce fichier se régénèrent avec
 `flutter test test_shots --update-goldens`.
 
@@ -63,7 +102,8 @@ lib/
   model/      Structures de données (tâche, mémo, liste, lien)
   data/       Base SQLite locale
   state/      État de l'application et règles de priorité
-  storage/    Interface de stockage commune et connecteurs
+  storage/    Interface de stockage commune et connecteurs (dossier, SFTP)
+  sync/       Chiffrement, espace, moteur de synchronisation, compte
   ui/         Écrans (téléphone et PC)
 ```
 
