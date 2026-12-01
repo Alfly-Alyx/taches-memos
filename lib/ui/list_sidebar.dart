@@ -1,12 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
-import 'ai_scope.dart';
-import 'ai_settings_page.dart';
 import 'app_scope.dart';
 import 'import_page.dart';
-import 'sync_scope.dart';
-import 'sync_status.dart';
+import 'settings_page.dart';
 import 'theme.dart';
 
 /// Barre des listes : « Tout » puis les listes de l'utilisateur, et en bas
@@ -108,41 +105,20 @@ class ListSidebar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Builder(
-                    builder: (context) {
-                      final sync = SyncScope.of(context);
-                      return SidebarItem(
-                        icon: syncStatusIcon(sync),
-                        label: 'Compte et synchronisation',
-                        detail: syncStatusText(sync),
-                        onTap: () {
-                          onSelected?.call();
-                          openAccountPage(context);
-                        },
-                      );
-                    },
-                  ),
-                  Builder(
-                    builder: (context) {
-                      final ai = AiScope.of(context);
-                      return SidebarItem(
-                        icon: Icons.auto_awesome_outlined,
-                        label: 'IA locale',
-                        detail: ai.hasModel ? 'Modèle actif' : 'Règles simples',
-                        onTap: () {
-                          onSelected?.call();
-                          openAiSettings(context);
-                        },
-                      );
-                    },
-                  ),
                   SidebarItem(
                     icon: Icons.download_outlined,
                     label: 'Importer',
-                    detail: 'Texte, To Do, PDF',
                     onTap: () {
                       onSelected?.call();
                       openImportPage(context);
+                    },
+                  ),
+                  SidebarItem(
+                    icon: Icons.settings_outlined,
+                    label: 'Paramètres',
+                    onTap: () {
+                      onSelected?.call();
+                      openSettings(context);
                     },
                   ),
                 ],
