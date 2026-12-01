@@ -18,7 +18,7 @@
 | Interface | Flutter (Dart) | Un seul code pour Windows et Android ; builds par GitHub Actions. |
 | Données locales | SQLite (sqflite / FFI sur Windows) | Fonctionne hors ligne ; fiable ; aucun serveur. |
 | Synchronisation | Journaux de modifications chiffrés, déposés en fichiers | Le serveur n'exécute rien : il stocke seulement des fichiers. |
-| IA sur PC | llama.cpp, processeur seul, modèle de 1,5 à 3 milliards de paramètres (Q4_K_M) | PC cible : Dell Latitude E5490 (Intel « U » 15 W, sans carte graphique dédiée). |
+| IA sur PC | llama.cpp, processeur seul, un seul modèle pour tous les PC : Qwen2.5 3B Instruct Q4_K_M | PC cible : Dell Latitude E5490 (Intel « U » 15 W, sans carte graphique dédiée). |
 | IA sur Android | Petit modèle (1 à 2 milliards de paramètres) ou règles simples | La mémoire et la batterie limitent la taille du modèle. |
 
 ## Modèle de données
