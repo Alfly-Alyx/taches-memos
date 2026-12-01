@@ -34,6 +34,7 @@ class AppState extends ChangeNotifier {
   final Map<String, Item> _items = {};
   final Map<String, Link> _links = {};
   final Map<String, Dependency> _deps = {};
+  final Map<String, StoredSuggestion> _suggestions = {};
 
   /// Liste affichée. `null` signifie « Tout ».
   String? selectedListId;
@@ -65,6 +66,10 @@ class AppState extends ChangeNotifier {
     for (final d in await _db.allDeps()) {
       final cur = _deps[d.id];
       cur == null ? _deps[d.id] = d : cur.copyFrom(d);
+    }
+    for (final s in await _db.allSuggestions()) {
+      final cur = _suggestions[s.id];
+      cur == null ? _suggestions[s.id] = s : cur.copyFrom(s);
     }
     if (selectedListId != null && listById(selectedListId) == null) {
       selectedListId = null;
@@ -240,6 +245,12 @@ class AppState extends ChangeNotifier {
       d.deleted = true;
       _touch(d);
       await _db.saveDep(d);
+    }
+    final sug = _suggestions[item.id];
+    if (sug != null && !sug.deleted) {
+      sug.deleted = true;
+      _touch(sug);
+      await _db.saveSuggestion(sug);
     }
   }
 
@@ -581,6 +592,57 @@ class AppState extends ChangeNotifier {
       ..sort((a, b) => a.title.compareTo(b.title));
   }
 
+  // ---------------------------------------------------------- Suggestions
+
+  /// Suggestion en attente pour une tâche ouverte (JSON), ou `null`.
+  String? suggestionFor(String taskId) {
+    final s = _suggestions[taskId];
+    if (s == null || s.deleted) return null;
+    final task = itemById(taskId);
+    if (task == null || !task.isTask || task.done) return null;
+    return s.data;
+  }
+
+  /// Vrai si une suggestion a déjà été enregistrée pour cette tâche, même
+  /// appliquée ou ignorée depuis.
+  bool hasSuggestionRecord(String taskId) => _suggestions.containsKey(taskId);
+
+  /// Enregistre une suggestion ([data] en JSON). Avec `data == null`, la
+  /// tâche est seulement marquée comme analysée (rien à proposer).
+  Future<void> saveSuggestion(String taskId, String? data) async {
+    final cur = _suggestions[taskId];
+    if (cur != null) {
+      cur
+        ..data = data ?? cur.data
+        ..deleted = data == null;
+      _touch(cur);
+      await _db.saveSuggestion(cur);
+    } else {
+      final now = _now();
+      final s = StoredSuggestion(
+        id: taskId,
+        data: data ?? '{}',
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: deviceId,
+        deleted: data == null,
+      );
+      _suggestions[taskId] = s;
+      await _db.saveSuggestion(s);
+    }
+    notifyListeners();
+  }
+
+  /// Retire la suggestion d'une tâche (appliquée ou ignorée).
+  Future<void> clearSuggestion(String taskId) async {
+    final s = _suggestions[taskId];
+    if (s == null || s.deleted) return;
+    s.deleted = true;
+    _touch(s);
+    await _db.saveSuggestion(s);
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------- Divers
 
   void _touch(Object record) {
@@ -600,6 +662,10 @@ class AppState extends ChangeNotifier {
           ..updatedBy = deviceId;
       case Dependency d:
         d
+          ..updatedAt = now
+          ..updatedBy = deviceId;
+      case StoredSuggestion s:
+        s
           ..updatedAt = now
           ..updatedBy = deviceId;
     }

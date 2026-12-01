@@ -32,6 +32,36 @@ class TaskSuggestion {
       importance == null &&
       estimateMinutes == null &&
       dependsOn.isEmpty;
+
+  Map<String, Object?> toJson() => {
+    'due_date': dueDate,
+    'importance': importance?.value,
+    'estimate_minutes': estimateMinutes,
+    'depends_on': dependsOn,
+    'reason': reason,
+    'by_ai': byAi,
+  };
+
+  /// Relit une suggestion enregistrée. Les valeurs invalides (venant par
+  /// exemple d'une autre version) sont ignorées.
+  factory TaskSuggestion.fromJson(Map<String, dynamic> j) {
+    final due = j['due_date'];
+    final imp = j['importance'];
+    final est = j['estimate_minutes'];
+    final deps = j['depends_on'];
+    return TaskSuggestion(
+      dueDate: due is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(due)
+          ? due
+          : null,
+      importance: imp is int && imp > 0 && imp <= 3
+          ? Importance.fromValue(imp)
+          : null,
+      estimateMinutes: est is int && est > 0 && est <= 24 * 60 ? est : null,
+      dependsOn: deps is List ? deps.whereType<String>().toList() : const [],
+      reason: j['reason'] is String ? j['reason'] as String : '',
+      byAi: j['by_ai'] == true,
+    );
+  }
 }
 
 /// Résultat d'une fusion de deux éléments.

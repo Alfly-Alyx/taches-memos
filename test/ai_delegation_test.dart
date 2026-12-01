@@ -1,0 +1,92 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:taches_memos/ai/ai_controller.dart';
+import 'package:taches_memos/energy/energy_monitor.dart';
+import 'package:taches_memos/energy/energy_policy.dart';
+import 'package:taches_memos/model/models.dart';
+import 'package:taches_memos/storage/memory_backend.dart';
+
+import 'ai_test.dart' show FakeEngine;
+import 'sync_test.dart' show Device;
+
+void main() {
+  test(
+    'le PC calcule les suggestions des tâches créées sur le téléphone',
+    () async {
+      final backend = MemoryBackend();
+      final pc = await Device.create(backend);
+      final phone = await Device.create(backend);
+
+      final engine = FakeEngine([
+        {
+          'echeance': null,
+          'importance': 'haute',
+          'duree_minutes': 20,
+          'depend_de': <int>[],
+          'raison': 'Rendez-vous à caler vite.',
+        },
+      ]);
+      final pcAi = AiController(
+        db: pc.db,
+        state: pc.state,
+        energy: EnergyMonitor.fixed(const EnergyState(charging: true)),
+        engineFactory: (_) => engine,
+      );
+      addTearDown(pcAi.dispose);
+      await pcAi.configure(const AiConfig(mode: AiMode.server), check: false);
+
+      // Téléphone sans modèle.
+      final phoneAi = AiController(db: phone.db, state: phone.state);
+      addTearDown(phoneAi.dispose);
+      await phoneAi.init();
+      expect(phoneAi.hasModel, isFalse);
+
+      final t = await phone.state.addItem(ItemKind.task, 'Appeler le dentiste');
+      await phone.sync();
+      await pc.sync();
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(engine.prompts, hasLength(1));
+      expect(pcAi.suggestionFor(t.id)?.importance, Importance.high);
+
+      await pc.sync();
+      await phone.sync();
+      final onPhone = phoneAi.suggestionFor(t.id);
+      expect(onPhone, isNotNull, reason: 'reçue par la synchronisation');
+      expect(onPhone!.estimateMinutes, 20);
+      expect(onPhone.reason, 'Rendez-vous à caler vite.');
+
+      // Appliquée sur le téléphone : elle disparaît partout.
+      final task = phone.state.itemById(t.id)!;
+      await phoneAi.applySuggestion(task, onPhone);
+      expect(task.importance, Importance.high);
+      await phone.sync();
+      await pc.sync();
+      expect(pcAi.suggestionFor(t.id), isNull);
+      expect(pc.state.itemById(t.id)!.estimateMinutes, 20);
+
+      // Pas de nouvelle analyse de la même tâche.
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(engine.prompts, hasLength(1));
+    },
+    timeout: const Timeout(Duration(seconds: 40)),
+  );
+
+  test(
+    'les tâches antérieures à la mise en service ne sont pas analysées',
+    () async {
+      final pc = await Device.create(MemoryBackend());
+      await pc.state.addItem(ItemKind.task, 'Ancienne tâche');
+      final engine = FakeEngine([]);
+      final ai = AiController(
+        db: pc.db,
+        state: pc.state,
+        engineFactory: (_) => engine,
+      );
+      addTearDown(ai.dispose);
+      await ai.configure(const AiConfig(mode: AiMode.server), check: false);
+      await pc.state.addItem(ItemKind.memo, 'Un mémo');
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(engine.prompts, isEmpty);
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
+}

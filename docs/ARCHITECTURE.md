@@ -32,6 +32,9 @@ garde son identifiant, son texte et ses liens.
   estimée, terminé…).
 - `links` : liens non orientés entre deux éléments (plusieurs-à-plusieurs).
   Les deux identifiants sont stockés triés pour éviter les doublons.
+- `suggestions` : suggestion d'IA en attente pour une tâche (identifiant =
+  celui de la tâche, contenu en JSON). Synchronisée ; `deleted` une fois
+  appliquée, ignorée ou vide, ce qui évite de réanalyser la tâche.
 - `deps` : dépendances orientées entre tâches (`task_id` attend
   `depends_on_id`). Les cycles sont refusés à la création.
 
@@ -149,7 +152,19 @@ Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
   actif sans modèle ; les tâches bloquées par une dépendance passent après.
 - **Tests** : moteur factice pour la logique ; test réel avec
   `llama-server` activé par `LLAMA_TEST_SERVER` et `LLAMA_TEST_MODEL`.
-- **Android** : étape 5.
+- **Android (étape 5)** :
+  - *Délégation au PC par la synchronisation* : le PC analyse les tâches
+    créées depuis la mise en service de l'IA (méta `ai_since`), y compris
+    celles reçues d'autres appareils, et enregistre la suggestion dans la
+    table `suggestions`. Le téléphone l'affiche après synchronisation.
+  - *Serveur local* : HTTP vers un `llama-server` du réseau local
+    (`usesCleartextTraffic` dans le manifeste Android ; les adresses
+    publiques restent refusées par `isLocalAddress`).
+  - *Modèle embarqué sur le téléphone* : non fait. Il demande de compiler
+    llama.cpp pour Android (NDK) et de l'appeler par FFI, puis de le
+    vérifier sur un vrai téléphone (mémoire, chauffe, batterie). Un modèle
+    de 0,5 à 1,5 milliard de paramètres (environ 0,4 à 1 Go) serait la
+    cible.
 
 ## Import (étape 3, fait)
 
@@ -196,6 +211,8 @@ synchronisation qui s'adapte à l'activité réelle.
 4. **IA locale sur PC** (fait) : suggestions (échéance, importance, durée,
    dépendances), détection de tâches, reformuler / fusionner / scinder,
    dépendances entre tâches.
-5. **IA sur Android** : petit modèle ou délégation au PC.
+5. **IA sur Android** (fait, sans modèle embarqué) : suggestions calculées
+   par le PC et synchronisées, mode serveur local. Reste : petit modèle
+   sur le téléphone.
 6. **Connecteurs supplémentaires** : Nextcloud, Google Drive et OneDrive
    (« test »).

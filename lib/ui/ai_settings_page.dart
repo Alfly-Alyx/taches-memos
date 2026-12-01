@@ -109,6 +109,13 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                 'texte).',
                 style: theme.textTheme.bodyMedium,
               ),
+              const SizedBox(height: 8),
+              Text(
+                'Sans modèle sur cet appareil, les suggestions calculées par '
+                'un PC qui partage le même espace de synchronisation '
+                'apparaissent ici après la synchronisation.',
+                style: theme.textTheme.bodySmall,
+              ),
               const SizedBox(height: 16),
               DropdownButtonFormField<AiMode>(
                 initialValue: _mode,

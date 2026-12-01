@@ -239,13 +239,14 @@ void main() {
       energy.debugSet(const EnergyState(batteryLevel: 25, charging: true));
       await Future<void>.delayed(const Duration(seconds: 6));
       expect(engine.prompts, hasLength(1), reason: 'en charge');
-      final sug = c.pending[t.id]!;
+      final sug = c.suggestionFor(t.id)!;
       expect(sug.importance, Importance.high);
 
       await c.applySuggestion(t, sug);
       expect(t.importance, Importance.high);
       expect(t.estimateMinutes, 30);
-      expect(c.pending, isEmpty);
+      expect(c.suggestionFor(t.id), isNull);
+      expect(state.hasSuggestionRecord(t.id), isTrue);
 
       // Passage en arrière-plan sur batterie : modèle déchargé.
       energy.debugSet(const EnergyState(foreground: false, batteryLevel: 25));
@@ -294,8 +295,13 @@ void main() {
       final r = await a.suggest(t, s.openTasks, today);
       expect(r.byAi, isTrue);
       expect(engine.isRunning, isTrue);
-      final title = await a.rephrase(t);
-      expect(title, isNotEmpty);
+      // Un titre vide est refusé par l'assistant (AiException) : avec des
+      // poids aléatoires, les deux issues sont normales.
+      try {
+        expect(await a.rephrase(t), isNotEmpty);
+      } on AiException catch (e) {
+        expect(e.message, contains('titre'));
+      }
       await engine.unload();
       expect(engine.isRunning, isFalse);
     },

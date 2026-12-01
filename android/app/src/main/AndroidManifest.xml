@@ -1,8 +1,12 @@
+<!-- usesCleartextTraffic : nécessaire pour joindre llama-server en HTTP
+     sur le réseau local. Les adresses publiques sont refusées dans le code
+     (isLocalAddress). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Synchronisation SFTP -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:label="Tâches et mémos"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
