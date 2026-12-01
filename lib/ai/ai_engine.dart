@@ -150,6 +150,12 @@ class LocalServerEngine implements AiEngine {
 
 /// `llama-server` lancé et arrêté par l'application, sur cet ordinateur
 /// uniquement (adresse 127.0.0.1).
+///
+/// Réglages pensés pour un portable sans carte graphique dédiée (PC cible :
+/// Dell Latitude E5490, processeur Intel « U » de 15 W, 8 Go) : calcul sur
+/// le processeur seul, un fil par cœur physique, une seule requête à la
+/// fois, contexte de 4096 jetons (environ 150 Mo de mémoire pour un modèle
+/// 3B). Les textes importés longs sont envoyés par morceaux.
 class ManagedLlamaEngine implements AiEngine {
   ManagedLlamaEngine({
     required this.serverPath,
@@ -191,13 +197,17 @@ class ManagedLlamaEngine implements AiEngine {
     final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final port = probe.port;
     await probe.close();
-    final t = threads ?? (Platform.numberOfProcessors ~/ 2).clamp(1, 8);
+    final t = threads ?? defaultThreads(Platform.numberOfProcessors);
     final p = await Process.start(serverPath, [
       '-m', modelPath, //
       '--host', '127.0.0.1',
       '--port', '$port',
       '-c', '$contextSize',
       '-t', '$t',
+      '-tb', '$t',
+      // Processeur seul : la puce graphique intégrée (UHD 620) n'accélère
+      // pas, et l'utiliser consomme davantage.
+      '-ngl', '0',
       '--parallel', '1',
       '--no-webui',
     ]);
@@ -226,7 +236,12 @@ class ManagedLlamaEngine implements AiEngine {
     );
     _process = p;
 
-    final client = LocalServerEngine(Uri.parse('http://127.0.0.1:$port'));
+    // Sur processeur, une longue réponse (analyse d'un texte importé) peut
+    // prendre plusieurs minutes.
+    final client = LocalServerEngine(
+      Uri.parse('http://127.0.0.1:$port'),
+      timeout: const Duration(minutes: 10),
+    );
     final deadline = DateTime.now().add(startTimeout);
     while (true) {
       if (exited) {
@@ -249,6 +264,12 @@ class ManagedLlamaEngine implements AiEngine {
     _client = client;
     return client;
   }
+
+  /// Un fil par cœur physique (les processeurs Intel en ont deux logiques
+  /// par cœur) : au-delà, le calcul ne va pas plus vite et chauffe
+  /// davantage. Au moins 1, au plus 8.
+  static int defaultThreads(int logicalProcessors) =>
+      (logicalProcessors ~/ 2).clamp(1, 8);
 
   static String _tail(String s) =>
       s.length > 1500 ? s.substring(s.length - 1500) : s;
