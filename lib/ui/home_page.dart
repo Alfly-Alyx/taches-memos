@@ -5,6 +5,7 @@ import 'app_scope.dart';
 import 'item_column.dart';
 import 'list_sidebar.dart';
 import 'sync_status.dart';
+import 'theme.dart';
 
 /// Largeur à partir de laquelle on affiche la disposition « PC ».
 const desktopBreakpoint = 840.0;
@@ -81,46 +82,53 @@ class _DesktopLayoutState extends State<DesktopLayout> {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
+    final p = Palette.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(state.selectedListName),
-        actions: [
-          IconButton(
-            tooltip: _memosVisible ? 'Masquer les mémos' : 'Afficher les mémos',
-            icon: Icon(
-              _memosVisible ? Icons.view_sidebar : Icons.view_sidebar_outlined,
-            ),
-            onPressed: () => setState(() => _memosVisible = !_memosVisible),
-          ),
-          const SyncButton(),
-          const SizedBox(width: 8),
-        ],
-      ),
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(width: 240, child: ListSidebar()),
-          const VerticalDivider(width: 1),
-          const Expanded(
-            flex: 3,
+          const SizedBox(width: 260, child: ListSidebar()),
+          Expanded(
             child: ItemColumn(
               kind: ItemKind.task,
               showHeader: true,
               dragAndDrop: true,
-            ),
-          ),
-          if (_memosVisible) ...[
-            const VerticalDivider(width: 1),
-            const Expanded(
-              flex: 2,
-              child: ItemColumn(
-                kind: ItemKind.memo,
-                showHeader: true,
-                dragAndDrop: true,
+              headerTrailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: _memosVisible
+                        ? 'Masquer les mémos'
+                        : 'Afficher les mémos',
+                    icon: Icon(
+                      _memosVisible
+                          ? Icons.view_sidebar
+                          : Icons.view_sidebar_outlined,
+                    ),
+                    onPressed: () =>
+                        setState(() => _memosVisible = !_memosVisible),
+                  ),
+                  const SyncButton(),
+                  const SizedBox(width: 12),
+                ],
               ),
             ),
-          ],
+          ),
+          if (_memosVisible)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: p.sidebar.withValues(alpha: 0.45),
+                border: Border(left: BorderSide(color: p.line)),
+              ),
+              child: const SizedBox(
+                width: 360,
+                child: ItemColumn(
+                  kind: ItemKind.memo,
+                  showHeader: true,
+                  dragAndDrop: true,
+                ),
+              ),
+            ),
         ],
       ),
     );

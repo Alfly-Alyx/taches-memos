@@ -67,7 +67,7 @@ void main() {
     final state = await pumpApp(tester, const Size(1400, 900));
 
     expect(find.text('Nouvelle liste'), findsOneWidget);
-    expect(find.text('Tâches'), findsOneWidget);
+    expect(find.text('Ajouter une tâche'), findsOneWidget);
     expect(find.text('Mémos'), findsOneWidget);
 
     await addVia(tester, ItemKind.task, 'Préparer la réunion');
@@ -102,7 +102,8 @@ void main() {
       }),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Importance haute · 1\u00a0h'), findsOneWidget);
+    expect(find.text('Importance haute'), findsOneWidget);
+    expect(find.text('1\u00a0h'), findsOneWidget);
 
     await tester.tap(find.text('Déclarer les impôts'));
     await tester.pumpAndSettle();
