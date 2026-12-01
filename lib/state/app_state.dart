@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/database.dart';
+import '../import/text_import.dart';
 import '../model/models.dart';
 import 'priority.dart';
 
@@ -250,6 +251,55 @@ class AppState extends ChangeNotifier {
     await _db.saveItem(created);
     await link(item, created);
     return created;
+  }
+
+  /// Ajoute les éléments retenus à l'import.
+  ///
+  /// Si [createLists] est vrai, chaque élément va dans la liste détectée
+  /// (créée si aucune liste ne porte ce nom) ; sinon, ou sans liste
+  /// détectée, il va dans [targetListId]. Renvoie le nombre d'éléments
+  /// ajoutés.
+  Future<int> importCandidates(
+    List<ImportCandidate> candidates, {
+    String? targetListId,
+    bool createLists = true,
+  }) async {
+    final byName = {for (final l in lists) l.name.toLowerCase(): l.id};
+    var count = 0;
+    for (final c in candidates.where((c) => c.include)) {
+      var listId = listById(targetListId)?.id;
+      final name = c.listName?.trim();
+      if (createLists && name != null && name.isNotEmpty) {
+        listId = byName[name.toLowerCase()];
+        if (listId == null) {
+          final keep = selectedListId;
+          final created = await createList(name);
+          selectedListId = keep;
+          listId = byName[name.toLowerCase()] = created.id;
+        }
+      }
+      final now = _now();
+      final item = Item(
+        id: _uuid.v4(),
+        kind: c.kind,
+        listId: listId,
+        title: c.title.trim(),
+        body: c.body,
+        done: c.kind == ItemKind.task && c.done,
+        completedAt: c.kind == ItemKind.task && c.done ? now : null,
+        dueDate: c.kind == ItemKind.task ? c.dueDate : null,
+        importance: c.kind == ItemKind.task ? c.importance : Importance.none,
+        estimateMinutes: c.kind == ItemKind.task ? c.estimateMinutes : null,
+        createdAt: now + count,
+        updatedAt: now,
+        updatedBy: deviceId,
+      );
+      _items[item.id] = item;
+      await _db.saveItem(item);
+      count++;
+    }
+    notifyListeners();
+    return count;
   }
 
   // ----------------------------------------------------------------- Liens
