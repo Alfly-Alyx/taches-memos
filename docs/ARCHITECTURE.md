@@ -18,7 +18,7 @@
 | Interface | Flutter (Dart) | Un seul code pour Windows et Android ; builds par GitHub Actions. |
 | Données locales | SQLite (sqflite / FFI sur Windows) | Fonctionne hors ligne ; fiable ; aucun serveur. |
 | Synchronisation | Journaux de modifications chiffrés, déposés en fichiers | Le serveur n'exécute rien : il stocke seulement des fichiers. |
-| IA sur PC | llama.cpp avec un modèle de 3 à 8 milliards de paramètres (quantifié) | Fonctionne hors ligne sur un PC récent. |
+| IA sur PC | llama.cpp, processeur seul, modèle de 1,5 à 3 milliards de paramètres (Q4_K_M) | PC cible : Dell Latitude E5490 (Intel « U » 15 W, sans carte graphique dédiée). |
 | IA sur Android | Petit modèle (1 à 2 milliards de paramètres) ou règles simples | La mémoire et la batterie limitent la taille du modèle. |
 
 ## Modèle de données
@@ -150,7 +150,10 @@ Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
   réalisations.
   - `ManagedLlamaEngine` : lance `llama-server` (llama.cpp) en processus
     fils sur 127.0.0.1, port libre, sans interface web ; arrêté pour
-    libérer la mémoire.
+    libérer la mémoire. Réglé pour le Latitude E5490 : processeur seul
+    (`-ngl 0`), un fil par cœur physique, une requête à la fois, contexte
+    4096 (8 Go de mémoire), textes importés découpés en morceaux de
+    3500 caractères, délai de réponse de 10 minutes.
   - `LocalServerEngine` : serveur compatible OpenAI déjà lancé sur le
     réseau local. Toute adresse non privée est refusée (`isLocalAddress`).
 - **Assistant** (`lib/ai/assistant.dart`) : demandes en JSON contraint par

@@ -157,11 +157,14 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                 const SizedBox(height: 12),
                 Text(
                   'llama-server se télécharge depuis les « Releases » du '
-                  'projet llama.cpp sur GitHub (version Windows, CPU ou '
-                  'CUDA/Vulkan selon la carte graphique). Modèles conseillés '
-                  '(format GGUF, quantification Q4_K_M) : Qwen2.5 3B Instruct '
-                  '(environ 2 Go de mémoire) ou Qwen2.5 7B Instruct (environ '
-                  '5 Go) pour de meilleurs résultats.',
+                  'projet llama.cpp sur GitHub : archive Windows « cpu x64 ». '
+                  'Modèle conseillé pour un portable sans carte graphique '
+                  '(par exemple Latitude E5490) : Qwen2.5 3B Instruct, '
+                  'fichier GGUF Q4_K_M (environ 2 Go, 2,5 Go de mémoire en '
+                  'marche). Plus léger et plus rapide, moins précis : '
+                  'Qwen2.5 1.5B Instruct Q4_K_M (environ 1 Go). Les modèles '
+                  '7B sont trop lents sur ce type de processeur. '
+                  'Fils de calcul : laisser vide (un par cœur physique).',
                   style: theme.textTheme.bodySmall,
                 ),
               ],

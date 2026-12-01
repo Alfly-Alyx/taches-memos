@@ -45,6 +45,34 @@ class FakeEngine implements AiEngine {
 final today = DateTime(2026, 12, 1);
 
 void main() {
+  test('PC 8 Go : texte long découpé, fils = cœurs physiques', () async {
+    final lines = [for (var i = 0; i < 400; i++) '- Tâche numéro $i à faire'];
+    final chunks = Assistant.splitForModel(lines.join('\n'));
+    expect(chunks.length, greaterThan(1));
+    for (final c in chunks) {
+      expect(c.length, lessThanOrEqualTo(Assistant.detectChunkChars));
+    }
+    expect(chunks.join('\n'), lines.join('\n'), reason: 'rien de perdu');
+    expect(Assistant.splitForModel('x' * 8000).length, 3);
+
+    final engine = FakeEngine([
+      for (final _ in chunks)
+        {
+          'elements': [
+            {'type': 'tache', 'titre': 'Faire une chose'},
+          ],
+        },
+    ]);
+    final r = await Assistant(engine).detect(lines.join('\n'), today);
+    expect(engine.prompts.length, chunks.length);
+    expect(r.length, chunks.length);
+
+    expect(ManagedLlamaEngine.defaultThreads(8), 4, reason: 'i5-8250U');
+    expect(ManagedLlamaEngine.defaultThreads(4), 2, reason: 'i5-7300U');
+    expect(ManagedLlamaEngine.defaultThreads(1), 1);
+    expect(ManagedLlamaEngine(serverPath: '', modelPath: '').contextSize, 4096);
+  });
+
   group('assistant', () {
     test('suggestion validée : date, bornes, dépendances connues', () async {
       final s = await newState();
