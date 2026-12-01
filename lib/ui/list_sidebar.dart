@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
+import 'ai_scope.dart';
+import 'ai_settings_page.dart';
 import 'app_scope.dart';
 import 'import_page.dart';
 import 'sync_scope.dart';
@@ -59,6 +61,22 @@ class ListSidebar extends StatelessWidget {
               onTap: () {
                 onSelected?.call();
                 openAccountPage(context);
+              },
+            );
+          },
+        ),
+        Builder(
+          builder: (context) {
+            final ai = AiScope.of(context);
+            return ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('IA locale'),
+              subtitle: Text(
+                ai.hasModel ? ai.config.mode.label : 'Règles simples',
+              ),
+              onTap: () {
+                onSelected?.call();
+                openAiSettings(context);
               },
             );
           },

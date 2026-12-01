@@ -226,3 +226,51 @@ class Link {
     deleted: (m['deleted'] as int) == 1,
   );
 }
+
+/// Dépendance orientée : la tâche [taskId] dépend de [dependsOnId] (elle ne
+/// peut commencer qu'une fois l'autre terminée).
+class Dependency {
+  Dependency({
+    required this.id,
+    required this.taskId,
+    required this.dependsOnId,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deleted = false,
+  });
+
+  final String id;
+  final String taskId;
+  final String dependsOnId;
+  final int createdAt;
+  int updatedAt;
+  String updatedBy;
+  bool deleted;
+
+  void copyFrom(Dependency o) {
+    updatedAt = o.updatedAt;
+    updatedBy = o.updatedBy;
+    deleted = o.deleted;
+  }
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'task_id': taskId,
+    'depends_on_id': dependsOnId,
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+    'updated_by': updatedBy,
+    'deleted': deleted ? 1 : 0,
+  };
+
+  factory Dependency.fromMap(Map<String, Object?> m) => Dependency(
+    id: m['id'] as String,
+    taskId: m['task_id'] as String,
+    dependsOnId: m['depends_on_id'] as String,
+    createdAt: m['created_at'] as int,
+    updatedAt: m['updated_at'] as int,
+    updatedBy: m['updated_by'] as String,
+    deleted: (m['deleted'] as int) == 1,
+  );
+}

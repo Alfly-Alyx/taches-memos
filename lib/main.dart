@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'ai/ai_controller.dart';
 import 'data/database.dart';
 import 'energy/energy_monitor.dart';
 import 'state/app_state.dart';
@@ -42,8 +43,10 @@ Future<void> main() async {
     secrets: SecureSecretStore(),
     energy: energy,
   );
+  final ai = AiController(db: db, state: state, energy: energy);
+  await ai.init();
   // La première synchronisation se fait en arrière-plan.
   unawaited(sync.init());
 
-  runApp(TachesMemosApp(state: state, sync: sync));
+  runApp(TachesMemosApp(state: state, sync: sync, ai: ai));
 }

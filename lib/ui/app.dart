@@ -1,33 +1,60 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/ai_controller.dart';
 import '../state/app_state.dart';
 import '../sync/sync_controller.dart';
+import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'home_page.dart';
 import 'sync_scope.dart';
 import 'theme.dart';
 
-class TachesMemosApp extends StatelessWidget {
-  const TachesMemosApp({super.key, required this.state, required this.sync});
+class TachesMemosApp extends StatefulWidget {
+  const TachesMemosApp({
+    super.key,
+    required this.state,
+    required this.sync,
+    this.ai,
+  });
 
   final AppState state;
   final SyncController sync;
 
+  /// Contrôleur d'IA. Sans valeur, un contrôleur sans modèle est créé
+  /// (règles simples).
+  final AiController? ai;
+
+  @override
+  State<TachesMemosApp> createState() => _TachesMemosAppState();
+}
+
+class _TachesMemosAppState extends State<TachesMemosApp> {
+  late final AiController _ai =
+      widget.ai ??
+      AiController(
+        db: widget.sync.db,
+        state: widget.state,
+        backgroundEnabled: false,
+      );
+
   @override
   Widget build(BuildContext context) {
     return AppScope(
-      state: state,
+      state: widget.state,
       child: SyncScope(
-        controller: sync,
-        child: MaterialApp(
-          title: 'Tâches et mémos',
-          debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
-          locale: const Locale('fr', 'FR'),
-          supportedLocales: const [Locale('fr', 'FR')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: const HomePage(),
+        controller: widget.sync,
+        child: AiScope(
+          controller: _ai,
+          child: MaterialApp(
+            title: 'Tâches et mémos',
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(Brightness.light),
+            darkTheme: buildTheme(Brightness.dark),
+            locale: const Locale('fr', 'FR'),
+            supportedLocales: const [Locale('fr', 'FR')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: const HomePage(),
+          ),
         ),
       ),
     );

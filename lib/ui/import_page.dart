@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../import/pdf_text.dart';
 import '../import/text_import.dart';
 import '../model/models.dart';
+import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'format.dart';
 
@@ -52,6 +53,25 @@ class _ImportPageState extends State<ImportPage> {
       _candidates = result;
       _error = result.isEmpty ? 'Aucune tâche ni aucun mémo trouvé.' : null;
     });
+  }
+
+  Future<void> _analyzeWithAi() async {
+    final ai = AiScope.read(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await ai.run((a) => a.detect(_text.text, DateTime.now()));
+      setState(() {
+        _candidates = result;
+        _error = result.isEmpty ? 'Aucune tâche ni aucun mémo trouvé.' : null;
+      });
+    } catch (e) {
+      setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _paste() async {
@@ -162,6 +182,12 @@ class _ImportPageState extends State<ImportPage> {
                     label: const Text('Analyser'),
                     onPressed: _busy ? null : _analyze,
                   ),
+                  if (AiScope.of(context).hasModel)
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: const Text('Analyser avec l\'IA'),
+                      onPressed: _busy ? null : _analyzeWithAi,
+                    ),
                 ],
               ),
               if (_busy)
