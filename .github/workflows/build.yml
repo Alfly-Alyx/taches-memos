@@ -9,6 +9,13 @@ on:
 
 env:
   FLUTTER_VERSION: '3.50.1'
+  # Identifiants d'application Google / Microsoft (facultatifs, à déclarer
+  # dans Settings › Secrets and variables › Actions). Sans eux, Google
+  # Drive et OneDrive sont grisés dans l'application.
+  OAUTH_DEFINES: >-
+    --dart-define=ONEDRIVE_CLIENT_ID=${{ secrets.ONEDRIVE_CLIENT_ID }}
+    --dart-define=GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
+    --dart-define=GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
 
 jobs:
   tests:
@@ -27,6 +34,27 @@ jobs:
       - run: flutter analyze
       # Serveur SFTP jetable pour tester le connecteur sur un vrai serveur.
       - run: docker run -d --name sftp -p 2222:22 atmoz/sftp:alpine test:motdepasse-test:::espace
+      # Serveur WebDAV jetable (même adresse qu'un Nextcloud) pour tester le
+      # connecteur Nextcloud.
+      - run: |
+          pip install wsgidav cheroot
+          mkdir -p "$RUNNER_TEMP/dav"
+          cat > "$RUNNER_TEMP/wsgidav.yaml" <<EOF
+          host: 127.0.0.1
+          port: 8090
+          provider_mapping:
+            "/remote.php/dav/files/alice": "$RUNNER_TEMP/dav"
+          http_authenticator:
+            accept_basic: true
+            accept_digest: false
+            default_to_digest: false
+          simple_dc:
+            user_mapping:
+              "*":
+                "alice":
+                  password: "secret-test"
+          EOF
+          nohup wsgidav --config "$RUNNER_TEMP/wsgidav.yaml" > "$RUNNER_TEMP/wsgidav.log" 2>&1 &
       - run: sleep 5
       - run: flutter test
         env:
@@ -35,6 +63,9 @@ jobs:
           SFTP_TEST_USER: test
           SFTP_TEST_PASSWORD: motdepasse-test
           SFTP_TEST_ROOT: espace
+          WEBDAV_TEST_URL: http://127.0.0.1:8090
+          WEBDAV_TEST_USER: alice
+          WEBDAV_TEST_PASSWORD: secret-test
 
   android:
     name: APK Android
@@ -53,7 +84,7 @@ jobs:
           cache: true
       - run: flutter pub get
       # Signé avec la clé de débogage : suffisant pour l'installer en test.
-      - run: flutter build apk --release
+      - run: flutter build apk --release ${{ env.OAUTH_DEFINES }}
       - uses: actions/upload-artifact@v4
         with:
           name: taches-memos-android
@@ -71,7 +102,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build windows --release
+      - run: flutter build windows --release ${{ env.OAUTH_DEFINES }}
       - uses: actions/upload-artifact@v4
         with:
           name: taches-memos-windows

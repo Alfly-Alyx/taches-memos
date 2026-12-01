@@ -1,6 +1,9 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../storage/oauth.dart';
+import '../storage/storage_backend.dart';
 import '../sync/account.dart';
 import '../sync/sync_controller.dart';
 import 'sync_scope.dart';
@@ -158,11 +161,16 @@ class _ConnectFormState extends State<_ConnectForm> {
   final _keyPassphrase = TextEditingController();
   final _remoteDir = TextEditingController(text: 'taches-memos');
   final _localDir = TextEditingController();
+  final _serverUrl = TextEditingController();
   final _phrase = TextEditingController();
   final _phrase2 = TextEditingController();
   bool _busy = false;
   bool _showSecrets = false;
   String? _error;
+
+  /// Jeton durable obtenu après « Se connecter » (Google Drive, OneDrive).
+  String? _refreshToken;
+  ConnectorType? _tokenFor;
 
   @override
   void dispose() {
@@ -175,6 +183,7 @@ class _ConnectFormState extends State<_ConnectForm> {
       _keyPassphrase,
       _remoteDir,
       _localDir,
+      _serverUrl,
       _phrase,
       _phrase2,
     ]) {
@@ -186,8 +195,45 @@ class _ConnectFormState extends State<_ConnectForm> {
   String? _required(String? v) =>
       (v == null || v.trim().isEmpty) ? 'Champ obligatoire' : null;
 
+  Future<void> _signIn() async {
+    final provider = _type == ConnectorType.oneDrive
+        ? OAuthProviders.oneDrive
+        : OAuthProviders.googleDrive;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final tokens = await authorizeInBrowser(
+        provider,
+        openBrowser: (url) async {
+          final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+          if (!ok) {
+            throw StorageException('Impossible d\'ouvrir le navigateur.');
+          }
+        },
+      );
+      setState(() {
+        _refreshToken = tokens.refreshToken;
+        _tokenFor = _type;
+      });
+    } catch (e) {
+      setState(() => _error = e is StorageException ? e.message : '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  bool get _signedIn => _refreshToken != null && _tokenFor == _type;
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
+    if (_type.usesOAuth && !_signedIn) {
+      setState(
+        () => _error = 'Connectez d\'abord le compte (« Se connecter »).',
+      );
+      return;
+    }
     final controller = SyncScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
@@ -204,15 +250,22 @@ class _ConnectFormState extends State<_ConnectForm> {
           auth: _auth,
           remoteDir: _remoteDir.text.trim(),
           localDir: _localDir.text.trim(),
+          serverUrl: _serverUrl.text.trim(),
         ),
-        AccountSecrets(
-          password: _auth == SftpAuth.password ? _password.text : null,
-          privateKey: _auth == SftpAuth.privateKey ? _privateKey.text : null,
-          keyPassphrase:
-              _auth == SftpAuth.privateKey && _keyPassphrase.text.isNotEmpty
-              ? _keyPassphrase.text
-              : null,
-        ),
+        switch (_type) {
+          ConnectorType.sftp => AccountSecrets(
+            password: _auth == SftpAuth.password ? _password.text : null,
+            privateKey: _auth == SftpAuth.privateKey ? _privateKey.text : null,
+            keyPassphrase:
+                _auth == SftpAuth.privateKey && _keyPassphrase.text.isNotEmpty
+                ? _keyPassphrase.text
+                : null,
+          ),
+          ConnectorType.nextcloud => AccountSecrets(password: _password.text),
+          ConnectorType.googleDrive ||
+          ConnectorType.oneDrive => AccountSecrets(refreshToken: _refreshToken),
+          ConnectorType.localFolder => const AccountSecrets(),
+        },
         _phrase.text,
       );
       messenger.showSnackBar(
@@ -237,7 +290,6 @@ class _ConnectFormState extends State<_ConnectForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isSftp = _type == ConnectorType.sftp;
     return Form(
       key: _form,
       child: ListView(
@@ -253,6 +305,7 @@ class _ConnectFormState extends State<_ConnectForm> {
           const SizedBox(height: 16),
           DropdownButtonFormField<ConnectorType>(
             initialValue: _type,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Stockage',
               border: OutlineInputBorder(),
@@ -263,16 +316,25 @@ class _ConnectFormState extends State<_ConnectForm> {
                   value: t,
                   enabled: t.available,
                   child: Text(
-                    t.available
-                        ? t.label
-                        : '${t.label} (à venir${t.experimental ? ', test' : ''})',
+                    overflow: TextOverflow.ellipsis,
+                    !t.available
+                        ? '${t.label} (non disponible)'
+                        : t.experimental
+                        ? '${t.label} (test)'
+                        : t.label,
                   ),
                 ),
             ],
             onChanged: (t) => setState(() => _type = t!),
           ),
           const SizedBox(height: 16),
-          if (isSftp) ..._sftpFields() else ..._localFields(),
+          ...switch (_type) {
+            ConnectorType.sftp => _sftpFields(),
+            ConnectorType.localFolder => _localFields(),
+            ConnectorType.nextcloud => _nextcloudFields(),
+            ConnectorType.googleDrive ||
+            ConnectorType.oneDrive => _oauthFields(theme),
+          },
           const SizedBox(height: 24),
           Text('Phrase secrète', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
@@ -477,4 +539,99 @@ class _ConnectFormState extends State<_ConnectForm> {
       validator: _required,
     ),
   ];
+
+  List<Widget> _nextcloudFields() => [
+    TextFormField(
+      key: const ValueKey('serverUrl'),
+      controller: _serverUrl,
+      keyboardType: TextInputType.url,
+      decoration: const InputDecoration(
+        labelText: 'Adresse du serveur',
+        hintText: 'https://cloud.exemple.fr',
+        border: OutlineInputBorder(),
+      ),
+      validator: _required,
+    ),
+    const SizedBox(height: 12),
+    TextFormField(
+      key: const ValueKey('user'),
+      controller: _user,
+      decoration: const InputDecoration(
+        labelText: 'Utilisateur',
+        border: OutlineInputBorder(),
+      ),
+      validator: _required,
+    ),
+    const SizedBox(height: 12),
+    TextFormField(
+      key: const ValueKey('password'),
+      controller: _password,
+      obscureText: !_showSecrets,
+      decoration: const InputDecoration(
+        labelText: 'Mot de passe d\'application',
+        helperText:
+            'À créer dans Nextcloud : Paramètres personnels › Sécurité › '
+            '« Créer un nouveau mot de passe d\'application ».',
+        helperMaxLines: 2,
+        border: OutlineInputBorder(),
+      ),
+      validator: _required,
+    ),
+    const SizedBox(height: 12),
+    TextFormField(
+      key: const ValueKey('remoteDir'),
+      controller: _remoteDir,
+      decoration: const InputDecoration(
+        labelText: 'Dossier dans Nextcloud',
+        border: OutlineInputBorder(),
+      ),
+      validator: _required,
+    ),
+  ];
+
+  List<Widget> _oauthFields(ThemeData theme) {
+    final isMs = _type == ConnectorType.oneDrive;
+    return [
+      Text(
+        isMs
+            ? 'Connecteur en test. L\'application n\'a accès qu\'à son '
+                  'propre dossier dans OneDrive (« Applications »).'
+            : 'Connecteur en test. L\'application n\'a accès qu\'aux '
+                  'fichiers qu\'elle a créés dans Google Drive.',
+        style: theme.textTheme.bodySmall,
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          OutlinedButton.icon(
+            icon: Icon(_signedIn ? Icons.check : Icons.login),
+            label: Text(
+              _signedIn
+                  ? 'Compte ${isMs ? 'Microsoft' : 'Google'} connecté'
+                  : 'Se connecter à ${isMs ? 'Microsoft' : 'Google'}',
+            ),
+            onPressed: _busy ? null : _signIn,
+          ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(
+        'La page de connexion s\'ouvre dans le navigateur ; revenez ensuite '
+        'ici.',
+        style: theme.textTheme.bodySmall,
+      ),
+      const SizedBox(height: 12),
+      TextFormField(
+        key: const ValueKey('remoteDir'),
+        controller: _remoteDir,
+        decoration: InputDecoration(
+          labelText: isMs
+              ? 'Dossier dans OneDrive'
+              : 'Dossier dans Google Drive',
+          border: const OutlineInputBorder(),
+        ),
+        validator: _required,
+      ),
+    ];
+  }
 }

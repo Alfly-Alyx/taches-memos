@@ -69,9 +69,27 @@ connecteur.
 |---|---|---|
 | Dossier local | 1 (fait) | Tests ; variante PC avec un dossier déjà synchronisé. |
 | SFTP | 2 (fait) | Connecteur principal (hébergement OVH). |
-| Nextcloud / WebDAV | fin | Adresse + mot de passe d'application. |
-| Google Drive | fin, « test » | Dossier propre à l'appli ; en mode test, reconnexion tous les 7 jours. |
-| OneDrive | fin, « test » | Enregistrement d'application Microsoft. |
+| Nextcloud / WebDAV | 6 (fait) | `webdav_backend.dart` : PROPFIND (profondeur 1), PUT dans un `.tmp` puis MOVE, MKCOL. Testé sur un vrai serveur WebDAV (wsgidav, en CI aussi). |
+| Google Drive | 6 (fait, « test ») | `google_drive_backend.dart`, API Drive v3, droit `drive.file`. Les chemins sont résolus par nom puis mis en cache. Testé sur un simulateur. |
+| OneDrive | 6 (fait, « test ») | `onedrive_backend.dart`, Microsoft Graph, dossier d'application (`special/approot`, droit `Files.ReadWrite.AppFolder`). Testé sur un simulateur. |
+
+Connexion Google / Microsoft (`oauth.dart`) : OAuth 2.0 pour application
+installée, avec PKCE et une redirection vers un port local
+`http://127.0.0.1:<port>/`. Le jeton durable est gardé dans le stockage
+sécurisé et remplacé quand le fournisseur en donne un nouveau (rotation).
+Un refus 401 provoque un renouvellement du jeton d'accès puis un nouvel
+essai, et un 429 ou un 503 une attente (`Retry-After`). Les identifiants
+d'application sont fournis à la compilation (`--dart-define`), jamais dans
+le dépôt.
+
+Limites connues :
+
+- Les simulateurs suivent la documentation des API. Le comportement réel
+  de Google et de Microsoft n'a pas été vérifié, faute de compte et
+  d'identifiant d'application.
+- Sur Android, la redirection vers un port local suppose que l'application
+  reste active pendant la connexion dans le navigateur. Si ce n'est pas le
+  cas, il faudra une redirection par schéma d'application.
 
 ### Principe (étape 2, fait)
 
@@ -214,5 +232,8 @@ synchronisation qui s'adapte à l'activité réelle.
 5. **IA sur Android** (fait, sans modèle embarqué) : suggestions calculées
    par le PC et synchronisées, mode serveur local. Reste : petit modèle
    sur le téléphone.
-6. **Connecteurs supplémentaires** : Nextcloud, Google Drive et OneDrive
-   (« test »).
+6. **Connecteurs supplémentaires** (fait) : Nextcloud, Google Drive et
+   OneDrive (« test »).
+
+À venir : essais sur de vrais appareils, QR code d'ajout d'appareil,
+instantanés, modèle d'IA embarqué sur Android, licence et dépôt public.

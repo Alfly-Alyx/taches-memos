@@ -7,9 +7,13 @@ import '../data/database.dart';
 import '../energy/energy_monitor.dart';
 import '../energy/energy_policy.dart';
 import '../state/app_state.dart';
+import '../storage/google_drive_backend.dart';
 import '../storage/local_folder_backend.dart';
+import '../storage/oauth.dart';
+import '../storage/onedrive_backend.dart';
 import '../storage/sftp_backend.dart';
 import '../storage/storage_backend.dart';
+import '../storage/webdav_backend.dart';
 import 'account.dart';
 import 'crypto.dart';
 import 'space.dart';
@@ -51,6 +55,7 @@ class SyncController extends ChangeNotifier {
   static const _secretPrivateKey = 'sftp_private_key';
   static const _secretKeyPassphrase = 'sftp_key_passphrase';
   static const _secretSpaceKey = 'space_key';
+  static const _secretRefreshToken = 'oauth_refresh_token';
 
   AccountConfig? config;
   SyncStatus status = SyncStatus.notConfigured;
@@ -79,7 +84,15 @@ class SyncController extends ChangeNotifier {
     final keyB64 = await secrets.read(_secretSpaceKey);
     if (raw != null && keyB64 != null) {
       config = AccountConfig.decode(raw);
-      final backend = await _buildBackend(config!, await _readSecrets());
+      final StorageBackend backend;
+      try {
+        backend = await _buildBackend(config!, await _readSecrets());
+      } on StorageException catch (e) {
+        status = SyncStatus.error;
+        lastError = e.message;
+        notifyListeners();
+        return;
+      }
       _attach(backend, SpaceCipher.fromKeyBytes(base64Decode(keyB64)));
       final last = int.tryParse(await db.getMeta('sync_last_success') ?? '');
       if (last != null) lastSync = DateTime.fromMillisecondsSinceEpoch(last);
@@ -93,7 +106,35 @@ class SyncController extends ChangeNotifier {
     password: await secrets.read(_secretPassword),
     privateKey: await secrets.read(_secretPrivateKey),
     keyPassphrase: await secrets.read(_secretKeyPassphrase),
+    refreshToken: await secrets.read(_secretRefreshToken),
   );
+
+  OAuthSession _oauth(OAuthProvider p, AccountSecrets s) {
+    final token = s.refreshToken;
+    if (token == null || token.isEmpty) {
+      throw StorageException(
+        'Connectez d\'abord le compte ${p.name} (bouton « Se connecter »).',
+      );
+    }
+    return OAuthSession(
+      p,
+      token,
+      onRefreshTokenChanged: (t) => secrets.write(_secretRefreshToken, t),
+    );
+  }
+
+  static Future<void> _closeBackend(StorageBackend? b) async {
+    switch (b) {
+      case SftpBackend b:
+        await b.close();
+      case WebDavBackend b:
+        b.close();
+      case OneDriveBackend b:
+        b.close();
+      case GoogleDriveBackend b:
+        b.close();
+    }
+  }
 
   Future<StorageBackend> _buildBackend(
     AccountConfig c,
@@ -117,8 +158,21 @@ class SyncController extends ChangeNotifier {
         onNewHostKey: onNewHostKey,
       ),
       ConnectorType.localFolder => LocalFolderBackend(c.localDir),
-      _ => throw StorageException(
-        '${c.type.label} n\'est pas encore disponible.',
+      ConnectorType.nextcloud => WebDavBackend(
+        WebDavSettings(
+          serverUrl: c.serverUrl,
+          username: c.username,
+          password: s.password ?? '',
+          remoteDir: c.remoteDir,
+        ),
+      ),
+      ConnectorType.oneDrive => OneDriveBackend(
+        _oauth(OAuthProviders.oneDrive, s),
+        remoteDir: c.remoteDir,
+      ),
+      ConnectorType.googleDrive => GoogleDriveBackend(
+        _oauth(OAuthProviders.googleDrive, s),
+        remoteDir: c.remoteDir,
       ),
     };
   }
@@ -172,6 +226,12 @@ class SyncController extends ChangeNotifier {
       throw StorageException('${c.type.label} n\'est pas encore disponible.');
     }
     String? fingerprint;
+    // Le jeton durable est enregistré tout de suite : le fournisseur peut le
+    // remplacer dès la première requête (rotation), et la nouvelle valeur
+    // est alors enregistrée à sa place.
+    if (c.type.usesOAuth) {
+      await secrets.write(_secretRefreshToken, s.refreshToken);
+    }
     final backend = await _buildBackend(
       c,
       s,
@@ -206,8 +266,8 @@ class SyncController extends ChangeNotifier {
       await _close();
       config = saved;
       // Recrée le connecteur avec l'empreinte mémorisée.
-      final attached = await _buildBackend(saved, s);
-      if (backend is SftpBackend) await backend.close();
+      final attached = await _buildBackend(saved, await _readSecrets());
+      await _closeBackend(backend);
       _attach(attached, space.cipher);
       status = SyncStatus.idle;
       lastError = null;
@@ -215,7 +275,7 @@ class SyncController extends ChangeNotifier {
       await syncNow();
       return space.created;
     } catch (_) {
-      if (backend is SftpBackend) await backend.close();
+      await _closeBackend(backend);
       rethrow;
     }
   }
@@ -235,6 +295,7 @@ class SyncController extends ChangeNotifier {
       _secretPrivateKey,
       _secretKeyPassphrase,
       _secretSpaceKey,
+      _secretRefreshToken,
     ]) {
       await secrets.write(k, null);
     }
@@ -245,8 +306,7 @@ class SyncController extends ChangeNotifier {
     _periodic?.cancel();
     _debounce?.cancel();
     state.removeListener(_onLocalChange);
-    final b = _backend;
-    if (b is SftpBackend) await b.close();
+    await _closeBackend(_backend);
     _backend = null;
     _engine = null;
   }
