@@ -36,8 +36,8 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       final now = DateTime.now();
-      final s = (await tester.runAsync(() async {
-        final s = await newState();
+      final (s, sync) = (await tester.runAsync(() async {
+        final (s, sync) = await newApp();
         await s.createList('Maison');
         await s.createList('Travail');
         final a = await s.addItem(
@@ -65,9 +65,9 @@ void main() {
           'Idées pour le site',
           body: 'Page contact plus simple',
         );
-        return s;
+        return (s, sync);
       }))!;
-      await tester.pumpWidget(TachesMemosApp(state: s));
+      await tester.pumpWidget(TachesMemosApp(state: s, sync: sync));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -75,4 +75,18 @@ void main() {
       );
     });
   }
+
+  testWidgets('compte', (tester) async {
+    tester.view.physicalSize = const Size(412, 1100);
+    tester.view.devicePixelRatio = 1;
+    final (s, sync) = (await tester.runAsync(newApp))!;
+    await tester.pumpWidget(TachesMemosApp(state: s, sync: sync));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Configurer la synchronisation'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../docs/captures/compte.png'),
+    );
+  });
 }

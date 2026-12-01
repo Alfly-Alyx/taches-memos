@@ -4,6 +4,7 @@ import '../model/models.dart';
 import 'app_scope.dart';
 import 'item_column.dart';
 import 'list_sidebar.dart';
+import 'sync_status.dart';
 
 /// Largeur à partir de laquelle on affiche la disposition « PC ».
 const desktopBreakpoint = 840.0;
@@ -36,7 +37,7 @@ class MobileLayout extends StatelessWidget {
         builder: (context) => Scaffold(
           appBar: AppBar(
             title: Text(state.selectedListName),
-            actions: const [SortMenuButton()],
+            actions: const [SortMenuButton(), SyncButton()],
             bottom: TabBar(
               tabs: [
                 Tab(text: 'Tâches (${state.openTasks.length})'),
@@ -92,6 +93,7 @@ class _DesktopLayoutState extends State<DesktopLayout> {
             ),
             onPressed: () => setState(() => _memosVisible = !_memosVisible),
           ),
+          const SyncButton(),
           const SizedBox(width: 8),
         ],
       ),

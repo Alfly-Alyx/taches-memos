@@ -25,7 +25,16 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
+      # Serveur SFTP jetable pour tester le connecteur sur un vrai serveur.
+      - run: docker run -d --name sftp -p 2222:22 atmoz/sftp:alpine test:motdepasse-test:::espace
+      - run: sleep 5
       - run: flutter test
+        env:
+          SFTP_TEST_HOST: 127.0.0.1
+          SFTP_TEST_PORT: '2222'
+          SFTP_TEST_USER: test
+          SFTP_TEST_PASSWORD: motdepasse-test
+          SFTP_TEST_ROOT: espace
 
   android:
     name: APK Android
