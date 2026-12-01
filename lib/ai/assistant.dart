@@ -222,7 +222,7 @@ Propose :
     'properties': {
       'elements': {
         'type': 'array',
-        'maxItems': 30,
+        'maxItems': 20,
         'items': {
           'type': 'object',
           'properties': {
@@ -259,10 +259,53 @@ Propose :
     'required': ['elements'],
   };
 
-  /// Repère tâches et mémos dans un texte libre. Sans modèle : règles.
+  /// Taille d'un morceau de texte envoyé au modèle : avec la consigne et
+  /// la réponse, il tient dans un contexte de 4096 jetons (PC de 8 Go).
+  static const detectChunkChars = 3500;
+
+  /// Découpe un texte en morceaux d'au plus [max] caractères, aux fins de
+  /// ligne quand c'est possible.
+  static List<String> splitForModel(String text, [int max = detectChunkChars]) {
+    final chunks = <String>[];
+    final buf = StringBuffer();
+    for (var line in text.split('\n')) {
+      while (line.length > max) {
+        if (buf.isNotEmpty) {
+          chunks.add(buf.toString());
+          buf.clear();
+        }
+        chunks.add(line.substring(0, max));
+        line = line.substring(max);
+      }
+      if (buf.length + line.length + 1 > max && buf.isNotEmpty) {
+        chunks.add(buf.toString());
+        buf.clear();
+      }
+      if (buf.isNotEmpty) buf.write('\n');
+      buf.write(line);
+    }
+    if (buf.toString().trim().isNotEmpty) chunks.add(buf.toString());
+    return chunks.where((c) => c.trim().isNotEmpty).toList();
+  }
+
+  /// Repère tâches et mémos dans un texte libre, morceau par morceau. Sans
+  /// modèle : règles.
   Future<List<ImportCandidate>> detect(String text, DateTime today) async {
-    final e = engine;
-    if (e == null || text.trim().isEmpty) return parseImportText(text, today);
+    if (engine == null || text.trim().isEmpty) {
+      return parseImportText(text, today);
+    }
+    final result = <ImportCandidate>[];
+    for (final chunk in splitForModel(text)) {
+      result.addAll(await _detectChunk(chunk, today));
+    }
+    return result.isEmpty ? parseImportText(text, today) : result;
+  }
+
+  Future<List<ImportCandidate>> _detectChunk(
+    String text,
+    DateTime today,
+  ) async {
+    final e = engine!;
     final prompt =
         '''
 Aujourd'hui : ${_todayText(today)}.
@@ -271,13 +314,13 @@ Repère dans le texte ci-dessous les tâches à faire (une action par tâche, ti
 
 Texte :
 """
-${_clip(text, 6000)}
+$text
 """''';
     final raw = await e.complete(
       system: _system,
       user: prompt,
       jsonSchema: _detectSchema,
-      maxTokens: 4000,
+      maxTokens: 2000,
     );
     final j = _decode(raw);
     final result = <ImportCandidate>[];
@@ -310,7 +353,7 @@ ${_clip(text, 6000)}
         ),
       );
     }
-    return result.isEmpty ? parseImportText(text, today) : result;
+    return result;
   }
 
   // ------------------------------------------- Reformuler, scinder, fusionner
