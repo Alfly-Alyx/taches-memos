@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ai_scope.dart';
 import 'ai_settings_page.dart';
+import 'import_page.dart';
 import 'sync_scope.dart';
 import 'sync_status.dart';
-import 'theme.dart';
 
 void openSettings(BuildContext context) {
   Navigator.of(context)
@@ -40,6 +40,20 @@ class SettingsPage extends StatelessWidget {
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => openAccountPage(context),
+                  ),
+                ],
+              ),
+              const _Section('Données'),
+              _SettingsCard(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.download_outlined),
+                    title: const Text('Importer'),
+                    subtitle: const Text(
+                      'Texte collé, PDF ou export Microsoft To Do',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => openImportPage(context),
                   ),
                 ],
               ),
@@ -89,9 +103,9 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
     child: Text(
-      title.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall
-          ?.copyWith(color: Palette.of(context).muted, letterSpacing: 1.2),
+      title,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(fontWeight: FontWeight.w600),
     ),
   );
 }

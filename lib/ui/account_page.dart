@@ -312,18 +312,19 @@ class _ConnectFormState extends State<_ConnectForm> {
             ),
             items: [
               for (final t in ConnectorType.values)
-                DropdownMenuItem(
-                  value: t,
-                  enabled: t.available,
-                  child: Text(
-                    overflow: TextOverflow.ellipsis,
-                    !t.available
-                        ? '${t.label} (non disponible)'
-                        : t.experimental
-                        ? '${t.label} (test)'
-                        : t.label,
+                if (t.offered)
+                  DropdownMenuItem(
+                    value: t,
+                    enabled: t.available,
+                    child: Text(
+                      overflow: TextOverflow.ellipsis,
+                      !t.available
+                          ? '${t.label} (non disponible)'
+                          : t.experimental
+                          ? '${t.label} (test)'
+                          : t.label,
+                    ),
                   ),
-                ),
             ],
             onChanged: (t) => setState(() => _type = t!),
           ),

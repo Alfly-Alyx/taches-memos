@@ -31,11 +31,16 @@ fichiers sur un espace que vous contrôlez (SFTP en priorité).
   - Menu ⋮ : « Transformer en tâche / mémo » (l'élément change de nature) ou
     « Créer une tâche liée / un mémo lié » (l'original reste, lié au nouveau).
   - « Lier à… » pour relier deux éléments existants.
-  - Sur PC : glisser un mémo sur une tâche (ou l'inverse) crée le lien.
-- **Synchronisation chiffrée** entre le PC et le téléphone, par SFTP (par
-  exemple un hébergement OVH) ou par un dossier local déjà synchronisé.
+- **Synchronisation chiffrée** entre le PC et le téléphone, par un stockage
+  distant : SFTP (par exemple un hébergement OVH), Nextcloud, Google Drive
+  ou OneDrive.
   Voir [Synchroniser](#synchroniser).
-- **Import** (menu « Importer ») : texte collé, liste copiée depuis
+- **Interface** : sur téléphone, onglets Tâches / Mémos ; sur PC, volet de
+  navigation à gauche (Tâches, Mémos, listes, Paramètres) et une seule vue
+  à la fois (Ctrl+1 : tâches, Ctrl+2 : mémos). Couleurs neutres façon
+  Windows 11, un seul bleu d'accent. Tous les réglages sont dans
+  « Paramètres ».
+- **Import** (Paramètres › Importer) : texte collé, liste copiée depuis
   Microsoft To Do, ou PDF. L'analyse se fait sur l'appareil, par règles :
   puces et cases à cocher, titres de sections devenus listes, dates en
   français (« demain », « vendredi », « avant le 15/12 », « mar. 3 déc. »),
@@ -163,7 +168,6 @@ change ensuite, la connexion est bloquée par sécurité.
 | Nextcloud | adresse (`https://cloud.exemple.fr`), utilisateur, **mot de passe d'application**, dossier | disponible |
 | Google Drive | bouton « Se connecter à Google », dossier | test |
 | OneDrive | bouton « Se connecter à Microsoft », dossier | test |
-| Dossier local | chemin d'un dossier déjà synchronisé | dépannage |
 
 Dans tous les cas, les données sont chiffrées sur l'appareil avec la phrase
 secrète avant l'envoi.

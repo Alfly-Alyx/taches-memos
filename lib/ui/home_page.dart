@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
@@ -5,12 +6,13 @@ import 'app_scope.dart';
 import 'item_column.dart';
 import 'list_sidebar.dart';
 import 'sync_status.dart';
+import 'theme.dart';
 
 /// Largeur à partir de laquelle on affiche la disposition « PC ».
 const desktopBreakpoint = 840.0;
 
-/// Écran principal : onglets Tâches / Mémos sur téléphone, barre latérale
-/// et bascule Tâches / Mémos sur PC.
+/// Écran principal : onglets Tâches / Mémos sur téléphone, volet de
+/// navigation sur PC.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -68,8 +70,9 @@ class MobileLayout extends StatelessWidget {
   }
 }
 
-/// PC : listes à gauche, puis tâches OU mémos (bascule sous le titre,
-/// comme les onglets du téléphone). Les réglages sont dans « Paramètres ».
+/// PC : volet de navigation à gauche (Tâches, Mémos, listes, Paramètres)
+/// et, à droite, la vue choisie : tâches OU mémos, jamais côte à côte.
+/// Ctrl+1 / Ctrl+2 passent de l'une à l'autre.
 class DesktopLayout extends StatefulWidget {
   const DesktopLayout({super.key});
 
@@ -80,45 +83,68 @@ class DesktopLayout extends StatefulWidget {
 class _DesktopLayoutState extends State<DesktopLayout> {
   ItemKind _kind = ItemKind.task;
 
+  void _show(ItemKind k) => setState(() => _kind = k);
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  /// Ctrl+1 : tâches ; Ctrl+2 : mémos. Actif où que soit le focus, tant
+  /// que l'écran principal est affiché.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent ||
+        !HardwareKeyboard.instance.isControlPressed ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return false;
+    }
+    final k = switch (e.logicalKey) {
+      LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => ItemKind.task,
+      LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => ItemKind.memo,
+      _ => null,
+    };
+    if (k == null) return false;
+    _show(k);
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
+    final p = Palette.of(context);
     return Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(width: 260, child: ListSidebar()),
+          SizedBox(
+            width: 250,
+            child: ListSidebar(kind: _kind, onKindChanged: _show),
+          ),
           Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: ItemColumn(
-                  key: ValueKey(_kind),
-                  kind: _kind,
-                  showHeader: true,
-                  headerTrailing: const Padding(
-                    padding: EdgeInsets.only(right: 12),
-                    child: SyncButton(),
-                  ),
-                  switcher: SegmentedButton<ItemKind>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                        value: ItemKind.task,
-                        icon: const Icon(Icons.check_circle_outline),
-                        label: Text('Tâches (${state.openTasks.length})'),
-                      ),
-                      ButtonSegment(
-                        value: ItemKind.memo,
-                        icon: const Icon(Icons.notes),
-                        label: Text('Mémos (${state.memos.length})'),
-                      ),
-                    ],
-                    selected: {_kind},
-                    onSelectionChanged: (s) => setState(() => _kind = s.first),
-                  ),
+            child: Container(
+              margin: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: p.card,
+                border: Border(
+                  top: BorderSide(color: p.line),
+                  left: BorderSide(color: p.line),
                 ),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(8),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ItemColumn(
+                key: ValueKey(_kind),
+                kind: _kind,
+                showHeader: true,
+                headerTrailing: const SyncButton(),
               ),
             ),
           ),
