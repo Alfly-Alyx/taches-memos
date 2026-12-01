@@ -2,26 +2,32 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Types de stockage. Seuls ceux marqués [available] sont utilisables pour
-/// l'instant ; les autres sont prévus (voir docs/ARCHITECTURE.md).
+import '../storage/oauth.dart';
+
+/// Types de stockage.
 enum ConnectorType {
-  sftp('SFTP', available: true),
-  localFolder('Dossier local', available: true),
+  sftp('SFTP'),
+  localFolder('Dossier local'),
   nextcloud('Nextcloud (WebDAV)'),
   googleDrive('Google Drive', experimental: true),
   oneDrive('OneDrive', experimental: true);
 
-  const ConnectorType(
-    this.label, {
-    this.available = false,
-    this.experimental = false,
-  });
+  const ConnectorType(this.label, {this.experimental = false});
 
   final String label;
-  final bool available;
 
   /// Connecteurs en statut « test ».
   final bool experimental;
+
+  /// Google Drive et OneDrive demandent un identifiant d'application,
+  /// fourni à la compilation (voir README) : sans lui, ils sont grisés.
+  bool get available => switch (this) {
+    googleDrive => OAuthProviders.googleDrive.isConfigured,
+    oneDrive => OAuthProviders.oneDrive.isConfigured,
+    _ => true,
+  };
+
+  bool get usesOAuth => this == googleDrive || this == oneDrive;
 }
 
 enum SftpAuth { password, privateKey }
@@ -37,6 +43,7 @@ class AccountConfig {
     this.auth = SftpAuth.password,
     this.remoteDir = 'taches-memos',
     this.localDir = '',
+    this.serverUrl = '',
     this.hostKeyFingerprint,
     this.spaceId,
   });
@@ -48,6 +55,9 @@ class AccountConfig {
   final SftpAuth auth;
   final String remoteDir;
   final String localDir;
+
+  /// Adresse du serveur Nextcloud / WebDAV.
+  final String serverUrl;
   final String? hostKeyFingerprint;
   final String? spaceId;
 
@@ -55,7 +65,10 @@ class AccountConfig {
   String get summary => switch (type) {
     ConnectorType.sftp => 'SFTP · $username@$host:$remoteDir',
     ConnectorType.localFolder => 'Dossier local · $localDir',
-    _ => type.label,
+    ConnectorType.nextcloud =>
+      'Nextcloud · $username@${Uri.tryParse(serverUrl.contains('://') ? serverUrl : 'https://$serverUrl')?.host ?? serverUrl}/$remoteDir',
+    ConnectorType.googleDrive => 'Google Drive · $remoteDir',
+    ConnectorType.oneDrive => 'OneDrive · Applications/…/$remoteDir',
   };
 
   AccountConfig copyWith({String? hostKeyFingerprint, String? spaceId}) =>
@@ -67,6 +80,7 @@ class AccountConfig {
         auth: auth,
         remoteDir: remoteDir,
         localDir: localDir,
+        serverUrl: serverUrl,
         hostKeyFingerprint: hostKeyFingerprint ?? this.hostKeyFingerprint,
         spaceId: spaceId ?? this.spaceId,
       );
@@ -79,6 +93,7 @@ class AccountConfig {
     'auth': auth.name,
     'remote_dir': remoteDir,
     'local_dir': localDir,
+    'server_url': serverUrl,
     'host_key_fingerprint': hostKeyFingerprint,
     'space_id': spaceId,
   };
@@ -91,6 +106,7 @@ class AccountConfig {
     auth: SftpAuth.values.byName(j['auth'] as String? ?? 'password'),
     remoteDir: j['remote_dir'] as String? ?? '',
     localDir: j['local_dir'] as String? ?? '',
+    serverUrl: j['server_url'] as String? ?? '',
     hostKeyFingerprint: j['host_key_fingerprint'] as String?,
     spaceId: j['space_id'] as String?,
   );
@@ -101,13 +117,20 @@ class AccountConfig {
       AccountConfig.fromJson(jsonDecode(s) as Map<String, dynamic>);
 }
 
-/// Secrets d'un compte (mot de passe SFTP, clé privée, clé de chiffrement).
+/// Secrets d'un compte : mot de passe (SFTP, Nextcloud), clé privée SFTP,
+/// jeton durable (Google Drive, OneDrive).
 class AccountSecrets {
-  const AccountSecrets({this.password, this.privateKey, this.keyPassphrase});
+  const AccountSecrets({
+    this.password,
+    this.privateKey,
+    this.keyPassphrase,
+    this.refreshToken,
+  });
 
   final String? password;
   final String? privateKey;
   final String? keyPassphrase;
+  final String? refreshToken;
 }
 
 /// Stockage des secrets, hors de la base de données.

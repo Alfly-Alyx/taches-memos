@@ -67,4 +67,31 @@ void main() {
     expect(find.textContaining('Dossier local'), findsOneWidget);
     expect(File('${dir.path}/espace.json').existsSync(), isTrue);
   });
+
+  testWidgets('Nextcloud : champs dédiés ; Google Drive grisé sans '
+      'identifiant d\'application', (tester) async {
+    tester.view.physicalSize = const Size(420, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await initializeDateFormatting('fr_FR');
+    final (state, sync) = (await tester.runAsync(newApp))!;
+    await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ouvrir le menu de navigation'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compte et synchronisation'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('SFTP').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Google Drive (non disponible)'), findsOneWidget);
+    expect(find.text('OneDrive (non disponible)'), findsOneWidget);
+    await tester.tap(find.text('Nextcloud (WebDAV)').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Adresse du serveur'), findsOneWidget);
+    expect(find.text('Mot de passe d\'application'), findsOneWidget);
+    await tester.tap(find.text('Connecter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Champ obligatoire'), findsNWidgets(3));
+  });
 }
