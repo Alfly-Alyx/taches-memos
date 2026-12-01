@@ -66,7 +66,8 @@ avec des règles simples.
 Mise en place sur PC (menu **IA locale**) :
 
 1. Télécharger `llama-server` (projet llama.cpp, archive Windows
-   « cpu x64 ») et un modèle au format `.gguf`.
+   « cpu x64 ») et le modèle *Qwen2.5 3B Instruct* au format `.gguf`
+   (`Q4_K_M`).
 2. Dans « Moteur », choisir « llama.cpp sur cet ordinateur », indiquer les
    deux fichiers, puis « Enregistrer et tester ».
 
@@ -74,11 +75,10 @@ Mise en place sur PC (menu **IA locale**) :
 i5/i7 de 7ᵉ ou 8ᵉ génération « U », 15 W, puce graphique intégrée). L'IA y tourne
 sur le processeur seul.
 
-| Modèle (GGUF `Q4_K_M`) | Fichier | Mémoire en marche | Usage |
-|---|---|---|---|
-| Qwen2.5 3B Instruct | ≈ 2 Go | ≈ 2,5 Go | **conseillé** |
-| Qwen2.5 1.5B Instruct | ≈ 1 Go | ≈ 1,3 Go | plus rapide, moins précis ; si la mémoire manque |
-| Modèles 7B et plus | ≥ 4,5 Go | ≥ 6 Go | déconseillés : trop lents sur ce processeur |
+**Modèle unique, le même sur tous les PC** : *Qwen2.5 3B Instruct*, fichier
+GGUF `Q4_K_M` (≈ 2 Go, ≈ 2,5 Go de mémoire en marche). Il est choisi pour
+tenir sur le PC le plus faible ; les PC plus puissants l'exécutent
+simplement plus vite.
 
 Réglages appliqués par l'application : un fil de calcul par cœur physique
 (4 sur un Core i5-8250U/8350U, 2 sur un i5-7300U), pas d'usage de la puce
