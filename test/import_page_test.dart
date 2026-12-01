@@ -47,6 +47,8 @@ void main() {
     await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Importer'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('import-text')), '''

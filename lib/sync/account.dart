@@ -28,6 +28,11 @@ enum ConnectorType {
   };
 
   bool get usesOAuth => this == googleDrive || this == oneDrive;
+
+  /// Proposé dans l'écran Compte : seulement les stockages distants. Les
+  /// données sont déjà enregistrées sur l'appareil ; le dossier local ne
+  /// sert qu'aux tests automatiques.
+  bool get offered => this != localFolder;
 }
 
 enum SftpAuth { password, privateKey }
