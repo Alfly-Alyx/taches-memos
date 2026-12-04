@@ -129,18 +129,32 @@ modèle, téléchargé s'il manque).
 Menu **Compte et synchronisation** (en bas des listes, ou icône nuage en
 haut) :
 
-1. Choisir **SFTP** et saisir le serveur, le port (22), l'utilisateur et le
+1. Saisir son **pseudo**. Plusieurs personnes (une famille) peuvent
+   partager le même serveur : chacune a ses tâches et mémos dans
+   `personnes/<pseudo>/`. Utiliser le même pseudo sur tous ses appareils.
+2. Choisir **SFTP** et saisir le serveur, le port (22), l'utilisateur et le
    mot de passe (ou une clé privée). Pour un hébergement OVH, ce sont les
    identifiants FTP/SFTP de l'espace client.
-2. Indiquer le **dossier sur le serveur**, par exemple `taches-memos`. Il
+3. Indiquer le **dossier sur le serveur**, par exemple `taches-memos`. Il
    doit être **hors du dossier public `www`** : l'application refuse `www` et
    `public_html`. Le dossier est créé s'il n'existe pas.
-3. Choisir une **phrase secrète** (8 caractères minimum). Elle chiffre les
-   données sur l'appareil et n'est jamais envoyée. **Sans elle, les données
-   du serveur sont irrécupérables.**
-4. **Connecter**. Le premier appareil crée l'espace. Les suivants, avec les
-   mêmes réglages et la même phrase secrète, le rejoignent et fusionnent
-   leurs données.
+4. **Connecter**. Le premier appareil crée l'espace. Les suivants, avec le
+   même pseudo et les mêmes réglages, le rejoignent et fusionnent leurs
+   données.
+
+Le chiffrement est automatique : rien d'autre à saisir. La clé de l'espace
+est tirée au hasard, puis rangée dans `espace.json`, verrouillée par une
+clé dérivée du mot de passe SFTP (ou de la clé privée). Elle protège les
+données contre quelqu'un qui voit les fichiers sans avoir l'accès SFTP
+(sauvegarde, dossier exposé par erreur), **pas** contre quelqu'un qui a cet
+accès : des personnes qui partagent le même accès SFTP peuvent techniquement
+lire les données les unes des autres.
+
+Si le mot de passe du serveur change, utiliser **Modifier le mot de passe**
+sur chaque appareil : la clé est reverrouillée, sans perte de données. Pour
+Nextcloud, utiliser le même mot de passe d'application sur tous ses
+appareils. Google Drive et OneDrive n'ont pas de secret commun aux
+appareils : le chiffrement n'y ajoute rien à la protection du compte.
 
 La synchronisation se fait ensuite seule : au démarrage, environ 10 secondes
 après une modification, et toutes les 5 minutes. L'icône nuage en haut la
@@ -148,8 +162,9 @@ lance à la demande et indique l'état.
 
 Ce qui reste sur l'appareil : mot de passe SFTP, clé privée et clé de
 chiffrement, dans le stockage sécurisé du système (Keystore sur Android,
-DPAPI sur Windows). Ce qui part sur le serveur : `espace.json` (sans secret)
-et des fichiers chiffrés `journaux/<appareil>/<numéro>.bin`.
+DPAPI sur Windows). Ce qui part sur le serveur, dans
+`personnes/<pseudo>/` : `espace.json` (clé verrouillée) et des fichiers
+chiffrés `journaux/<appareil>/<numéro>.bin`.
 
 À la première connexion, l'empreinte du serveur est mémorisée. Si elle
 change ensuite, la connexion est bloquée par sécurité.

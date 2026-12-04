@@ -44,12 +44,16 @@ suppressions sont logiques pour pouvoir être propagées aux autres appareils.
 
 ## « Compte »
 
-Un compte n'est pas un nom d'utilisateur. C'est un **espace de données** :
+Un compte est un **pseudo** et un **espace de données** :
 
+- le pseudo : plusieurs personnes partagent le même serveur, chacune dans
+  `personnes/<pseudo>/` (sans mot de passe propre) ;
 - un connecteur de stockage et ses paramètres (par exemple, hôte, port,
   utilisateur et clé SFTP, dossier distant) ;
 - un identifiant d'espace (UUID) ;
-- une clé de chiffrement dérivée d'une phrase secrète.
+- une clé de chiffrement aléatoire, rangée sur le serveur et verrouillée
+  par l'accès au serveur (mot de passe SFTP…) : aucun secret de plus à
+  saisir.
 
 Chaque appareil a son propre identifiant (créé au premier lancement).
 Ajouter un appareil revient à lui transmettre les paramètres de l'espace,
@@ -97,9 +101,10 @@ Sans programme côté serveur, deux appareils ne doivent jamais écrire le même
 fichier. Chaque appareil écrit donc **ses propres fichiers** :
 
 ```
-<dossier de l'espace>/
-  espace.json                 identifiant, version du format, paramètres de
-                              la clé, valeur de contrôle (aucun secret)
+<dossier>/personnes/<pseudo>/
+  espace.json                 identifiant, version du format (2), paramètres
+                              Argon2id, clé de l'espace chiffrée par la clé
+                              dérivée de l'accès au serveur
   journaux/<appareil>/<n>.bin modifications de cet appareil, numérotées
                               sur 10 chiffres, jamais réécrites
 ```
@@ -118,7 +123,10 @@ vieux journaux.
    d'appareil départage). Les suppressions sont des modifications comme les
    autres.
 4. Tous les fichiers sont **chiffrés sur l'appareil** (AES-256-GCM, clé
-   dérivée de la phrase secrète par Argon2id : 19 Mio, 2 passes). Le chemin
+   aléatoire de l'espace). Cette clé est verrouillée dans `espace.json` par
+   une clé dérivée de l'accès au serveur (Argon2id : 19 Mio, 2 passes) ;
+   après un changement de mot de passe, un appareil qui la connaît la
+   reverrouille (`openOrCreateSpace`, `knownKey`). Le chemin
    du fichier est authentifié : un fichier déplacé ou modifié est rejeté.
    L'hébergeur ne voit que des octets illisibles.
 5. Un numéro de journal déjà publié n'est jamais réutilisé, même si le
