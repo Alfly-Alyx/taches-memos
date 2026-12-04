@@ -5,6 +5,7 @@ import '../state/app_state.dart';
 import '../sync/sync_controller.dart';
 import 'ai_scope.dart';
 import 'app_scope.dart';
+import 'appearance.dart';
 import 'home_page.dart';
 import 'sync_scope.dart';
 import 'theme.dart';
@@ -36,6 +37,21 @@ class _TachesMemosAppState extends State<TachesMemosApp> {
         state: widget.state,
         backgroundEnabled: false,
       );
+  late final AppearanceController _appearance = AppearanceController(
+    widget.sync.db,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _appearance.load();
+  }
+
+  @override
+  void dispose() {
+    _appearance.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,15 +61,24 @@ class _TachesMemosAppState extends State<TachesMemosApp> {
         controller: widget.sync,
         child: AiScope(
           controller: _ai,
-          child: MaterialApp(
-            title: 'Tâches et mémos',
-            debugShowCheckedModeBanner: false,
-            theme: buildTheme(Brightness.light),
-            darkTheme: buildTheme(Brightness.dark),
-            locale: const Locale('fr', 'FR'),
-            supportedLocales: const [Locale('fr', 'FR')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            home: const HomePage(),
+          child: AppearanceScope(
+            controller: _appearance,
+            child: ListenableBuilder(
+              listenable: _appearance,
+              builder: (context, _) => MaterialApp(
+                title: 'Tâches et mémos',
+                debugShowCheckedModeBanner: false,
+                theme: buildTheme(Brightness.light, accent: _appearance.accent),
+                darkTheme: buildTheme(
+                  Brightness.dark,
+                  accent: _appearance.accent,
+                ),
+                locale: const Locale('fr', 'FR'),
+                supportedLocales: const [Locale('fr', 'FR')],
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                home: const HomePage(),
+              ),
+            ),
           ),
         ),
       ),
