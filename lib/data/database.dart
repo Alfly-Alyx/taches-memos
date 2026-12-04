@@ -13,7 +13,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
 
   /// Tables synchronisées, dans l'ordre d'application.
   static const syncedTables = [
@@ -76,7 +76,8 @@ class AppDatabase {
         updated_by TEXT NOT NULL,
         completed_at INTEGER,
         deleted INTEGER NOT NULL DEFAULT 0,
-        dirty INTEGER NOT NULL DEFAULT 1
+        dirty INTEGER NOT NULL DEFAULT 1,
+        steps TEXT
       )''');
     batch.execute('''
       CREATE TABLE links (
@@ -138,6 +139,8 @@ class AppDatabase {
     }
     if (from < 3) await _createDeps(db);
     if (from < 4) await _createSuggestions(db);
+    // Version 5 : étapes des tâches (JSON), synchronisées avec la tâche.
+    if (from < 5) await db.execute('ALTER TABLE items ADD COLUMN steps TEXT');
   }
 
   /// Identifiant de cet appareil, créé au premier lancement.
