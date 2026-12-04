@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../model/models.dart';
 import 'app_scope.dart';
 import 'item_column.dart';
+import 'item_detail.dart';
 import 'list_sidebar.dart';
+import 'selection.dart';
 import 'sync_status.dart';
 import 'theme.dart';
 
@@ -70,9 +72,10 @@ class MobileLayout extends StatelessWidget {
   }
 }
 
-/// PC : volet de navigation à gauche (Tâches, Mémos, listes, Paramètres)
-/// et, à droite, la vue choisie : tâches OU mémos, jamais côte à côte.
-/// Ctrl+1 / Ctrl+2 passent de l'une à l'autre.
+/// PC : trois zones, comme Apple Notes ou Linear. À gauche le volet de
+/// navigation (Tâches, Mémos, listes, Paramètres) ; au centre la vue
+/// choisie, tâches OU mémos ; à droite, le détail de l'élément ouvert.
+/// Ctrl+1 / Ctrl+2 passent des tâches aux mémos, Échap ferme le détail.
 class DesktopLayout extends StatefulWidget {
   const DesktopLayout({super.key});
 
@@ -82,8 +85,13 @@ class DesktopLayout extends StatefulWidget {
 
 class _DesktopLayoutState extends State<DesktopLayout> {
   ItemKind _kind = ItemKind.task;
+  final _selection = ValueNotifier<String?>(null);
 
-  void _show(ItemKind k) => setState(() => _kind = k);
+  void _show(ItemKind k) {
+    if (k == _kind) return;
+    _selection.value = null;
+    setState(() => _kind = k);
+  }
 
   @override
   void initState() {
@@ -94,17 +102,21 @@ class _DesktopLayoutState extends State<DesktopLayout> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _selection.dispose();
     super.dispose();
   }
 
-  /// Ctrl+1 : tâches ; Ctrl+2 : mémos. Actif où que soit le focus, tant
-  /// que l'écran principal est affiché.
+  /// Ctrl+1 : tâches ; Ctrl+2 : mémos ; Échap : ferme le détail. Actif où
+  /// que soit le focus, tant que l'écran principal est affiché.
   bool _onKey(KeyEvent e) {
-    if (e is! KeyDownEvent ||
-        !HardwareKeyboard.instance.isControlPressed ||
-        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+    if (e is! KeyDownEvent || !(ModalRoute.of(context)?.isCurrent ?? true)) {
       return false;
     }
+    if (e.logicalKey == LogicalKeyboardKey.escape && _selection.value != null) {
+      _selection.value = null;
+      return true;
+    }
+    if (!HardwareKeyboard.instance.isControlPressed) return false;
     final k = switch (e.logicalKey) {
       LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => ItemKind.task,
       LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => ItemKind.memo,
@@ -118,37 +130,60 @@ class _DesktopLayoutState extends State<DesktopLayout> {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return Scaffold(
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 250,
-            child: ListSidebar(kind: _kind, onKindChanged: _show),
-          ),
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.only(top: 8),
-              decoration: BoxDecoration(
-                color: p.card,
-                border: Border(
-                  top: BorderSide(color: p.line),
-                  left: BorderSide(color: p.line),
-                ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
+    final state = AppScope.of(context);
+    return DetailHost(
+      selection: _selection,
+      child: Scaffold(
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 248,
+              child: ListSidebar(kind: _kind, onKindChanged: _show),
+            ),
+            VerticalDivider(width: 1, color: p.line),
+            Expanded(
               child: ItemColumn(
                 key: ValueKey(_kind),
                 kind: _kind,
                 showHeader: true,
-                headerTrailing: const SyncButton(),
               ),
             ),
-          ),
-        ],
+            ValueListenableBuilder<String?>(
+              valueListenable: _selection,
+              builder: (context, id, _) {
+                final item = id == null ? null : state.itemById(id);
+                if (id != null && (item == null || item.kind != _kind)) {
+                  // Élément supprimé ou transformé : on ferme le détail.
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _selection.value = null,
+                  );
+                }
+                final open = item != null && item.kind == _kind;
+                return AnimatedSize(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.centerLeft,
+                  child: open
+                      ? SizedBox(
+                          width: 420,
+                          child: Material(
+                            color: p.card,
+                            shape: Border(left: BorderSide(color: p.line)),
+                            child: ItemDetail(
+                              key: ValueKey(item.id),
+                              item: item,
+                              embedded: true,
+                              onClose: () => _selection.value = null,
+                            ),
+                          ),
+                        )
+                      : const SizedBox(width: 0),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
