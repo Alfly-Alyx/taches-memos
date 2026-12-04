@@ -122,7 +122,9 @@ void main() {
     );
 
     // Reformulation.
-    await tester.tap(find.byTooltip('Actions'));
+    // Sur PC, la liste et le détail ont chacun un bouton « Actions » : celui
+    // du détail est le dernier.
+    await tester.tap(find.byTooltip('Actions').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reformuler (IA)'));
     final t2 = await waitFor(tester, find.text('Remplacer'));
