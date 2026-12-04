@@ -40,7 +40,7 @@ fichiers sur un espace que vous contrôlez (SFTP en priorité).
   navigation (Tâches, Mémos, listes avec anneau d'avancement, état de la
   synchro, Paramètres), liste centrale aérée, panneau de détail à droite
   (Ctrl+1 : tâches, Ctrl+2 : mémos, Échap : fermer le détail). Police Inter
-  fournie avec l'appli, gris chauds, un seul accent vert, thème clair et
+  fournie avec l'appli, gris chauds, accent vert (ou bleu, au choix dans Paramètres › Apparence), thème clair et
   sombre. Sur téléphone, onglets Tâches / Mémos. Tous les réglages sont
   dans « Paramètres ».
 - **Import** (Paramètres › Importer) : texte collé, liste copiée depuis
