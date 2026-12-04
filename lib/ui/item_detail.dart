@@ -1,17 +1,26 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import '../state/app_state.dart';
 import 'ai_scope.dart';
 import 'app_scope.dart';
+import 'selection.dart';
 import 'format.dart';
 import 'item_actions.dart';
+import 'item_tile.dart';
 import 'link_picker.dart';
+import 'theme.dart';
 
 /// Ouvre le détail d'un élément : page entière sur téléphone, fenêtre sur PC.
 Future<void> openItem(BuildContext context, Item item) {
+  final host = DetailHost.maybeOf(context);
+  if (host != null) {
+    host.value = item.id;
+    return Future.value();
+  }
   final wide = MediaQuery.sizeOf(context).width >= 840;
   if (wide) {
     return showDialog<void>(
@@ -30,9 +39,18 @@ Future<void> openItem(BuildContext context, Item item) {
 }
 
 class ItemDetail extends StatefulWidget {
-  const ItemDetail({super.key, required this.item});
+  const ItemDetail({
+    super.key,
+    required this.item,
+    this.embedded = false,
+    this.onClose,
+  });
 
   final Item item;
+
+  /// Affiché dans le panneau de droite (PC) plutôt que dans une page.
+  final bool embedded;
+  final VoidCallback? onClose;
 
   @override
   State<ItemDetail> createState() => _ItemDetailState();
@@ -85,150 +103,404 @@ class _ItemDetailState extends State<ItemDetail> {
     });
   }
 
-  void _close() => Navigator.of(context).maybePop();
+  void _close() => widget.onClose != null
+      ? widget.onClose!()
+      : Navigator.of(context).maybePop();
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
+    final p = Palette.of(context);
     final linked = state.linkedItems(item);
     final isTask = item.isTask;
 
+    final content = ListView(
+      padding: EdgeInsets.fromLTRB(24, widget.embedded ? 4 : 12, 24, 32),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isTask)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, right: 10),
+                child: RoundCheck(
+                  value: item.done,
+                  size: 22,
+                  onChanged: () => state.toggleDone(item),
+                ),
+              ),
+            Expanded(
+              child: TextField(
+                controller: _title,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  decoration: item.done ? TextDecoration.lineThrough : null,
+                  color: item.done ? p.muted : p.text,
+                ),
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  hintText: 'Titre',
+                  contentPadding: EdgeInsets.symmetric(vertical: 6),
+                ),
+                maxLines: null,
+                onChanged: (_) => _scheduleSave(),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: EdgeInsets.only(left: isTask ? 36 : 0, top: 2),
+          child: Text(
+            'Modifié ${_when(item.updatedAt)}',
+            style: theme.textTheme.bodySmall?.copyWith(color: p.faint),
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (isTask) ..._taskFields(context),
+        _PropertyRow(
+          icon: Icons.tag_rounded,
+          label: 'Liste',
+          child: _ListField(item: item),
+        ),
+        const SizedBox(height: 14),
+        Divider(color: p.line),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _body,
+          style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+          decoration: InputDecoration(
+            hintText: isTask ? 'Ajouter une note…' : 'Écrivez ici…',
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            contentPadding: const EdgeInsets.symmetric(vertical: 4),
+          ),
+          minLines: isTask ? 3 : 12,
+          maxLines: null,
+          keyboardType: TextInputType.multiline,
+          onChanged: (_) => _scheduleSave(),
+        ),
+        if (isTask && !item.done) ...[
+          const SizedBox(height: 16),
+          _SuggestionSection(task: item),
+        ],
+        if (isTask) ...[
+          const SizedBox(height: 24),
+          _DependencySection(task: item),
+        ],
+        const SizedBox(height: 24),
+        _LinkedSection(item: item, linked: linked),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 12, 4),
+            child: Row(
+              children: [
+                Icon(
+                  isTask
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.sticky_note_2_outlined,
+                  size: 16,
+                  color: p.muted,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  item.kind.label,
+                  style: theme.textTheme.labelMedium?.copyWith(color: p.muted),
+                ),
+                const Spacer(),
+                ItemActionsButton(item: item, onDeleted: _close),
+                IconButton(
+                  tooltip: 'Fermer (Échap)',
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: _close,
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: content),
+        ],
+      );
+    }
+
     return Scaffold(
+      backgroundColor: p.card,
       appBar: AppBar(
+        backgroundColor: p.card,
         title: Text(item.kind.label),
         actions: [ItemActionsButton(item: item, onDeleted: _close)],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isTask)
-                Checkbox(
-                  value: item.done,
-                  onChanged: (_) => state.toggleDone(item),
-                ),
-              Expanded(
-                child: TextField(
-                  controller: _title,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    decoration: item.done ? TextDecoration.lineThrough : null,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    hintText: 'Titre',
-                  ),
-                  maxLines: null,
-                  onChanged: (_) => _scheduleSave(),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (isTask) ..._taskFields(context),
-          _ListField(item: item),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _body,
-            decoration: InputDecoration(
-              labelText: isTask ? 'Note' : 'Texte du mémo',
-              alignLabelWithHint: true,
-              border: const OutlineInputBorder(),
-            ),
-            minLines: isTask ? 3 : 8,
-            maxLines: null,
-            keyboardType: TextInputType.multiline,
-            onChanged: (_) => _scheduleSave(),
-          ),
-          if (isTask && !item.done) ...[
-            const SizedBox(height: 16),
-            _SuggestionSection(task: item),
-          ],
-          if (isTask) ...[
-            const SizedBox(height: 24),
-            _DependencySection(task: item),
-          ],
-          const SizedBox(height: 24),
-          _LinkedSection(item: item, linked: linked),
-        ],
-      ),
+      body: content,
     );
+  }
+
+  static String _when(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    final now = DateTime.now();
+    final time = DateFormat.Hm('fr_FR').format(d);
+    if (d.year == now.year && d.month == now.month && d.day == now.day) {
+      return 'aujourd\'hui à $time';
+    }
+    return 'le ${DateFormat('d MMMM y', 'fr_FR').format(d)} à $time';
   }
 
   List<Widget> _taskFields(BuildContext context) {
     final state = AppScope.of(context);
+    final p = Palette.of(context);
     final today = DateTime.now();
+    final overdue =
+        item.dueDate != null &&
+        !item.done &&
+        DateTime.parse(item.dueDate!)
+            .isBefore(DateTime(today.year, today.month, today.day));
     return [
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.event_outlined),
-        title: Text(
-          item.dueDate == null
-              ? 'Ajouter une échéance'
-              : 'Échéance : ${formatDue(item.dueDate!, today)}',
-        ),
-        trailing: item.dueDate == null
-            ? null
-            : IconButton(
+      _PropertyRow(
+        icon: Icons.calendar_today_outlined,
+        label: 'Échéance',
+        child: Row(
+          children: [
+            Flexible(
+              child: _PropButton(
+                text: item.dueDate == null
+                    ? 'Ajouter une échéance'
+                    : formatDue(item.dueDate!, today),
+                placeholder: item.dueDate == null,
+                color: overdue ? p.danger : null,
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: item.dueDate == null
+                        ? today
+                        : DateTime.parse(item.dueDate!),
+                    firstDate: DateTime(today.year - 5),
+                    lastDate: DateTime(today.year + 10),
+                  );
+                  if (picked != null) {
+                    await state.updateItem(
+                      item,
+                      (i) => i.dueDate = toIsoDate(picked),
+                    );
+                  }
+                },
+              ),
+            ),
+            if (item.dueDate != null)
+              IconButton(
                 tooltip: 'Retirer l\'échéance',
-                icon: const Icon(Icons.close),
+                iconSize: 16,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded),
                 onPressed: () =>
                     state.updateItem(item, (i) => i.dueDate = null),
               ),
-        onTap: () async {
-          final picked = await showDatePicker(
-            context: context,
-            initialDate: item.dueDate == null
-                ? today
-                : DateTime.parse(item.dueDate!),
-            firstDate: DateTime(today.year - 5),
-            lastDate: DateTime(today.year + 10),
-          );
-          if (picked != null) {
-            await state.updateItem(item, (i) => i.dueDate = toIsoDate(picked));
-          }
-        },
+          ],
+        ),
       ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.flag_outlined),
-        title: const Text('Importance'),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: SegmentedButton<Importance>(
-            showSelectedIcon: false,
-            segments: [
-              for (final imp in Importance.values)
-                ButtonSegment(
-                  value: imp,
-                  label: Text(imp == Importance.none ? 'Aucune' : imp.label),
-                ),
-            ],
-            selected: {item.importance},
-            onSelectionChanged: (s) =>
-                state.updateItem(item, (i) => i.importance = s.first),
+      _PropertyRow(
+        icon: Icons.flag_outlined,
+        label: 'Importance',
+        child: Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (final imp in Importance.values)
+              _Pill(
+                text: imp == Importance.none ? 'Aucune' : imp.label,
+                selected: item.importance == imp,
+                onTap: () => state.updateItem(item, (i) => i.importance = imp),
+              ),
+          ],
+        ),
+      ),
+      _PropertyRow(
+        icon: Icons.schedule_rounded,
+        label: 'Durée',
+        child: PopupMenuButton<int?>(
+          tooltip: 'Durée estimée',
+          position: PopupMenuPosition.under,
+          onSelected: (v) =>
+              state.updateItem(item, (i) => i.estimateMinutes = v),
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: null, height: 36, child: Text('Aucune')),
+            for (final m in {...durationChoices, ?item.estimateMinutes})
+              CheckedPopupMenuItem(
+                value: m,
+                height: 36,
+                checked: m == item.estimateMinutes,
+                child: Text(formatDuration(m)),
+              ),
+          ],
+          child: _PropButton(
+            text: item.estimateMinutes == null
+                ? 'Estimer la durée'
+                : formatDuration(item.estimateMinutes!),
+            placeholder: item.estimateMinutes == null,
           ),
         ),
       ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.timer_outlined),
-        title: const Text('Durée estimée'),
-        trailing: DropdownButton<int?>(
-          value: item.estimateMinutes,
-          underline: const SizedBox.shrink(),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Non définie')),
-            for (final m in {...durationChoices, ?item.estimateMinutes})
-              DropdownMenuItem(value: m, child: Text(formatDuration(m))),
-          ],
-          onChanged: (v) =>
-              state.updateItem(item, (i) => i.estimateMinutes = v),
+    ];
+  }
+}
+
+/// Ligne de propriété du détail : icône, libellé, valeur modifiable.
+class _PropertyRow extends StatelessWidget {
+  const _PropertyRow({
+    required this.icon,
+    required this.label,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: p.faint),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 92,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: p.muted),
+            ),
+          ),
+          Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: child),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Valeur cliquable d'une propriété (fond au survol).
+class _PropButton extends StatelessWidget {
+  const _PropButton({
+    required this.text,
+    this.onTap,
+    this.placeholder = false,
+    this.color,
+  });
+
+  final String text;
+  final VoidCallback? onTap;
+  final bool placeholder;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final label = Text(
+      text,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        color: color ?? (placeholder ? p.faint : p.text),
+        fontWeight: placeholder ? null : FontWeight.w500,
+      ),
+    );
+    const padding = EdgeInsets.symmetric(horizontal: 8, vertical: 6);
+    if (onTap == null) return Padding(padding: padding, child: label);
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Padding(padding: padding, child: label),
+    );
+  }
+}
+
+/// Pastille de choix (importance).
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.text,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String text;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Material(
+      color: selected ? p.accentSoft : Colors.transparent,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected ? p.accent.withValues(alpha: 0.35) : p.line,
         ),
       ),
-    ];
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: selected ? p.accent : p.muted,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Titre de section du détail, avec une action à droite.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    required this.actionLabel,
+    required this.actionIcon,
+    required this.onAction,
+  });
+
+  final String title;
+  final String actionLabel;
+  final IconData actionIcon;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(color: p.muted),
+          ),
+        ),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: p.muted,
+            visualDensity: VisualDensity.compact,
+          ),
+          icon: Icon(actionIcon, size: 16),
+          label: Text(actionLabel),
+          onPressed: onAction,
+        ),
+      ],
+    );
   }
 }
 
@@ -242,19 +514,29 @@ class _ListField extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final current = state.listById(item.listId);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.list),
-      title: const Text('Liste'),
-      trailing: DropdownButton<String?>(
-        value: current?.id,
-        underline: const SizedBox.shrink(),
-        items: [
-          const DropdownMenuItem(value: null, child: Text('Aucune')),
-          for (final l in state.lists)
-            DropdownMenuItem(value: l.id, child: Text(l.name)),
-        ],
-        onChanged: (v) => state.updateItem(item, (i) => i.listId = v),
+    return PopupMenuButton<String>(
+      tooltip: 'Changer de liste',
+      position: PopupMenuPosition.under,
+      onSelected: (v) =>
+          state.updateItem(item, (i) => i.listId = v.isEmpty ? null : v),
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem(
+          value: '',
+          height: 36,
+          checked: current == null,
+          child: const Text('Aucune'),
+        ),
+        for (final l in state.lists)
+          CheckedPopupMenuItem(
+            value: l.id,
+            height: 36,
+            checked: current?.id == l.id,
+            child: Text(l.name),
+          ),
+      ],
+      child: _PropButton(
+        text: current?.name ?? 'Aucune',
+        placeholder: current == null,
       ),
     );
   }
@@ -275,20 +557,11 @@ class _LinkedSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '$title (${linked.length})',
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            TextButton.icon(
-              icon: const Icon(Icons.link),
-              label: const Text('Lier'),
-              onPressed: () => runItemAction(context, ItemAction.link, item),
-            ),
-          ],
+        _SectionHeader(
+          title: '$title (${linked.length})',
+          actionLabel: 'Lier',
+          actionIcon: Icons.link_rounded,
+          onAction: () => runItemAction(context, ItemAction.link, item),
         ),
         if (linked.isEmpty)
           Padding(
@@ -302,12 +575,15 @@ class _LinkedSection extends StatelessWidget {
         for (final other in linked)
           ListTile(
             contentPadding: EdgeInsets.zero,
+            dense: true,
+            minLeadingWidth: 20,
             leading: Icon(
               other.isTask
                   ? (other.done
-                        ? Icons.check_box_outlined
-                        : Icons.check_box_outline_blank)
-                  : Icons.notes,
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded)
+                  : Icons.sticky_note_2_outlined,
+              size: 18,
             ),
             title: Text(
               other.title,
@@ -319,7 +595,8 @@ class _LinkedSection extends StatelessWidget {
             onTap: () => openItem(context, other),
             trailing: IconButton(
               tooltip: 'Retirer le lien',
-              icon: const Icon(Icons.link_off),
+              iconSize: 18,
+              icon: const Icon(Icons.link_off_rounded),
               onPressed: () => state.unlink(item, other),
             ),
           ),
@@ -343,28 +620,19 @@ class _DependencySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Dépend de (${deps.length})',
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            TextButton.icon(
-              icon: const Icon(Icons.account_tree_outlined),
-              label: const Text('Ajouter'),
-              onPressed: () async {
-                final other = await showItemPicker(
-                  context,
-                  title: 'Cette tâche dépend de…',
-                  emptyText: 'Aucune tâche disponible',
-                  candidates: (q) => state.dependencyCandidates(task, q),
-                );
-                if (other != null) await state.addDependency(task, other);
-              },
-            ),
-          ],
+        _SectionHeader(
+          title: 'Dépend de (${deps.length})',
+          actionLabel: 'Ajouter',
+          actionIcon: Icons.account_tree_outlined,
+          onAction: () async {
+            final other = await showItemPicker(
+              context,
+              title: 'Cette tâche dépend de…',
+              emptyText: 'Aucune tâche disponible',
+              candidates: (q) => state.dependencyCandidates(task, q),
+            );
+            if (other != null) await state.addDependency(task, other);
+          },
         ),
         if (deps.isEmpty)
           Padding(
@@ -378,8 +646,13 @@ class _DependencySection extends StatelessWidget {
         for (final d in deps)
           ListTile(
             contentPadding: EdgeInsets.zero,
+            dense: true,
+            minLeadingWidth: 20,
             leading: Icon(
-              d.done ? Icons.check_box_outlined : Icons.check_box_outline_blank,
+              d.done
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 18,
             ),
             title: Text(
               d.title,
@@ -390,7 +663,8 @@ class _DependencySection extends StatelessWidget {
             onTap: () => openItem(context, d),
             trailing: IconButton(
               tooltip: 'Retirer la dépendance',
-              icon: const Icon(Icons.close),
+              iconSize: 18,
+              icon: const Icon(Icons.close_rounded),
               onPressed: () => state.removeDependency(task, d),
             ),
           ),
@@ -508,21 +782,25 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
         );
       }
     }
-    return Card(
-      margin: EdgeInsets.zero,
+    final p = Palette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.accentSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(Icons.auto_awesome_outlined),
+                Icon(Icons.auto_awesome_outlined, size: 18, color: p.accent),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     ai.hasModel ? 'Suggestions de l\'IA' : 'Suggestions',
-                    style: theme.textTheme.titleMedium,
+                    style: theme.textTheme.titleSmall,
                   ),
                 ),
                 if (_loading)
