@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ai_scope.dart';
 import 'ai_settings_page.dart';
+import 'appearance.dart';
 import 'import_page.dart';
 import 'sync_scope.dart';
 import 'sync_status.dart';
@@ -33,6 +34,8 @@ class SettingsPage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
             children: [
+              const _Section('Apparence'),
+              const _SettingsCard(children: [_AccentPicker()]),
               const _Section('Synchronisation'),
               _SettingsCard(
                 children: [
@@ -145,4 +148,55 @@ class _SettingsCard extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: Column(children: children),
   );
+}
+
+/// Choix de la couleur d'accent : pastilles rondes.
+class _AccentPicker extends StatelessWidget {
+  const _AccentPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final appearance = AppearanceScope.of(context);
+    final p = Palette.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ListTile(
+      leading: const _Badge(Icons.palette_outlined),
+      title: const Text('Couleur'),
+      subtitle: Text(appearance.accent.label),
+      trailing: Wrap(
+        spacing: 10,
+        children: [
+          for (final a in AccentChoice.values)
+            Tooltip(
+              message: a.label,
+              child: InkResponse(
+                key: ValueKey('accent-${a.name}'),
+                radius: 18,
+                onTap: () => appearance.setAccent(a),
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: a == appearance.accent
+                          ? p.text
+                          : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: dark ? a.dark : a.light,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

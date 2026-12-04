@@ -1,14 +1,14 @@
 """Génère l'icône de l'application (Windows .ico, Android mipmaps).
 
-Motif : carré arrondi en dégradé indigo (couleur d'accent de l'appli),
+Motif : carré arrondi en dégradé vert (couleur d'accent de l'appli),
 coche blanche et deux traits de note. Usage : python3 tool/make_icon.py (Pillow requis).
 """
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-BG_TOP = (122, 122, 240)
-BG_BOTTOM = (79, 79, 196)
+BG_TOP = (52, 192, 138)
+BG_BOTTOM = (22, 128, 96)
 FG = (255, 255, 255, 255)
 FG2 = (255, 255, 255, 179)
 

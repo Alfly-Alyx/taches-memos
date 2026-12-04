@@ -8,13 +8,71 @@ bool get isDesktopPlatform =>
         defaultTargetPlatform == TargetPlatform.linux ||
         defaultTargetPlatform == TargetPlatform.macOS);
 
+/// Couleur d'accent, au choix dans Paramètres › Apparence.
+enum AccentChoice {
+  vert(
+    'Vert',
+    light: Color(0xFF1A9467),
+    lightSoft: Color(0xFFE8F6EF),
+    dark: Color(0xFF4CC38A),
+    darkSoft: Color(0xFF16302A),
+    markTop: Color(0xFF34C08A),
+    markBottom: Color(0xFF168060),
+  ),
+  bleu(
+    'Bleu',
+    light: Color(0xFF2563EB),
+    lightSoft: Color(0xFFEDF3FE),
+    dark: Color(0xFF6AA6FF),
+    darkSoft: Color(0xFF182A45),
+    markTop: Color(0xFF5B8DEF),
+    markBottom: Color(0xFF1D4FD0),
+  ),
+  violet(
+    'Violet',
+    light: Color(0xFF5B5BD6),
+    lightSoft: Color(0xFFF0F0FD),
+    dark: Color(0xFF8E8EF5),
+    darkSoft: Color(0xFF24243D),
+    markTop: Color(0xFF7A7AF0),
+    markBottom: Color(0xFF4F4FC4),
+  );
+
+  const AccentChoice(
+    this.label, {
+    required this.light,
+    required this.lightSoft,
+    required this.dark,
+    required this.darkSoft,
+    required this.markTop,
+    required this.markBottom,
+  });
+
+  final String label;
+  final Color light;
+  final Color lightSoft;
+  final Color dark;
+  final Color darkSoft;
+
+  /// Dégradé du logo.
+  final Color markTop;
+  final Color markBottom;
+
+  static const fallback = AccentChoice.vert;
+
+  static AccentChoice byNameOr(String? name) => AccentChoice.values.firstWhere(
+    (a) => a.name == name,
+    orElse: () => fallback,
+  );
+}
+
 /// Couleurs de l'interface.
 ///
 /// Inspirées des applis de tâches et de notes les plus soignées (Things,
 /// Linear, Apple Notes) : des gris légèrement chauds, beaucoup de blanc,
-/// une seule couleur d'accent (indigo) pour la sélection, les cases
-/// cochées et les actions principales. Les listes n'ont pas de couleur.
-class Palette {
+/// une seule couleur d'accent pour la sélection, les cases cochées et les
+/// actions principales. Les listes n'ont pas de couleur.
+class Palette extends ThemeExtension<Palette> {
   const Palette._({
     required this.background,
     required this.sidebar,
@@ -29,7 +87,46 @@ class Palette {
     required this.accentSoft,
     required this.onAccent,
     required this.danger,
+    required this.markTop,
+    required this.markBottom,
   });
+
+  factory Palette.build(Brightness brightness, AccentChoice a) =>
+      brightness == Brightness.dark
+      ? Palette._(
+          background: const Color(0xFF19191B),
+          sidebar: const Color(0xFF131315),
+          card: const Color(0xFF202023),
+          text: const Color(0xFFEDEDEF),
+          muted: const Color(0xFF9A9AA2),
+          faint: const Color(0xFF66666E),
+          line: const Color(0xFF2A2A2E),
+          hover: const Color(0xFF232326),
+          selected: const Color(0xFF2A2A2F),
+          accent: a.dark,
+          accentSoft: a.darkSoft,
+          onAccent: const Color(0xFF111114),
+          danger: const Color(0xFFF0776D),
+          markTop: a.markTop,
+          markBottom: a.markBottom,
+        )
+      : Palette._(
+          background: const Color(0xFFFFFFFF),
+          sidebar: const Color(0xFFF7F7F5),
+          card: const Color(0xFFFFFFFF),
+          text: const Color(0xFF1D1D1F),
+          muted: const Color(0xFF6E6E73),
+          faint: const Color(0xFFA1A1A6),
+          line: const Color(0xFFEAEAE7),
+          hover: const Color(0xFFF2F2EF),
+          selected: const Color(0xFFEBEBE7),
+          accent: a.light,
+          accentSoft: a.lightSoft,
+          onAccent: const Color(0xFFFFFFFF),
+          danger: const Color(0xFFD1453B),
+          markTop: a.markTop,
+          markBottom: a.markBottom,
+        );
 
   /// Fond de la zone principale.
   final Color background;
@@ -58,49 +155,35 @@ class Palette {
   /// Échéance dépassée (toujours doublée par le texte en gras).
   final Color danger;
 
-  static const light = Palette._(
-    background: Color(0xFFFFFFFF),
-    sidebar: Color(0xFFF7F7F5),
-    card: Color(0xFFFFFFFF),
-    text: Color(0xFF1D1D1F),
-    muted: Color(0xFF6E6E73),
-    faint: Color(0xFFA1A1A6),
-    line: Color(0xFFEAEAE7),
-    hover: Color(0xFFF2F2EF),
-    selected: Color(0xFFEBEBE7),
-    accent: Color(0xFF5B5BD6),
-    accentSoft: Color(0xFFF0F0FD),
-    onAccent: Color(0xFFFFFFFF),
-    danger: Color(0xFFD1453B),
-  );
+  /// Dégradé du logo.
+  final Color markTop;
+  final Color markBottom;
 
-  static const dark = Palette._(
-    background: Color(0xFF19191B),
-    sidebar: Color(0xFF131315),
-    card: Color(0xFF202023),
-    text: Color(0xFFEDEDEF),
-    muted: Color(0xFF9A9AA2),
-    faint: Color(0xFF66666E),
-    line: Color(0xFF2A2A2E),
-    hover: Color(0xFF232326),
-    selected: Color(0xFF2A2A2F),
-    accent: Color(0xFF8E8EF5),
-    accentSoft: Color(0xFF24243D),
-    onAccent: Color(0xFF111114),
-    danger: Color(0xFFF0776D),
-  );
+  static Palette of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<Palette>() ??
+        Palette.build(theme.brightness, AccentChoice.fallback);
+  }
 
-  static Palette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  @override
+  Palette copyWith() => this;
+
+  @override
+  Palette lerp(Palette? other, double t) =>
+      other == null || t < 0.5 ? this : other;
 }
 
 /// Police du texte et des titres (fournie avec l'appli).
 const appFont = 'Inter';
 const displayFont = 'InterDisplay';
 
-ThemeData buildTheme(Brightness brightness, {bool? desktop}) {
+ThemeData buildTheme(
+  Brightness brightness, {
+  bool? desktop,
+  AccentChoice accent = AccentChoice.fallback,
+}) {
   final isDesktop = desktop ?? isDesktopPlatform;
-  final p = brightness == Brightness.dark ? Palette.dark : Palette.light;
+  final p = Palette.build(brightness, accent);
   final base = ColorScheme.fromSeed(
     seedColor: p.accent,
     brightness: brightness,
@@ -192,6 +275,7 @@ ThemeData buildTheme(Brightness brightness, {bool? desktop}) {
   );
 
   return ThemeData(
+    extensions: [p],
     colorScheme: scheme,
     fontFamily: appFont,
     textTheme: textTheme,
