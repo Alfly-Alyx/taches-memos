@@ -1,14 +1,14 @@
 # Tâches et mémos
 
 Application de gestion de tâches et de mémos pour **Windows** et **Android**,
-simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA locale**
-(aucune donnée envoyée à un service d'IA en ligne) et une synchronisation par
-fichiers sur un espace que vous contrôlez (SFTP en priorité).
+simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA intégrée**
+(aucune donnée envoyée à un service d'IA en ligne, aucun logiciel
+externe) et une synchronisation par fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
 > État : étapes 1 à 6 terminées (base, synchronisation SFTP chiffrée,
-> import, IA locale sur PC, IA partagée avec Android, connecteurs
-> Nextcloud, Google Drive et OneDrive), avec économie d'énergie. Pas encore
-> essayé sur un vrai téléphone ni un vrai PC Windows. Voir la
+> import, IA intégrée sur PC et Android, connecteurs Nextcloud, Google
+> Drive et OneDrive), avec économie d'énergie. Compilé et lancé sur un PC
+> Windows ; IA intégrée pas encore mesurée sur un vrai appareil. Voir la
 > [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
 
 | Téléphone | Détail et IA | Compte | PC |
@@ -53,14 +53,18 @@ fichiers sur un espace que vous contrôlez (SFTP en priorité).
 - **Dépendances** entre tâches (« Dépend de ») : une tâche qui attend une
   autre tâche non terminée passe après les autres dans le tri par priorité.
   Les cycles sont refusés.
-- **IA locale** (menu « IA locale ») : voir [IA locale](#ia-locale).
+- **Filtre** en haut de la liste : mot-clé (titre et texte, sans tenir
+  compte des accents) et niveaux d'importance, combinables. Sur téléphone,
+  loupe dans la barre du haut.
+- **IA intégrée** : voir [IA intégrée](#ia-intégrée).
 - **Économie d'énergie** : voir [Énergie](#énergie).
 
-## IA locale
+## IA intégrée
 
-L'IA tourne sur l'appareil (ou sur un PC du réseau local) ; aucune donnée
-ne part vers un service en ligne. Sans modèle, l'application fonctionne
-avec des règles simples.
+L'IA fait partie de l'application : le moteur [llama.cpp](https://github.com/ggml-org/llama.cpp)
+est compilé dedans (extension `packages/llama_embarque`, appelée par FFI).
+Aucun logiciel externe à installer, aucune donnée envoyée en ligne. Sans
+modèle, l'application fonctionne avec des règles simples.
 
 - **Suggestions** sur une tâche : échéance, importance, durée estimée et
   dépendances, avec une courte justification. Rien n'est appliqué sans
@@ -70,55 +74,39 @@ avec des règles simples.
   est supprimé, ses liens et dépendances sont repris). Une fenêtre montre
   la proposition avant toute modification.
 - **Import** : bouton « Analyser avec l'IA » en plus de l'analyse par règles.
+- Les réponses du modèle sont contraintes par une grammaire (dérivée du
+  schéma JSON attendu) : elles se lisent toujours.
 
-Mise en place sur PC (menu **IA locale**) :
+**Modèle** : *Qwen2.5 3B Instruct*, fichier GGUF `Q4_K_M` (≈ 2,1 Go,
+≈ 2,3 Go de mémoire en marche), le même sur tous les appareils. Il n'est
+pas dans l'installateur : **l'application le télécharge à son premier
+lancement**, sur PC comme sur Android, avec une barre de progression en
+haut de la liste. Le téléchargement vient directement de Hugging Face
+(sans compte), reprend après une coupure et n'est accepté qu'après
+vérification de son empreinte SHA-256. L'IA se met ensuite en marche
+d'elle-même.
 
-1. Télécharger `llama-server` (projet llama.cpp, archive Windows
-   « cpu x64 ») et le modèle *Qwen2.5 3B Instruct* au format `.gguf`
-   (`Q4_K_M`).
-2. Dans « Moteur », choisir « llama.cpp sur cet ordinateur », indiquer les
-   deux fichiers, puis « Enregistrer et tester ».
+**Paramètres › IA intégrée** : état du modèle (pause, reprise,
+suppression), IA activée ou non, suggestions automatiques, fils de calcul,
+et **« Tester l'IA »**, qui mesure sur l'appareil le temps de chargement,
+le temps de réponse, la vitesse (jetons par seconde) et la mémoire
+utilisée.
 
 **PC de référence : Dell Latitude E5490, 8 Go de mémoire** (Intel Core
-i5/i7 de 7ᵉ ou 8ᵉ génération « U », 15 W, puce graphique intégrée). L'IA y tourne
-sur le processeur seul.
+i5/i7 de 8ᵉ génération « U », sans carte graphique). Calcul sur le
+processeur seul (AVX2), un fil par cœur physique, une demande à la fois,
+contexte de 4096 jetons (les longs textes importés sont analysés par
+morceaux). Le modèle est chargé à la demande et déchargé après 2 minutes
+d'inactivité sur batterie (15 sur secteur).
 
-**Modèle unique, le même sur tous les PC** : *Qwen2.5 3B Instruct*, fichier
-GGUF `Q4_K_M` (≈ 2 Go, ≈ 2,5 Go de mémoire en marche). Il est choisi pour
-tenir sur le PC le plus faible ; les PC plus puissants l'exécutent
-simplement plus vite.
+**Téléphone** : 64 bits (arm64) ; 6 Go de mémoire au minimum, 8 Go
+conseillés. Les suggestions calculées sur un autre appareil arrivent aussi
+par la synchronisation (utile sur un téléphone trop juste).
 
-Réglages appliqués par l'application : un fil de calcul par cœur physique
-(4 sur un Core i5-8250U/8350U, 2 sur un i5-7300U), pas d'usage de la puce
-graphique (`-ngl 0`), une requête à la fois, contexte de 4096 jetons (les longs textes importés
-sont analysés par morceaux). Avec 8 Go de mémoire, le modèle 3B tient,
-mais il vaut mieux fermer les applications gourmandes pendant une longue
-analyse ; le modèle est déchargé de la mémoire après 2 minutes
-d'inactivité sur batterie (15 sur secteur). Une
-suggestion prend quelques secondes ; l'analyse d'un long texte importé peut
-prendre plusieurs minutes. Ces durées sont des estimations, pas des mesures
-sur ce modèle de PC.
-
-Autre mode : « Serveur local » (un `llama-server` déjà lancé sur ce PC ou
-un PC de la maison). Seules les adresses locales sont acceptées
-(127.0.0.1, 192.168.x.x, 10.x.x.x, 172.16–31.x.x, noms en `.local` ou
-`.lan`).
-
-L'application lance le modèle à la demande et le décharge après
-inactivité (voir [Énergie](#énergie)).
-
-Sur **Android** :
-
-- Les suggestions calculées par le PC pour les nouvelles tâches (y compris
-  celles créées sur le téléphone) sont synchronisées et s'affichent sur le
-  téléphone. Appliquées ou ignorées d'un côté, elles disparaissent de
-  l'autre.
-- Mode « Serveur local » : le téléphone peut interroger le `llama-server`
-  d'un PC de la maison (lancé avec `--host 0.0.0.0`) pour Reformuler,
-  Scinder, Fusionner ou demander une suggestion.
-- Sans l'un ni l'autre, les règles simples restent actives.
-- Pas encore de modèle directement sur le téléphone (voir la feuille de
-  route).
+Mesures sans interface sur un PC :
+`flutter test test_mesures/mesure_ia_test.dart` avec
+`LLAMA_EMBARQUE_LIB` (bibliothèque compilée) et `MODELE_DIR` (dossier du
+modèle, téléchargé s'il manque).
 
 ## Énergie
 
@@ -246,7 +234,10 @@ lib/
   sync/       Chiffrement, espace, moteur de synchronisation, compte
   import/     Analyse de texte, dates en français, extraction PDF
   energy/     Règles d'économie d'énergie et suivi de la batterie
-  ai/         Moteur d'IA local (llama.cpp), assistant, file de suggestions
+  ai/         IA intégrée (moteur, grammaire, téléchargement du modèle),
+              assistant, file de suggestions
+packages/
+  llama_embarque/  llama.cpp compilé dans l'appli (C + FFI)
   ui/         Écrans (téléphone et PC)
 ```
 
@@ -258,4 +249,5 @@ L'architecture complète et les étapes suivantes sont décrites dans
 GNU General Public License v3.0 (GPL-3.0), voir [LICENSE](LICENSE). Le
 logiciel peut être utilisé, modifié et redistribué ; les versions
 modifiées distribuées doivent rester sous la même licence, avec leur code
-source. Les modèles d'IA ne sont pas inclus et ont leur propre licence.
+source. llama.cpp est sous licence MIT. Le modèle d'IA n'est pas inclus
+(téléchargé au premier lancement) et a sa propre licence.

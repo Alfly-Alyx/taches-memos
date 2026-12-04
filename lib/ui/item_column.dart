@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import '../state/app_state.dart';
+import '../ai/model_manager.dart';
+import 'ai_scope.dart';
+import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
 import 'item_tile.dart';
 import 'theme.dart';
@@ -34,8 +37,9 @@ class ItemColumn extends StatelessWidget {
     final p = Palette.of(context);
     final theme = Theme.of(context);
     final isTask = kind == ItemKind.task;
-    final items = isTask ? state.openTasks : state.memos;
-    final completed = isTask ? state.completedTasks : const <Item>[];
+    final items = isTask ? state.shownOpenTasks : state.shownMemos;
+    final completed = isTask ? state.shownCompletedTasks : const <Item>[];
+    final filtered = state.filterActive;
 
     final rows = <Widget>[
       for (final i in items)
@@ -74,9 +78,15 @@ class ItemColumn extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (state.filterOpen || filtered)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+              child: FilterBar(kind: kind),
+            ),
+          const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           Expanded(
             child: empty
-                ? _EmptyHint(kind: kind)
+                ? _EmptyHint(kind: kind, filtered: filtered)
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
                     children: rows,
@@ -94,7 +104,11 @@ class ItemColumn extends StatelessWidget {
     final listName = state.selectedListId == null
         ? null
         : state.selectedListName;
-    final count = isTask
+    final count = filtered
+        ? (items.length + completed.length <= 1
+              ? '${items.length + completed.length} résultat'
+              : '${items.length + completed.length} résultats')
+        : isTask
         ? (items.isEmpty
               ? 'Rien à faire'
               : items.length == 1
@@ -176,14 +190,26 @@ class ItemColumn extends StatelessWidget {
         ),
         SliverToBoxAdapter(
           child: centered(
-            padding: const EdgeInsets.fromLTRB(38, 22, 40, 10),
+            padding: EdgeInsets.zero,
+            const _ModelBanner(padding: EdgeInsets.fromLTRB(48, 20, 40, 0)),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: centered(
+            padding: const EdgeInsets.fromLTRB(48, 18, 40, 0),
+            FilterBar(kind: kind),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: centered(
+            padding: const EdgeInsets.fromLTRB(38, 12, 40, 10),
             _AddField(kind: kind, desktop: true),
           ),
         ),
         if (empty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: _EmptyHint(kind: kind),
+            child: _EmptyHint(kind: kind, filtered: filtered),
           )
         else
           SliverToBoxAdapter(
@@ -231,9 +257,10 @@ class _TitleIcon extends StatelessWidget {
 }
 
 class _EmptyHint extends StatelessWidget {
-  const _EmptyHint({required this.kind});
+  const _EmptyHint({required this.kind, this.filtered = false});
 
   final ItemKind kind;
+  final bool filtered;
 
   @override
   Widget build(BuildContext context) {
@@ -254,24 +281,39 @@ class _EmptyHint extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                isTask ? Icons.done_all_rounded : Icons.edit_note_rounded,
+                filtered
+                    ? Icons.filter_alt_off_outlined
+                    : isTask
+                    ? Icons.done_all_rounded
+                    : Icons.edit_note_rounded,
                 size: 30,
                 color: p.accent,
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              isTask ? 'Aucune tâche' : 'Aucun mémo',
+              filtered
+                  ? 'Aucun résultat'
+                  : isTask
+                  ? 'Aucune tâche'
+                  : 'Aucun mémo',
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              isTask
+              filtered
+                  ? 'Rien ne correspond au filtre.'
+                  : isTask
                   ? 'Ajoutez ce que vous avez à faire, ou profitez du calme.'
                   : 'Notez une idée, un code, une adresse…',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
             ),
+            if (filtered)
+              TextButton(
+                onPressed: AppScope.read(context).clearFilter,
+                child: const Text('Effacer le filtre'),
+              ),
           ],
         ),
       ),
@@ -448,6 +490,212 @@ class SortMenuButton extends StatelessWidget {
             child: Text(s.label),
           ),
       ],
+    );
+  }
+}
+
+/// Carte du modèle d'IA en haut de la liste, le temps du premier
+/// téléchargement : elle disparaît une fois le modèle prêt.
+class _ModelBanner extends StatelessWidget {
+  const _ModelBanner({required this.padding});
+
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = AiScope.maybeOf(context)?.models;
+    if (m == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: m,
+      builder: (context, _) =>
+          m.status == ModelStatus.ready || m.status == ModelStatus.absent
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: padding,
+              child: ModelCard(models: m, compact: true),
+            ),
+    );
+  }
+}
+
+/// Filtre de la liste : mot-clé (titre et texte) et, pour les tâches,
+/// niveaux d'importance. Les deux se combinent.
+class FilterBar extends StatefulWidget {
+  const FilterBar({super.key, required this.kind});
+
+  final ItemKind kind;
+
+  @override
+  State<FilterBar> createState() => _FilterBarState();
+}
+
+class _FilterBarState extends State<FilterBar> {
+  late final TextEditingController _text;
+
+  @override
+  void initState() {
+    super.initState();
+    _text = TextEditingController(text: AppScope.read(context).filterText);
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final p = Palette.of(context);
+    final theme = Theme.of(context);
+    if (_text.text != state.filterText) _text.text = state.filterText;
+    final field = SizedBox(
+      height: 34,
+      child: TextField(
+        key: const ValueKey('filter-text'),
+        controller: _text,
+        onChanged: state.setFilterText,
+        style: theme.textTheme.bodyMedium,
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: 'Filtrer par mot-clé',
+          prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
+          prefixIconConstraints: const BoxConstraints(minWidth: 34),
+          suffixIcon: state.filterText.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Effacer',
+                  iconSize: 16,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => state.setFilterText(''),
+                ),
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          filled: true,
+          fillColor: p.hover,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: p.accent, width: 1.2),
+          ),
+        ),
+      ),
+    );
+    final chips = <Widget>[
+      if (widget.kind == ItemKind.task)
+        for (final level in const [
+          Importance.high,
+          Importance.normal,
+          Importance.low,
+          Importance.none,
+        ])
+          _LevelChip(
+            level: level,
+            selected: state.filterImportance.contains(level),
+            onTap: () => state.toggleFilterImportance(level),
+          ),
+      if (state.filterActive)
+        TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: p.muted,
+            visualDensity: VisualDensity.compact,
+          ),
+          onPressed: state.clearFilter,
+          child: const Text('Tout afficher'),
+        ),
+    ];
+    return LayoutBuilder(
+      builder: (context, c) {
+        final wide = c.maxWidth >= 620;
+        if (wide) {
+          return Row(
+            children: [
+              Expanded(child: field),
+              const SizedBox(width: 10),
+              ...chips.expand((w) => [w, const SizedBox(width: 6)]),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            field,
+            if (chips.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: chips,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _LevelChip extends StatelessWidget {
+  const _LevelChip({
+    required this.level,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Importance level;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final theme = Theme.of(context);
+    final label = level == Importance.none ? 'Sans' : level.label;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: 'Importance $label',
+      child: Material(
+        key: ValueKey('filter-${level.name}'),
+        color: selected ? p.accentSoft : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: selected ? p.accent : p.line),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  level == Importance.high
+                      ? Icons.flag_rounded
+                      : level == Importance.none
+                      ? Icons.remove_rounded
+                      : Icons.outlined_flag_rounded,
+                  size: 14,
+                  color: selected ? p.accent : p.muted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: selected ? p.accent : p.text,
+                    fontWeight: selected ? FontWeight.w600 : null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

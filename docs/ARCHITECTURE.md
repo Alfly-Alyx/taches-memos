@@ -144,48 +144,57 @@ Limites connues :
 Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
 (`www`), afin que les fichiers ne soient pas accessibles depuis Internet.
 
-## IA locale (étape 4, fait sur PC)
+## IA intégrée (étape 4, refaite le 2026-12-04)
 
-- **Moteur** (`lib/ai/ai_engine.dart`) : interface `AiEngine` avec deux
-  réalisations.
-  - `ManagedLlamaEngine` : lance `llama-server` (llama.cpp) en processus
-    fils sur 127.0.0.1, port libre, sans interface web ; arrêté pour
-    libérer la mémoire. Réglé pour le Latitude E5490 : processeur seul
-    (`-ngl 0`), un fil par cœur physique, une requête à la fois, contexte
-    4096 (8 Go de mémoire), textes importés découpés en morceaux de
-    3500 caractères, délai de réponse de 10 minutes.
-  - `LocalServerEngine` : serveur compatible OpenAI déjà lancé sur le
-    réseau local. Toute adresse non privée est refusée (`isLocalAddress`).
-- **Assistant** (`lib/ai/assistant.dart`) : demandes en JSON contraint par
-  schéma (`response_format`), longueurs et nombres d'éléments bornés.
-  Chaque réponse est validée (dates à ±2 ans, dépendances existantes,
-  2 à 6 étapes). Les indices explicites du titre (« demain », « urgent »,
-  « 30 min ») l'emportent sur le modèle ; en cas d'échec, repli sur les
-  règles.
+Exigence : l'IA fait partie de l'application, sans logiciel externe
+(ni `llama-server`, ni Ollama).
+
+- **Moteur natif** (`packages/llama_embarque`) : extension Flutter FFI.
+  `src/llama_embarque.cpp` est une fine couche C au-dessus de llama.cpp
+  (charger un `.gguf`, générer une réponse au format de conversation du
+  modèle, contrainte par une grammaire GBNF, mesures, annulation, libérer).
+  `src/CMakeLists.txt` récupère llama.cpp à la version `b12889` pendant la
+  compilation et le lie en statique : `llama_embarque.dll` (Windows),
+  `libllama_embarque.so` (Android arm64 et x86-64, Linux). Processeur seul ;
+  sur x86-64, AVX2 + FMA + F16C sans optimisation propre à la machine qui
+  compile (la bibliothèque doit tourner sur le Latitude).
+- **`EmbeddedEngine`** (`lib/ai/embedded_engine.dart`) : charge le modèle
+  dans un isolate dédié (l'interface ne se fige jamais), une demande à la
+  fois, un fil par cœur physique (4 au plus sur téléphone), contexte 4096.
+  `unload()` interrompt une génération en cours et libère la mémoire.
+- **Grammaire** (`lib/ai/gbnf.dart`) : conversion du schéma JSON de chaque
+  demande en GBNF ; la sortie est toujours un JSON lisible.
+- **Modèle** (`lib/ai/model_manager.dart`) : *Qwen2.5 3B Instruct* `Q4_K_M`,
+  téléchargé par l'application **au premier lancement** depuis Hugging
+  Face (API publique, sans compte) dans `<données de l'appli>/ia/`.
+  Fichier `.part` repris après coupure (en-tête `Range`), empreinte
+  SHA-256 comparée à celle publiée, puis renommé. Barre de progression en
+  haut de la liste ; l'IA s'active d'elle-même une fois le modèle prêt
+  (sauf si l'utilisateur l'a désactivée).
+- **Assistant** (`lib/ai/assistant.dart`) : demandes en JSON contraint,
+  longueurs et nombres d'éléments bornés. Chaque réponse est validée
+  (dates à ±2 ans, dépendances existantes, 2 à 6 étapes). Les indices
+  explicites du titre (« demain », « urgent », « 30 min ») l'emportent sur
+  le modèle ; en cas d'échec, repli sur les règles.
 - **Contrôleur** (`lib/ai/ai_controller.dart`) : réglages stockés dans la
   base (non synchronisés : chaque appareil a son modèle), demandes à la
   demande, file de suggestions de fond soumise à la politique d'énergie,
-  déchargement après inactivité.
+  déchargement après inactivité, `benchmark()` pour « Tester l'IA ».
 - **Interface** : carte « Suggestions de l'IA » dans le détail d'une tâche,
   actions Reformuler / Scinder / Fusionner, « Analyser avec l'IA » à
-  l'import. Les propositions sont toujours **présentées pour validation**.
+  l'import, Paramètres › IA intégrée. Les propositions sont toujours
+  **présentées pour validation**.
 - **Règles** : le score de priorité (`lib/state/priority.dart`) reste
   actif sans modèle ; les tâches bloquées par une dépendance passent après.
-- **Tests** : moteur factice pour la logique ; test réel avec
-  `llama-server` activé par `LLAMA_TEST_SERVER` et `LLAMA_TEST_MODEL`.
-- **Android (étape 5)** :
-  - *Délégation au PC par la synchronisation* : le PC analyse les tâches
-    créées depuis la mise en service de l'IA (méta `ai_since`), y compris
-    celles reçues d'autres appareils, et enregistre la suggestion dans la
-    table `suggestions`. Le téléphone l'affiche après synchronisation.
-  - *Serveur local* : HTTP vers un `llama-server` du réseau local
-    (`usesCleartextTraffic` dans le manifeste Android ; les adresses
-    publiques restent refusées par `isLocalAddress`).
-  - *Modèle embarqué sur le téléphone* : non fait. Il demande de compiler
-    llama.cpp pour Android (NDK) et de l'appeler par FFI, puis de le
-    vérifier sur un vrai téléphone (mémoire, chauffe, batterie). Un modèle
-    de 0,5 à 1,5 milliard de paramètres (environ 0,4 à 1 Go) serait la
-    cible.
+- **Délégation par la synchronisation** : un appareil qui a l'IA analyse
+  les tâches créées depuis sa mise en service (méta `ai_since`), y compris
+  celles reçues d'autres appareils, et enregistre la suggestion dans la
+  table `suggestions`. Les autres appareils l'affichent après
+  synchronisation.
+- **Tests** : moteur factice pour la logique ; test réel du moteur intégré
+  avec `LLAMA_EMBARQUE_LIB` et `LLAMA_TEST_MODEL` ; faux Hugging Face local
+  pour le téléchargement (reprise, empreinte, absence de réseau) ;
+  mesures sans interface dans `test_mesures/mesure_ia_test.dart`.
 
 ## Import (étape 3, fait)
 
@@ -229,14 +238,15 @@ synchronisation qui s'adapte à l'activité réelle.
    instantanés.
 3. **Import** (fait) : texte collé, copie To Do, PDF ; détection par
    règles. Économie d'énergie (fait).
-4. **IA locale sur PC** (fait) : suggestions (échéance, importance, durée,
+4. **IA intégrée** (fait) : suggestions (échéance, importance, durée,
    dépendances), détection de tâches, reformuler / fusionner / scinder,
-   dépendances entre tâches.
-5. **IA sur Android** (fait, sans modèle embarqué) : suggestions calculées
-   par le PC et synchronisées, mode serveur local. Reste : petit modèle
-   sur le téléphone.
+   dépendances entre tâches. llama.cpp compilé dans l'appli, modèle
+   téléchargé au premier lancement.
+5. **IA sur Android** (fait) : même moteur intégré sur le téléphone, et
+   suggestions d'un autre appareil reçues par la synchronisation.
 6. **Connecteurs supplémentaires** (fait) : Nextcloud, Google Drive et
    OneDrive (« test »).
 
-À venir : essais sur de vrais appareils, QR code d'ajout d'appareil,
-instantanés, modèle d'IA embarqué sur Android, licence et dépôt public.
+À venir : mesures sur le PC et les téléphones pour affiner les réglages,
+installateur Windows, QR code d'ajout d'appareil, instantanés, dépôt
+public.

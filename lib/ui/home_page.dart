@@ -42,7 +42,19 @@ class MobileLayout extends StatelessWidget {
         builder: (context) => Scaffold(
           appBar: AppBar(
             title: Text(state.selectedListName),
-            actions: const [SortMenuButton(), SyncButton()],
+            actions: [
+              IconButton(
+                key: const ValueKey('filter-toggle'),
+                tooltip: 'Filtrer',
+                isSelected: state.filterOpen || state.filterActive,
+                icon: const Icon(Icons.search_rounded),
+                onPressed: () => state.setFilterOpen(
+                  !(state.filterOpen || state.filterActive),
+                ),
+              ),
+              const SortMenuButton(),
+              const SyncButton(),
+            ],
             bottom: TabBar(
               tabs: [
                 Tab(text: 'Tâches (${state.openTasks.length})'),

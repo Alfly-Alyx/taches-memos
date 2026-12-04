@@ -94,7 +94,7 @@ void main() {
     await tester.tap(find.text('Paramètres'));
     await tester.pumpAndSettle();
     expect(find.text('Compte et synchronisation'), findsOneWidget);
-    expect(find.text('IA locale'), findsOneWidget);
+    expect(find.text('IA intégrée'), findsOneWidget);
     expect(find.text('Importer'), findsOneWidget);
   });
 

@@ -13,6 +13,10 @@ class AiScope extends InheritedNotifier<AiController> {
   static AiController of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AiScope>()!.notifier!;
 
+  /// Sans abonnement, et null hors de l'application (tests d'écrans).
+  static AiController? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AiScope>()?.notifier;
+
   static AiController read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<AiScope>()!.notifier!;
 }

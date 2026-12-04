@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:taches_memos/ai/ai_controller.dart';
+import 'package:taches_memos/ai/model_manager.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/ui/app.dart';
 import 'package:taches_memos/ui/format.dart';
@@ -86,11 +88,7 @@ void main() {
         await task('Envoyer le devis au client', travail.id, due: -1);
         await task('Relire le rapport trimestriel', travail.id, min: 30);
         await task('Appeler le plombier', maison.id, due: 1);
-        await task(
-          'Acheter des ampoules',
-          maison.id,
-          imp: Importance.low,
-        );
+        await task('Acheter des ampoules', maison.id, imp: Importance.low);
         await task('Réserver l\'hôtel', null, due: 6, imp: Importance.normal);
         await task('Payer la facture d\'électricité', maison.id, done: true);
         await task('Renouveler le passeport', null, done: true);
@@ -116,7 +114,17 @@ void main() {
         await state.link(reunion, m);
         state.selectList(null);
       });
-      await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
+      // Modèle d'IA en cours de téléchargement (premier lancement).
+      final models = ModelManager(directory: Directory.systemTemp)
+        ..status = ModelStatus.ready;
+      final ai = AiController(
+        db: sync.db,
+        state: state,
+        models: models,
+        backgroundEnabled: false,
+      );
+      await tester.runAsync(ai.init);
+      await tester.pumpWidget(TachesMemosApp(state: state, sync: sync, ai: ai));
       await tester.pumpAndSettle();
       final suffix = dark ? '-sombre' : '';
       Future<void> shot(String name) async {
@@ -144,6 +152,28 @@ void main() {
       if (!dark) {
         await tester.tap(find.text('Paramètres'));
         await shot('pc-parametres');
+        await tester.tap(find.text('IA intégrée'));
+        await shot('pc-ia');
+        final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+        nav
+          ..pop()
+          ..pop();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('nav-task')));
+        await tester.pumpAndSettle();
+        models
+          ..status = ModelStatus.downloading
+          ..total = 2104932768
+          ..received = 716000000;
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        models.notifyListeners();
+        await tester.tap(find.byKey(const ValueKey('filter-high')));
+        await tester.tap(find.byKey(const ValueKey('filter-normal')));
+        await shot('pc-filtre-ia');
+        tester.view.physicalSize = const Size(400, 820);
+        await tester.pumpAndSettle();
+        await shot('tel-filtre-ia');
+        tester.view.physicalSize = const Size(1440, 900);
       }
       debugDefaultTargetPlatformOverride = null;
       tester.platformDispatcher.clearPlatformBrightnessTestValue();

@@ -11,54 +11,102 @@ import '../model/models.dart';
 import '../state/app_state.dart';
 import 'ai_engine.dart';
 import 'assistant.dart';
+import 'embedded_engine.dart';
+import 'model_manager.dart';
 
 enum AiMode {
   none('Désactivée (règles simples)'),
-  managed('llama.cpp sur cet ordinateur'),
-  server('Serveur local (cet ordinateur ou le réseau local)');
+  embedded('IA intégrée à l\'application');
 
   const AiMode(this.label);
   final String label;
+
+  /// Anciennes valeurs (moteur externe, retiré) : l'IA intégrée les remplace.
+  static AiMode parse(String? name) => switch (name) {
+    'embedded' || 'managed' || 'server' => AiMode.embedded,
+    _ => AiMode.none,
+  };
 }
 
 /// Réglages de l'IA, enregistrés dans la base locale (rien de secret).
 class AiConfig {
   const AiConfig({
     this.mode = AiMode.none,
-    this.serverPath = '',
     this.modelPath = '',
-    this.serverUrl = 'http://127.0.0.1:8080',
     this.threads,
     this.autoSuggest = true,
+    this.userDisabled = false,
   });
 
   final AiMode mode;
-  final String serverPath;
+
+  /// Fichier du modèle choisi à la main ; vide : celui téléchargé par
+  /// l'application.
   final String modelPath;
-  final String serverUrl;
   final int? threads;
 
   /// Proposer automatiquement des suggestions pour les nouvelles tâches,
   /// quand l'énergie le permet.
   final bool autoSuggest;
 
+  /// L'utilisateur a désactivé l'IA : ne pas la réactiver d'office quand
+  /// le modèle finit de se télécharger.
+  final bool userDisabled;
+
   Map<String, Object?> toJson() => {
     'mode': mode.name,
-    'server_path': serverPath,
     'model_path': modelPath,
-    'server_url': serverUrl,
     'threads': threads,
     'auto_suggest': autoSuggest,
+    'user_disabled': userDisabled,
   };
 
   factory AiConfig.fromJson(Map<String, dynamic> j) => AiConfig(
-    mode: AiMode.values.byName(j['mode'] as String? ?? 'none'),
-    serverPath: j['server_path'] as String? ?? '',
+    mode: AiMode.parse(j['mode'] as String?),
+    // Ancien réglage : chemin d'un modèle utilisé avec llama-server.
     modelPath: j['model_path'] as String? ?? '',
-    serverUrl: j['server_url'] as String? ?? 'http://127.0.0.1:8080',
     threads: j['threads'] as int?,
     autoSuggest: j['auto_suggest'] as bool? ?? true,
+    userDisabled: j['user_disabled'] as bool? ?? false,
   );
+
+  AiConfig copyWith({
+    AiMode? mode,
+    String? modelPath,
+    int? Function()? threads,
+    bool? autoSuggest,
+    bool? userDisabled,
+  }) => AiConfig(
+    mode: mode ?? this.mode,
+    modelPath: modelPath ?? this.modelPath,
+    threads: threads != null ? threads() : this.threads,
+    autoSuggest: autoSuggest ?? this.autoSuggest,
+    userDisabled: userDisabled ?? this.userDisabled,
+  );
+}
+
+/// Résultat de « Tester l'IA ».
+class AiBenchmark {
+  const AiBenchmark({
+    required this.loadTime,
+    required this.answerTime,
+    required this.stats,
+    required this.memoryBytes,
+    required this.threads,
+    required this.answer,
+    this.llamaVersion,
+  });
+
+  /// Chargement du modèle (zéro s'il était déjà en mémoire).
+  final Duration loadTime;
+  final Duration answerTime;
+  final AiRunStats? stats;
+
+  /// Mémoire occupée par l'application, modèle compris.
+  final int memoryBytes;
+  final int threads;
+  final String answer;
+  final String? llamaVersion;
 }
 
 /// Pilote l'IA : réglages, moteur, file de suggestions de fond, économie
@@ -67,6 +115,7 @@ class AiController extends ChangeNotifier {
   AiController({
     required this.db,
     required this.state,
+    this.models,
     EnergyMonitor? energy,
     this.backgroundEnabled = true,
     @visibleForTesting AiEngine Function(AiConfig)? engineFactory,
@@ -75,10 +124,14 @@ class AiController extends ChangeNotifier {
        _engineFactory = engineFactory ?? _defaultEngine {
     this.energy.addListener(_onEnergy);
     state.addListener(_onState);
+    models?.addListener(_onModels);
   }
 
   final AppDatabase db;
   final AppState state;
+
+  /// Modèle téléchargé par l'application (absent dans certains tests).
+  final ModelManager? models;
   final EnergyMonitor energy;
   final bool backgroundEnabled;
   final AiEngine Function(AiConfig) _engineFactory;
@@ -96,17 +149,19 @@ class AiController extends ChangeNotifier {
   Timer? _idle;
   Timer? _queueTimer;
 
-  static AiEngine _defaultEngine(AiConfig c) => switch (c.mode) {
-    AiMode.managed => ManagedLlamaEngine(
-      serverPath: c.serverPath,
-      modelPath: c.modelPath,
-      threads: c.threads,
-    ),
-    AiMode.server => LocalServerEngine(Uri.parse(c.serverUrl)),
-    AiMode.none => throw StateError('pas de moteur'),
-  };
+  static AiEngine _defaultEngine(AiConfig c) =>
+      EmbeddedEngine(modelPath: c.modelPath, threads: c.threads);
 
   bool get hasModel => _engine != null;
+
+  /// Fichier du modèle utilisé : choisi à la main, sinon celui téléchargé.
+  String get modelPath =>
+      config.modelPath.isNotEmpty ? config.modelPath : (models?.path ?? '');
+
+  /// Le modèle est prêt à servir sur cet appareil.
+  bool get modelAvailable => config.modelPath.isNotEmpty
+      ? fileExists(config.modelPath)
+      : (models?.isReady ?? false);
 
   /// Suggestion en attente pour une tâche : calculée ici ou sur un autre
   /// appareil (par exemple le PC), puis reçue par la synchronisation.
@@ -147,6 +202,19 @@ class AiController extends ChangeNotifier {
     }
     notifyListeners();
     _onState();
+    _onModels();
+  }
+
+  /// Modèle tout juste téléchargé : l'IA se met en marche, sauf si
+  /// l'utilisateur l'a désactivée.
+  void _onModels() {
+    final m = models;
+    if (m == null || !m.isReady) return;
+    if (config.mode == AiMode.none && !config.userDisabled) {
+      unawaited(
+        configure(config.copyWith(mode: AiMode.embedded), check: false),
+      );
+    }
   }
 
   /// Enregistre de nouveaux réglages (et vérifie le moteur si [check]).
@@ -168,7 +236,13 @@ class AiController extends ChangeNotifier {
   Future<void> _apply(AiConfig c) async {
     await _engine?.unload();
     config = c;
-    _engine = c.mode == AiMode.none ? null : _engineFactory(c);
+    _engine = c.mode == AiMode.none
+        ? null
+        : _engineFactory(
+            c.modelPath.isEmpty && models != null
+                ? c.copyWith(modelPath: models!.path)
+                : c,
+          );
     assistant = Assistant(_engine);
     lastError = null;
   }
@@ -266,6 +340,50 @@ class AiController extends ChangeNotifier {
     }
   }
 
+  /// Mesure le moteur sur cet appareil : chargement, temps de réponse,
+  /// vitesse et mémoire. Utilise une vraie demande de l'assistant
+  /// (suggestion pour une tâche d'exemple, sortie JSON contrainte).
+  Future<AiBenchmark> benchmark() => run((a) async {
+    final engine = _engine;
+    if (engine == null) {
+      throw AiException('IA désactivée ou modèle absent.');
+    }
+    final wasLoaded = engine is EmbeddedEngine && engine.isLoaded;
+    final sw = Stopwatch()..start();
+    await engine.check();
+    final load = wasLoaded ? Duration.zero : sw.elapsed;
+    sw
+      ..reset()
+      ..start();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final sample = Item(
+      id: 'test-ia',
+      kind: ItemKind.task,
+      title:
+          'Préparer la réunion de lundi avec le fournisseur : relire le '
+          'devis, lister les questions, réserver la salle',
+      createdAt: now,
+      updatedAt: now,
+      updatedBy: 'test',
+    );
+    final s = await a.suggest(sample, [sample], DateTime.now());
+    final answer = sw.elapsed;
+    return AiBenchmark(
+      loadTime: load,
+      answerTime: answer,
+      stats: engine is EmbeddedEngine ? engine.lastStats : null,
+      memoryBytes: ProcessInfo.currentRss,
+      threads:
+          config.threads ??
+          EmbeddedEngine.defaultThreads(
+            Platform.numberOfProcessors,
+            mobile: Platform.isAndroid || Platform.isIOS,
+          ),
+      answer: s.reason,
+      llamaVersion: engine is EmbeddedEngine ? engine.llamaVersion : null,
+    );
+  });
+
   /// Applique une suggestion à une tâche (champs choisis par l'utilisateur).
   Future<void> applySuggestion(
     Item task,
@@ -302,6 +420,7 @@ class AiController extends ChangeNotifier {
   void dispose() {
     energy.removeListener(_onEnergy);
     state.removeListener(_onState);
+    models?.removeListener(_onModels);
     _idle?.cancel();
     _queueTimer?.cancel();
     unawaited(_engine?.unload());

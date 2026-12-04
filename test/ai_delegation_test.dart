@@ -32,7 +32,7 @@ void main() {
         engineFactory: (_) => engine,
       );
       addTearDown(pcAi.dispose);
-      await pcAi.configure(const AiConfig(mode: AiMode.server), check: false);
+      await pcAi.configure(const AiConfig(mode: AiMode.embedded), check: false);
 
       // Téléphone sans modèle.
       final phoneAi = AiController(db: phone.db, state: phone.state);
@@ -82,7 +82,7 @@ void main() {
         engineFactory: (_) => engine,
       );
       addTearDown(ai.dispose);
-      await ai.configure(const AiConfig(mode: AiMode.server), check: false);
+      await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
       await pc.state.addItem(ItemKind.memo, 'Un mémo');
       await Future<void>.delayed(const Duration(seconds: 6));
       expect(engine.prompts, isEmpty);

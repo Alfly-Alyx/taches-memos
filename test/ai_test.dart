@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:taches_memos/ai/ai_controller.dart';
 import 'package:taches_memos/ai/ai_engine.dart';
 import 'package:taches_memos/ai/assistant.dart';
+import 'package:taches_memos/ai/embedded_engine.dart';
 import 'package:taches_memos/energy/energy_monitor.dart';
 import 'package:taches_memos/energy/energy_policy.dart';
 import 'package:taches_memos/model/models.dart';
@@ -67,10 +68,11 @@ void main() {
     expect(engine.prompts.length, chunks.length);
     expect(r.length, chunks.length);
 
-    expect(ManagedLlamaEngine.defaultThreads(8), 4, reason: 'i5-8250U');
-    expect(ManagedLlamaEngine.defaultThreads(4), 2, reason: 'i5-7300U');
-    expect(ManagedLlamaEngine.defaultThreads(1), 1);
-    expect(ManagedLlamaEngine(serverPath: '', modelPath: '').contextSize, 4096);
+    expect(EmbeddedEngine.defaultThreads(8), 4, reason: 'i5-8250U');
+    expect(EmbeddedEngine.defaultThreads(4), 2, reason: 'i5-7300U');
+    expect(EmbeddedEngine.defaultThreads(1), 1);
+    expect(EmbeddedEngine.defaultThreads(8, mobile: true), 4, reason: 'Pixel');
+    expect(EmbeddedEngine(modelPath: '').contextSize, 4096);
   });
 
   group('assistant', () {
@@ -259,7 +261,7 @@ void main() {
         engineFactory: (_) => engine,
       );
       addTearDown(c.dispose);
-      await c.configure(const AiConfig(mode: AiMode.server), check: false);
+      await c.configure(const AiConfig(mode: AiMode.embedded), check: false);
       final t = await state.addItem(ItemKind.task, 'Nouvelle tâche');
       await Future<void>.delayed(const Duration(seconds: 6));
       expect(engine.prompts, isEmpty, reason: 'batterie à 25 %');
@@ -280,60 +282,55 @@ void main() {
       energy.debugSet(const EnergyState(foreground: false, batteryLevel: 25));
       expect(engine.unloads, greaterThan(0));
     }, timeout: const Timeout(Duration(seconds: 30)));
-
-    test('adresse en ligne refusée, réseau local accepté', () {
-      expect(
-        () => LocalServerEngine(Uri.parse('https://api.exemple.com')),
-        throwsA(isA<AiException>()),
-      );
-      for (final ok in [
-        'http://127.0.0.1:8080',
-        'http://localhost:8080',
-        'http://192.168.1.20:8080',
-        'http://10.0.0.5:8080',
-        'http://pc-bureau.local:8080',
-      ]) {
-        expect(isLocalAddress(Uri.parse(ok)), isTrue, reason: ok);
-      }
-      expect(isLocalAddress(Uri.parse('http://8.8.8.8')), isFalse);
-      expect(isLocalAddress(Uri.parse('http://172.32.0.1')), isFalse);
-    });
   });
 
-  // Test d'intégration avec un vrai llama-server (ignoré sans variables) :
-  //   LLAMA_TEST_SERVER=/chemin/llama-server LLAMA_TEST_MODEL=/chemin/modele.gguf
-  final server = Platform.environment['LLAMA_TEST_SERVER'];
+  // Test d'intégration avec le vrai moteur intégré (ignoré sans variables) :
+  //   LLAMA_EMBARQUE_LIB=/chemin/libllama_embarque.so
+  //   LLAMA_TEST_MODEL=/chemin/modele.gguf
+  final lib = Platform.environment['LLAMA_EMBARQUE_LIB'];
   final model = Platform.environment['LLAMA_TEST_MODEL'];
   test(
-    'llama.cpp : démarrage, réponses JSON, arrêt',
+    'IA intégrée : chargement, réponses JSON conformes, arrêt',
     () async {
-      final engine = ManagedLlamaEngine(
-        serverPath: server!,
+      final engine = EmbeddedEngine(
         modelPath: model!,
         threads: 2,
         contextSize: 2048,
+        libraryPath: lib,
       );
       addTearDown(engine.unload);
       final s = await newState();
       final t = await s.addItem(ItemKind.task, 'Préparer le budget');
       final a = Assistant(engine);
-      // Le modèle de test produit du texte aléatoire : on vérifie seulement
-      // que la chaîne complète fonctionne et que la sortie respecte le
-      // schéma (donc se décode).
+      // Le modèle de test produit du texte aléatoire : on vérifie que la
+      // chaîne complète fonctionne et que chaque sortie respecte son
+      // schéma (la grammaire GBNF générée est acceptée par llama.cpp).
       final r = await a.suggest(t, s.openTasks, today);
       expect(r.byAi, isTrue);
-      expect(engine.isRunning, isTrue);
-      // Un titre vide est refusé par l'assistant (AiException) : avec des
-      // poids aléatoires, les deux issues sont normales.
-      try {
-        expect(await a.rephrase(t), isNotEmpty);
-      } on AiException catch (e) {
-        expect(e.message, contains('titre'));
+      expect(engine.isLoaded, isTrue);
+      expect(engine.llamaVersion, isNotEmpty);
+      expect(engine.lastStats!.generatedTokens, greaterThan(0));
+      expect(engine.lastStats!.promptTokens, greaterThan(10));
+      for (final call in <Future<Object?> Function()>[
+        () => a.rephrase(t),
+        () => a.split(t),
+        () => a.detect('Acheter du pain demain. Appeler Paul.', today),
+      ]) {
+        // Avec des poids aléatoires, un titre vide est refusé par
+        // l'assistant : les deux issues sont normales.
+        try {
+          await call();
+        } on AiException catch (e) {
+          expect(e.message, isNot(contains('Grammaire')));
+        }
       }
       await engine.unload();
-      expect(engine.isRunning, isFalse);
+      expect(engine.isLoaded, isFalse);
+      // Rechargement à la demande après déchargement.
+      await engine.check();
+      expect(engine.isLoaded, isTrue);
     },
-    skip: server == null || model == null ? 'llama.cpp non configuré' : null,
+    skip: lib == null || model == null ? 'moteur intégré non configuré' : null,
     timeout: const Timeout(Duration(minutes: 3)),
   );
 }
