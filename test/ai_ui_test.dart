@@ -32,7 +32,7 @@ void main() {
       engineFactory: (_) => engine,
     );
     await tester.runAsync(
-      () => ai.configure(const AiConfig(mode: AiMode.server), check: false),
+      () => ai.configure(const AiConfig(mode: AiMode.embedded), check: false),
     );
     await tester.runAsync(() => state.addItem(ItemKind.task, 'plombier'));
     await tester.pumpWidget(TachesMemosApp(state: state, sync: sync, ai: ai));

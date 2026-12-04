@@ -225,6 +225,88 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------- Filtre
+
+  /// Mot-clé recherché dans le titre et le texte (sans tenir compte des
+  /// majuscules ni des accents ; plusieurs mots : tous doivent y être).
+  String filterText = '';
+
+  /// Niveaux d'importance retenus (vide : tous). Ne s'applique qu'aux
+  /// tâches : les mémos n'ont pas d'importance.
+  final Set<Importance> filterImportance = {};
+
+  /// Barre de filtre ouverte (téléphone).
+  bool filterOpen = false;
+
+  bool get filterActive =>
+      filterText.trim().isNotEmpty || filterImportance.isNotEmpty;
+
+  void setFilterText(String text) {
+    if (text == filterText) return;
+    filterText = text;
+    notifyListeners();
+  }
+
+  void toggleFilterImportance(Importance level) {
+    if (!filterImportance.remove(level)) filterImportance.add(level);
+    notifyListeners();
+  }
+
+  void setFilterOpen(bool open) {
+    filterOpen = open;
+    if (!open) {
+      filterText = '';
+      filterImportance.clear();
+    }
+    notifyListeners();
+  }
+
+  void clearFilter() {
+    filterText = '';
+    filterImportance.clear();
+    notifyListeners();
+  }
+
+  bool matchesFilter(Item i) {
+    if (i.isTask &&
+        filterImportance.isNotEmpty &&
+        !filterImportance.contains(i.importance)) {
+      return false;
+    }
+    final words = foldText(filterText).split(' ')
+      ..removeWhere((w) => w.isEmpty);
+    if (words.isEmpty) return true;
+    final hay = foldText('${i.title} ${i.body}');
+    return words.every(hay.contains);
+  }
+
+  /// Minuscules sans accents, espaces simplifiés.
+  static String foldText(String s) {
+    const from = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿ';
+    const to = 'aaaaaaceeeeiiiinooooouuuuyy';
+    final b = StringBuffer();
+    for (final r in s.toLowerCase().runes) {
+      final c = String.fromCharCode(r);
+      final k = from.indexOf(c);
+      b.write(
+        c == 'œ'
+            ? 'oe'
+            : c == 'æ'
+            ? 'ae'
+            : k < 0
+            ? c
+            : to[k],
+      );
+    }
+    return b.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  /// Listes affichées, filtre appliqué.
+  List<Item> get shownOpenTasks => openTasks.where(matchesFilter).toList();
+  List<Item> get shownCompletedTasks =>
+      completedTasks.where(matchesFilter).toList();
+  List<Item> get shownMemos => memos.where(matchesFilter).toList();
+
   Future<Item> addItem(ItemKind kind, String title, {String body = ''}) async {
     final now = _now();
     final item = Item(

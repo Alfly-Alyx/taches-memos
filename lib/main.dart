@@ -9,6 +9,7 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'ai/ai_controller.dart';
+import 'ai/model_manager.dart';
 import 'data/database.dart';
 import 'energy/energy_monitor.dart';
 import 'state/app_state.dart';
@@ -43,8 +44,15 @@ Future<void> main() async {
     secrets: SecureSecretStore(),
     energy: energy,
   );
-  final ai = AiController(db: db, state: state, energy: energy);
+  // Modèle d'IA : téléchargé par l'application à son premier lancement
+  // (il reprend où il en était s'il a été interrompu).
+  final models = ModelManager(directory: Directory(p.join(dir.path, 'ia')));
+  await models.init();
+  final ai = AiController(db: db, state: state, energy: energy, models: models);
   await ai.init();
+  if (!models.isReady && !ai.config.userDisabled) {
+    unawaited(models.download());
+  }
   // La première synchronisation se fait en arrière-plan.
   unawaited(sync.init());
 
