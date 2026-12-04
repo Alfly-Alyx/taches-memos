@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../storage/oauth.dart';
 import '../storage/storage_backend.dart';
+import '../storage/subfolder_backend.dart';
 import '../sync/account.dart';
 import '../sync/sync_controller.dart';
 import 'sync_scope.dart';
@@ -11,8 +12,9 @@ import 'sync_status.dart';
 
 /// Écran « Compte et synchronisation ».
 ///
-/// Un compte n'a pas de nom d'utilisateur : c'est une connexion à un espace
-/// de stockage plus une phrase secrète qui chiffre les données.
+/// Un compte est un pseudo plus une connexion à un espace de stockage. Les
+/// données sont chiffrées automatiquement : la clé est verrouillée par
+/// l'accès au serveur, rien d'autre n'est à saisir.
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key});
 
@@ -109,6 +111,26 @@ class _ConnectedView extends StatelessWidget {
           subtitle: SelectableText(c.state.deviceId),
         ),
         const SizedBox(height: 16),
+        if (config.type == ConnectorType.sftp ||
+            config.type == ConnectorType.nextcloud) ...[
+          OutlinedButton.icon(
+            key: const ValueKey('change-password'),
+            icon: const Icon(Icons.key_outlined),
+            label: Text(
+              config.type == ConnectorType.sftp &&
+                      config.auth == SftpAuth.privateKey
+                  ? 'Modifier la clé privée'
+                  : 'Modifier le mot de passe',
+            ),
+            onPressed: c.status == SyncStatus.syncing
+                ? null
+                : () => showDialog<void>(
+                    context: context,
+                    builder: (_) => _ChangeSecretDialog(controller: c),
+                  ),
+          ),
+          const SizedBox(height: 8),
+        ],
         OutlinedButton.icon(
           icon: const Icon(Icons.logout),
           label: const Text('Déconnecter cet appareil'),
@@ -162,8 +184,7 @@ class _ConnectFormState extends State<_ConnectForm> {
   final _remoteDir = TextEditingController(text: 'taches-memos');
   final _localDir = TextEditingController();
   final _serverUrl = TextEditingController();
-  final _phrase = TextEditingController();
-  final _phrase2 = TextEditingController();
+  final _pseudo = TextEditingController();
   bool _busy = false;
   bool _showSecrets = false;
   String? _error;
@@ -184,8 +205,7 @@ class _ConnectFormState extends State<_ConnectForm> {
       _remoteDir,
       _localDir,
       _serverUrl,
-      _phrase,
-      _phrase2,
+      _pseudo,
     ]) {
       c.dispose();
     }
@@ -251,6 +271,7 @@ class _ConnectFormState extends State<_ConnectForm> {
           remoteDir: _remoteDir.text.trim(),
           localDir: _localDir.text.trim(),
           serverUrl: _serverUrl.text.trim(),
+          pseudo: _pseudo.text.trim(),
         ),
         switch (_type) {
           ConnectorType.sftp => AccountSecrets(
@@ -266,7 +287,6 @@ class _ConnectFormState extends State<_ConnectForm> {
           ConnectorType.oneDrive => AccountSecrets(refreshToken: _refreshToken),
           ConnectorType.localFolder => const AccountSecrets(),
         },
-        _phrase.text,
       );
       messenger.showSnackBar(
         SnackBar(
@@ -296,11 +316,32 @@ class _ConnectFormState extends State<_ConnectForm> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Les tâches et mémos sont chiffrés sur cet appareil avant '
-            'l\'envoi. Le serveur ne stocke que des fichiers illisibles. '
-            'Utilisez les mêmes réglages et la même phrase secrète sur '
-            'chaque appareil.',
+            'Les tâches et mémos sont chiffrés automatiquement sur cet '
+            'appareil avant l\'envoi. Utilisez le même pseudo et les mêmes '
+            'réglages sur chacun de vos appareils.',
             style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            key: const ValueKey('pseudo'),
+            controller: _pseudo,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Pseudo',
+              helperText:
+                  'Plusieurs personnes (une famille) peuvent partager le même '
+                  'serveur : chacune a ses propres tâches et mémos, rangés '
+                  'sous son pseudo.',
+              helperMaxLines: 3,
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Champ obligatoire';
+              if (pseudoFolderName(v).isEmpty) {
+                return 'Au moins une lettre ou un chiffre';
+              }
+              return null;
+            },
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<ConnectorType>(
@@ -336,38 +377,7 @@ class _ConnectFormState extends State<_ConnectForm> {
             ConnectorType.googleDrive ||
             ConnectorType.oneDrive => _oauthFields(theme),
           },
-          const SizedBox(height: 24),
-          Text('Phrase secrète', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Elle chiffre les données et n\'est jamais envoyée. Sans elle, '
-            'les données du serveur sont irrécupérables : notez-la.',
-            style: theme.textTheme.bodySmall,
-          ),
           const SizedBox(height: 8),
-          TextFormField(
-            key: const ValueKey('phrase'),
-            controller: _phrase,
-            obscureText: !_showSecrets,
-            decoration: const InputDecoration(
-              labelText: 'Phrase secrète (8 caractères minimum)',
-              border: OutlineInputBorder(),
-            ),
-            validator: (v) =>
-                (v == null || v.length < 8) ? 'Au moins 8 caractères' : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            key: const ValueKey('phrase2'),
-            controller: _phrase2,
-            obscureText: !_showSecrets,
-            decoration: const InputDecoration(
-              labelText: 'Confirmer la phrase secrète',
-              border: OutlineInputBorder(),
-            ),
-            validator: (v) =>
-                v != _phrase.text ? 'Les deux phrases diffèrent' : null,
-          ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -572,8 +582,10 @@ class _ConnectFormState extends State<_ConnectForm> {
         labelText: 'Mot de passe d\'application',
         helperText:
             'À créer dans Nextcloud : Paramètres personnels › Sécurité › '
-            '« Créer un nouveau mot de passe d\'application ».',
-        helperMaxLines: 2,
+            '« Créer un nouveau mot de passe d\'application ». Utilisez le '
+            'même sur tous vos appareils : il verrouille aussi la clé de '
+            'chiffrement.',
+        helperMaxLines: 3,
         border: OutlineInputBorder(),
       ),
       validator: _required,
@@ -634,5 +646,141 @@ class _ConnectFormState extends State<_ConnectForm> {
         validator: _required,
       ),
     ];
+  }
+}
+
+/// Nouveau mot de passe (ou nouvelle clé privée) d'accès au serveur, après
+/// un changement chez l'hébergeur. La clé de chiffrement est reverrouillée
+/// avec le nouvel accès.
+class _ChangeSecretDialog extends StatefulWidget {
+  const _ChangeSecretDialog({required this.controller});
+
+  final SyncController controller;
+
+  @override
+  State<_ChangeSecretDialog> createState() => _ChangeSecretDialogState();
+}
+
+class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
+  final _secret = TextEditingController();
+  final _keyPassphrase = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  bool get _isKey =>
+      widget.controller.config!.type == ConnectorType.sftp &&
+      widget.controller.config!.auth == SftpAuth.privateKey;
+
+  @override
+  void dispose() {
+    _secret.dispose();
+    _keyPassphrase.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_secret.text.trim().isEmpty) {
+      setState(() => _error = 'Champ obligatoire');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.controller.updateSecrets(
+        _isKey
+            ? AccountSecrets(
+                privateKey: _secret.text,
+                keyPassphrase: _keyPassphrase.text.isEmpty
+                    ? null
+                    : _keyPassphrase.text,
+              )
+            : AccountSecrets(password: _secret.text),
+      );
+      navigator.pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Accès mis à jour.')),
+      );
+    } catch (e) {
+      setState(
+        () =>
+            _error = e.toString().replaceFirst(RegExp(r'^\w+Exception: '), ''),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(
+        _isKey ? 'Modifier la clé privée' : 'Modifier le mot de passe',
+      ),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'À faire après un changement chez l\'hébergeur, sur chaque '
+              'appareil. Les données ne sont pas modifiées.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('new-secret'),
+              controller: _secret,
+              obscureText: !_isKey,
+              minLines: _isKey ? 3 : 1,
+              maxLines: _isKey ? 6 : 1,
+              decoration: InputDecoration(
+                labelText: _isKey
+                    ? 'Nouvelle clé privée (format OpenSSH)'
+                    : 'Nouveau mot de passe',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_isKey) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _keyPassphrase,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Mot de passe de la clé (facultatif)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                key: const ValueKey('change-error'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          key: const ValueKey('change-save'),
+          onPressed: _busy ? null : _save,
+          child: Text(_busy ? 'Vérification…' : 'Enregistrer'),
+        ),
+      ],
+    );
   }
 }

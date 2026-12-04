@@ -51,9 +51,15 @@ class AccountConfig {
     this.serverUrl = '',
     this.hostKeyFingerprint,
     this.spaceId,
+    this.pseudo = '',
   });
 
   final ConnectorType type;
+
+  /// Pseudo de la personne : plusieurs personnes (une famille) peuvent
+  /// partager le même serveur, chacune avec son espace dans
+  /// `personnes/<pseudo>/`. Vide : espace à la racine du dossier.
+  final String pseudo;
   final String host;
   final int port;
   final String username;
@@ -66,8 +72,11 @@ class AccountConfig {
   final String? hostKeyFingerprint;
   final String? spaceId;
 
-  /// Description courte, par exemple « SFTP · utilisateur@hôte:dossier ».
-  String get summary => switch (type) {
+  /// Description courte, par exemple « Alyx · SFTP · utilisateur@hôte:dossier ».
+  String get summary =>
+      pseudo.isEmpty ? _storageSummary : '$pseudo · $_storageSummary';
+
+  String get _storageSummary => switch (type) {
     ConnectorType.sftp => 'SFTP · $username@$host:$remoteDir',
     ConnectorType.localFolder => 'Dossier local · $localDir',
     ConnectorType.nextcloud =>
@@ -88,6 +97,7 @@ class AccountConfig {
         serverUrl: serverUrl,
         hostKeyFingerprint: hostKeyFingerprint ?? this.hostKeyFingerprint,
         spaceId: spaceId ?? this.spaceId,
+        pseudo: pseudo,
       );
 
   Map<String, Object?> toJson() => {
@@ -101,6 +111,7 @@ class AccountConfig {
     'server_url': serverUrl,
     'host_key_fingerprint': hostKeyFingerprint,
     'space_id': spaceId,
+    'pseudo': pseudo,
   };
 
   factory AccountConfig.fromJson(Map<String, dynamic> j) => AccountConfig(
@@ -114,6 +125,7 @@ class AccountConfig {
     serverUrl: j['server_url'] as String? ?? '',
     hostKeyFingerprint: j['host_key_fingerprint'] as String?,
     spaceId: j['space_id'] as String?,
+    pseudo: j['pseudo'] as String? ?? '',
   );
 
   String encode() => jsonEncode(toJson());
@@ -137,6 +149,22 @@ class AccountSecrets {
   final String? keyPassphrase;
   final String? refreshToken;
 }
+
+/// Secret d'accès au serveur qui verrouille la clé de l'espace : le même
+/// sur chaque appareil qui utilise le même accès, sans rien saisir de plus.
+///
+/// Google Drive, OneDrive et le dossier local n'ont pas de secret commun à
+/// tous les appareils : la clé n'y est protégée que par l'accès au compte.
+String accessSecret(AccountConfig c, AccountSecrets s) => switch (c.type) {
+  ConnectorType.sftp =>
+    c.auth == SftpAuth.privateKey
+        ? 'sftp-cle\n${(s.privateKey ?? '').replaceAll('\r\n', '\n').trim()}'
+        : 'sftp-mdp\n${s.password ?? ''}',
+  ConnectorType.nextcloud => 'nextcloud\n${s.password ?? ''}',
+  ConnectorType.googleDrive ||
+  ConnectorType.oneDrive ||
+  ConnectorType.localFolder => 'sans-secret\n${c.type.name}',
+};
 
 /// Stockage des secrets, hors de la base de données.
 abstract class SecretStore {

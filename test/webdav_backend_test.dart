@@ -84,10 +84,10 @@ void main() {
     final secrets = AccountSecrets(password: env['WEBDAV_TEST_PASSWORD']);
     final (pc, pcSync) = await newApp();
     await pc.addItem(ItemKind.task, 'Tâche du PC');
-    expect(await pcSync.connect(config, secrets, 'phrase commune'), isTrue);
+    expect(await pcSync.connect(config, secrets), isTrue);
     expect(pcSync.config!.summary, startsWith('Nextcloud · '));
     final (phone, phoneSync) = await newApp();
-    expect(await phoneSync.connect(config, secrets, 'phrase commune'), isFalse);
+    expect(await phoneSync.connect(config, secrets), isFalse);
     expect(phone.openTasks.single.title, 'Tâche du PC');
   });
 }

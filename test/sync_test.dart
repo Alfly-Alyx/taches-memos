@@ -54,28 +54,82 @@ class Device {
 }
 
 void main() {
-  test('création puis réouverture d\'un espace, phrase vérifiée', () async {
+  test('création puis réouverture d\'un espace, accès vérifié', () async {
     final backend = MemoryBackend();
     final a = await openOrCreateSpace(backend, pass, newParams: fast);
     expect(a.created, isTrue);
     final b = await openOrCreateSpace(backend, pass, newParams: fast);
     expect(b.created, isFalse);
     expect(b.descriptor.spaceId, a.descriptor.spaceId);
+    expect(await b.cipher.keyBytes(), await a.cipher.keyBytes());
+    // La clé n'apparaît pas en clair dans espace.json.
+    final json = utf8.decode((await backend.read(SpaceDescriptor.path))!);
+    expect(json, isNot(contains(base64Encode(await a.cipher.keyBytes()))));
     await expectLater(
-      openOrCreateSpace(backend, 'mauvaise phrase', newParams: fast),
+      openOrCreateSpace(backend, 'autre mot de passe', newParams: fast),
       throwsA(
         isA<SpaceException>().having(
           (e) => e.message,
           'message',
-          contains('incorrecte'),
+          contains('Modifier le mot de passe'),
         ),
       ),
     );
+  });
+
+  test('mot de passe changé : la clé connue est reverrouillée', () async {
+    final backend = MemoryBackend();
+    final a = await openOrCreateSpace(backend, pass, newParams: fast);
+    final key = await a.cipher.keyBytes();
+    // Autre espace : la clé connue n'est pas utilisée.
     await expectLater(
-      openOrCreateSpace(MemoryBackend(), 'court'),
+      openOrCreateSpace(
+        backend,
+        'nouveau',
+        newParams: fast,
+        knownKey: key,
+        knownSpaceId: 'autre',
+      ),
+      throwsA(isA<SpaceException>()),
+    );
+    final b = await openOrCreateSpace(
+      backend,
+      'nouveau',
+      newParams: fast,
+      knownKey: key,
+      knownSpaceId: a.descriptor.spaceId,
+    );
+    expect(b.relocked, isTrue);
+    expect(b.descriptor.spaceId, a.descriptor.spaceId);
+    // Les autres appareils l'ouvrent avec le nouveau mot de passe seul.
+    final c = await openOrCreateSpace(backend, 'nouveau', newParams: fast);
+    expect(await c.cipher.keyBytes(), key);
+    await expectLater(
+      openOrCreateSpace(backend, pass, newParams: fast),
       throwsA(isA<SpaceException>()),
     );
   });
+
+  test(
+    'espace d\'une version d\'essai (phrase secrète) : message clair',
+    () async {
+      final backend = MemoryBackend();
+      await backend.write(
+        SpaceDescriptor.path,
+        Uint8List.fromList(utf8.encode('{"format": 1, "space_id": "x"}')),
+      );
+      await expectLater(
+        openOrCreateSpace(backend, pass, newParams: fast),
+        throwsA(
+          isA<SpaceException>().having(
+            (e) => e.message,
+            'message',
+            contains('version d\'essai'),
+          ),
+        ),
+      );
+    },
+  );
 
   test('les fichiers envoyés sont chiffrés', () async {
     final backend = MemoryBackend();
