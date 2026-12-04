@@ -13,6 +13,7 @@ import '../storage/oauth.dart';
 import '../storage/onedrive_backend.dart';
 import '../storage/sftp_backend.dart';
 import '../storage/storage_backend.dart';
+import '../storage/subfolder_backend.dart';
 import '../storage/webdav_backend.dart';
 import 'account.dart';
 import 'crypto.dart';
@@ -125,6 +126,8 @@ class SyncController extends ChangeNotifier {
 
   static Future<void> _closeBackend(StorageBackend? b) async {
     switch (b) {
+      case SubfolderBackend b:
+        await _closeBackend(b.inner);
       case SftpBackend b:
         await b.close();
       case WebDavBackend b:
@@ -137,6 +140,18 @@ class SyncController extends ChangeNotifier {
   }
 
   Future<StorageBackend> _buildBackend(
+    AccountConfig c,
+    AccountSecrets s, {
+    void Function(String)? onNewHostKey,
+  }) async {
+    final base = await _buildBaseBackend(c, s, onNewHostKey: onNewHostKey);
+    // Avec un pseudo, l'espace de la personne est dans son sous-dossier.
+    return c.pseudo.trim().isEmpty
+        ? base
+        : SubfolderBackend(base, pseudoSpaceFolder(c.pseudo));
+  }
+
+  Future<StorageBackend> _buildBaseBackend(
     AccountConfig c,
     AccountSecrets s, {
     void Function(String)? onNewHostKey,
@@ -213,17 +228,19 @@ class SyncController extends ChangeNotifier {
   }
 
   /// Connecte cet appareil à un espace : le crée si le dossier distant est
-  /// vide, sinon le rejoint après vérification de la phrase secrète.
+  /// vide, sinon le rejoint. La clé de chiffrement est retrouvée grâce à
+  /// l'accès au serveur ([accessSecret]) : rien d'autre à saisir.
   ///
   /// Renvoie `true` si l'espace a été créé. Lève une exception au message
   /// lisible en cas d'échec.
-  Future<bool> connect(
-    AccountConfig c,
-    AccountSecrets s,
-    String passphrase,
-  ) async {
+  Future<bool> connect(AccountConfig c, AccountSecrets s) async {
     if (!c.type.available) {
       throw StorageException('${c.type.label} n\'est pas encore disponible.');
+    }
+    if (c.pseudo.trim().isNotEmpty && pseudoFolderName(c.pseudo).isEmpty) {
+      throw StorageException(
+        'Le pseudo doit contenir au moins une lettre ou un chiffre.',
+      );
     }
     String? fingerprint;
     // Le jeton durable est enregistré tout de suite : le fournisseur peut le
@@ -239,10 +256,15 @@ class SyncController extends ChangeNotifier {
     );
     try {
       await backend.checkConnection();
+      // Clé déjà connue de cet appareil (changement de mot de passe) : elle
+      // est reverrouillée avec le nouvel accès si besoin.
+      final known = await secrets.read(_secretSpaceKey);
       final space = await openOrCreateSpace(
         backend,
-        passphrase,
+        accessSecret(c, s),
         newParams: _kdfParams,
+        knownKey: known == null ? null : base64Decode(known),
+        knownSpaceId: known == null ? null : await db.getMeta('sync_space_id'),
       );
       final saved = c.copyWith(
         hostKeyFingerprint: fingerprint,
@@ -278,6 +300,15 @@ class SyncController extends ChangeNotifier {
       await _closeBackend(backend);
       rethrow;
     }
+  }
+
+  /// Change le mot de passe (ou la clé privée) d'accès au serveur, par
+  /// exemple après un changement chez l'hébergeur. La clé de l'espace est
+  /// reverrouillée avec le nouvel accès, sans perte de données.
+  Future<void> updateSecrets(AccountSecrets s) async {
+    final c = config;
+    if (c == null) throw StorageException('Aucun compte connecté.');
+    await connect(c, s);
   }
 
   /// Déconnecte cet appareil de l'espace. Les données locales sont gardées ;

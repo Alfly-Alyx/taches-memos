@@ -108,7 +108,6 @@ void main() {
       await c.connect(
         AccountConfig(type: ConnectorType.localFolder, localDir: dir.path),
         const AccountSecrets(),
-        'phrase secrète',
       );
       expect(c.quietRuns, 1, reason: 'base vide : rien à envoyer');
       await c.syncNow();

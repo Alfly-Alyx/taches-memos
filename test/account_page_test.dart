@@ -32,15 +32,15 @@ void main() {
 
     // Garde-fou : un dossier public est refusé.
     await tester.enterText(find.byKey(const ValueKey('remoteDir')), 'www/x');
-    await tester.enterText(find.byKey(const ValueKey('phrase')), 'phrase-test');
-    await tester.enterText(find.byKey(const ValueKey('phrase2')), 'phrase-tes');
+    await tester.enterText(find.byKey(const ValueKey('pseudo')), '  ');
     await tester.tap(find.text('Connecter'));
     await tester.pumpAndSettle();
     expect(
       find.text('Ce dossier est public : choisissez-en un autre'),
       findsOneWidget,
     );
-    expect(find.text('Les deux phrases diffèrent'), findsOneWidget);
+    expect(find.text('Champ obligatoire'), findsWidgets); // pseudo vide
+    expect(find.textContaining('Phrase secrète'), findsNothing);
 
     // Pas de « Dossier local » : seulement des stockages distants.
     await tester.tap(find.text('SFTP').first);
@@ -53,15 +53,20 @@ void main() {
     // Un compte connecté (ici un dossier, pour l'essai) est résumé.
     await tester.runAsync(
       () => sync.connect(
-        AccountConfig(type: ConnectorType.localFolder, localDir: dir.path),
+        AccountConfig(
+          type: ConnectorType.localFolder,
+          localDir: dir.path,
+          pseudo: 'Léa',
+        ),
         const AccountSecrets(),
-        'phrase-test',
       ),
     );
     await tester.pumpAndSettle();
     expect(sync.isConfigured, isTrue);
-    expect(find.textContaining('Dossier local'), findsOneWidget);
-    expect(File('${dir.path}/espace.json').existsSync(), isTrue);
+    expect(find.textContaining('Léa · Dossier local'), findsOneWidget);
+    expect(File('${dir.path}/personnes/lea/espace.json').existsSync(), isTrue);
+    // Dossier local : pas de mot de passe à modifier.
+    expect(find.byKey(const ValueKey('change-password')), findsNothing);
   });
 
   testWidgets('Nextcloud : champs dédiés ; Google Drive grisé sans '
@@ -90,6 +95,6 @@ void main() {
     expect(find.text('Mot de passe d\'application'), findsOneWidget);
     await tester.tap(find.text('Connecter'));
     await tester.pumpAndSettle();
-    expect(find.text('Champ obligatoire'), findsNWidgets(3));
+    expect(find.text('Champ obligatoire'), findsNWidgets(4)); // dont le pseudo
   });
 }

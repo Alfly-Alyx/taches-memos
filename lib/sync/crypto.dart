@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 /// Paramètres de dérivation de la clé (Argon2id), enregistrés en clair dans
-/// `espace.json` pour que chaque appareil retrouve la même clé à partir de la
-/// même phrase secrète.
+/// `espace.json` pour que chaque appareil retrouve la même clé de
+/// verrouillage à partir du même accès au serveur.
 class KdfParams {
   const KdfParams({
     required this.salt,
@@ -75,7 +75,7 @@ class SpaceCipher {
   static final _aes = AesGcm.with256bits();
   static const _magic = [0x54, 0x4d, 0x31]; // « TM1 »
 
-  /// Dérive la clé à partir de la phrase secrète.
+  /// Dérive une clé à partir d'un secret (accès au serveur).
   static Future<SpaceCipher> derive(String passphrase, KdfParams p) async {
     final kdf = Argon2id(
       parallelism: p.parallelism,
@@ -129,8 +129,8 @@ class SpaceCipher {
       );
     } on SecretBoxAuthenticationError {
       throw DecryptionException(
-        'Impossible de déchiffrer $path : phrase secrète différente ou '
-        'fichier altéré.',
+        'Impossible de déchiffrer $path : clé différente ou fichier '
+        'altéré.',
       );
     }
   }

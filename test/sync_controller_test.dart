@@ -3,14 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/state/app_state.dart';
+import 'package:taches_memos/storage/storage_backend.dart';
 import 'package:taches_memos/sync/account.dart';
 import 'package:taches_memos/sync/crypto.dart';
-import 'package:taches_memos/sync/space.dart';
 import 'package:taches_memos/sync/sync_controller.dart';
 
 import 'helpers.dart';
-
-const pass = 'phrase secrète commune';
 
 AccountConfig local(String dir) =>
     AccountConfig(type: ConnectorType.localFolder, localDir: dir);
@@ -27,7 +25,7 @@ void main() {
     final (pc, pcSync) = await newApp();
     await pc.addItem(ItemKind.task, 'Tâche du PC');
     expect(
-      await pcSync.connect(local(dir.path), const AccountSecrets(), pass),
+      await pcSync.connect(local(dir.path), const AccountSecrets()),
       isTrue,
     );
     expect(pcSync.status, SyncStatus.idle);
@@ -37,7 +35,7 @@ void main() {
     final (phone, phoneSync) = await newApp();
     await phone.addItem(ItemKind.memo, 'Mémo du téléphone');
     expect(
-      await phoneSync.connect(local(dir.path), const AccountSecrets(), pass),
+      await phoneSync.connect(local(dir.path), const AccountSecrets()),
       isFalse,
     );
     expect(phone.openTasks.single.title, 'Tâche du PC');
@@ -46,27 +44,75 @@ void main() {
     expect(pc.memos.single.title, 'Mémo du téléphone');
   });
 
-  test('mauvaise phrase secrète : refus, rien n\'est enregistré', () async {
+  test('pseudos : chaque personne a son espace sur le même serveur', () async {
     final dir = await tempDir();
-    final (_, a) = await newApp();
-    await a.connect(local(dir.path), const AccountSecrets(), pass);
-    final (_, b) = await newApp();
-    await expectLater(
-      b.connect(local(dir.path), const AccountSecrets(), 'autre phrase'),
-      throwsA(isA<SpaceException>()),
+    AccountConfig as(String pseudo) => AccountConfig(
+      type: ConnectorType.localFolder,
+      localDir: dir.path,
+      pseudo: pseudo,
     );
-    expect(b.config, isNull);
-    expect(b.status, SyncStatus.notConfigured);
+    final (lea, leaSync) = await newApp();
+    await lea.addItem(ItemKind.task, 'Tâche de Léa');
+    expect(await leaSync.connect(as('Léa'), const AccountSecrets()), isTrue);
+    final (paul, paulSync) = await newApp();
+    await paul.addItem(ItemKind.task, 'Tâche de Paul');
+    expect(await paulSync.connect(as('Paul'), const AccountSecrets()), isTrue);
+    expect(leaSync.config!.spaceId, isNot(paulSync.config!.spaceId));
+
+    // Deuxième appareil de Léa : il retrouve ses données, pas celles de Paul.
+    final (lea2, lea2Sync) = await newApp();
+    expect(await lea2Sync.connect(as('léa'), const AccountSecrets()), isFalse);
+    expect(lea2.openTasks.map((t) => t.title), ['Tâche de Léa']);
+    await paulSync.syncNow();
+    expect(paul.openTasks.map((t) => t.title), ['Tâche de Paul']);
+
+    expect(File('${dir.path}/personnes/lea/espace.json').existsSync(), isTrue);
+    expect(File('${dir.path}/personnes/paul/espace.json').existsSync(), isTrue);
+    expect(File('${dir.path}/espace.json').existsSync(), isFalse);
+  });
+
+  test('pseudo sans lettre ni chiffre : refusé', () async {
+    final dir = await tempDir();
+    final (_, c) = await newApp();
+    await expectLater(
+      c.connect(
+        AccountConfig(
+          type: ConnectorType.localFolder,
+          localDir: dir.path,
+          pseudo: '…',
+        ),
+        const AccountSecrets(),
+      ),
+      throwsA(isA<StorageException>()),
+    );
+    expect(c.config, isNull);
+  });
+
+  test('secret d\'accès : stable, propre à chaque moyen de connexion', () {
+    final sftp = AccountConfig(type: ConnectorType.sftp, host: 'h');
+    final key = AccountConfig(
+      type: ConnectorType.sftp,
+      host: 'h',
+      auth: SftpAuth.privateKey,
+    );
+    expect(
+      accessSecret(sftp, const AccountSecrets(password: 'a')),
+      accessSecret(sftp, const AccountSecrets(password: 'a')),
+    );
+    expect(
+      accessSecret(sftp, const AccountSecrets(password: 'a')),
+      isNot(accessSecret(sftp, const AccountSecrets(password: 'b'))),
+    );
+    expect(
+      accessSecret(key, const AccountSecrets(privateKey: 'K\r\nL\r\n')),
+      accessSecret(key, const AccountSecrets(privateKey: 'K\nL')),
+    );
   });
 
   test('dossier inexistant : erreur lisible', () async {
     final (_, c) = await newApp();
     await expectLater(
-      c.connect(
-        local('/dossier/qui/n/existe/pas'),
-        const AccountSecrets(),
-        pass,
-      ),
+      c.connect(local('/dossier/qui/n/existe/pas'), const AccountSecrets()),
       throwsA(predicate((e) => e.toString().contains('n\'existe pas'))),
     );
   });
@@ -96,7 +142,6 @@ void main() {
     await first.connect(
       local(dir.path),
       const AccountSecrets(password: 'secret'),
-      pass,
     );
     expect(secrets.values.keys, containsAll(['space_key', 'sftp_password']));
 
@@ -118,16 +163,16 @@ void main() {
     final dir2 = await tempDir();
     final (state, c) = await newApp();
     await state.addItem(ItemKind.task, 'T');
-    await c.connect(local(dir1.path), const AccountSecrets(), pass);
+    await c.connect(local(dir1.path), const AccountSecrets());
     await c.disconnect();
-    await c.connect(local(dir2.path), const AccountSecrets(), pass);
+    await c.connect(local(dir2.path), const AccountSecrets());
     expect(c.lastReport!.sent, 1);
   });
 
   test('erreur pendant la synchronisation : état « erreur »', () async {
     final dir = await tempDir();
     final (state, c) = await newApp();
-    await c.connect(local(dir.path), const AccountSecrets(), pass);
+    await c.connect(local(dir.path), const AccountSecrets());
     await dir.delete(recursive: true);
     await File(dir.path).writeAsString('pas un dossier');
     addTearDown(() async {
