@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/ai_controller.dart';
+
 import 'ai_scope.dart';
 import 'ai_settings_page.dart';
 import 'appearance.dart';
@@ -71,11 +73,14 @@ class SettingsPage extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: _Badge(Icons.auto_awesome_outlined),
-                    title: const Text('IA locale'),
+                    title: const Text('IA intégrée'),
                     subtitle: Text(
-                      ai.hasModel
-                          ? ai.config.mode.label
-                          : 'Désactivée : règles simples',
+                      ai.hasModel && ai.modelAvailable
+                          ? 'Activée · ${ai.models?.spec.label ?? 'modèle choisi'}'
+                          : ai.config.mode == AiMode.none &&
+                                ai.config.userDisabled
+                          ? 'Désactivée : règles simples'
+                          : 'Modèle en préparation : règles simples en attendant',
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                     onTap: () => openAiSettings(context),

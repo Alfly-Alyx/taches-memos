@@ -1,0 +1,26 @@
+name: llama_embarque
+description: "Moteur d'IA embarqué de Tâches et mémos : llama.cpp compilé dans l'appli, appelé par FFI."
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.14.0
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.3
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        ffiPlugin: true
+      linux:
+        ffiPlugin: true
+      windows:
+        ffiPlugin: true
