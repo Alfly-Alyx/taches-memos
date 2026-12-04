@@ -27,15 +27,6 @@ enum AccentChoice {
     darkSoft: Color(0xFF182A45),
     markTop: Color(0xFF5B8DEF),
     markBottom: Color(0xFF1D4FD0),
-  ),
-  violet(
-    'Violet',
-    light: Color(0xFF5B5BD6),
-    lightSoft: Color(0xFFF0F0FD),
-    dark: Color(0xFF8E8EF5),
-    darkSoft: Color(0xFF24243D),
-    markTop: Color(0xFF7A7AF0),
-    markBottom: Color(0xFF4F4FC4),
   );
 
   const AccentChoice(
