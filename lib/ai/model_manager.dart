@@ -50,17 +50,41 @@ enum ModelStatus {
 /// Téléchargement du modèle au premier lancement, avec progression.
 ///
 /// Le fichier vient directement de Hugging Face (aucun compte). Il est
-/// écrit à côté sous le nom `.part`, peut reprendre après une coupure, et
-/// n'est mis en place qu'une fois son empreinte SHA-256 vérifiée par
-/// rapport à celle publiée par Hugging Face.
+/// découpé en morceaux téléchargés par plusieurs connexions à la fois :
+/// Hugging Face limite le débit d'une connexion seule (parfois à quelques
+/// dizaines de Ko/s), pas celui de plusieurs. Chaque morceau est écrit à sa
+/// place dans le fichier `.part` ; la liste des morceaux terminés est dans
+/// `.part.json`, pour reprendre après une coupure. Un morceau interrompu ou
+/// trop lent est recommencé en entier sur une nouvelle connexion. Le
+/// fichier n'est mis en place qu'une fois son empreinte SHA-256 vérifiée
+/// par rapport à celle publiée par Hugging Face.
 class ModelManager extends ChangeNotifier {
   ModelManager({
     required this.directory,
     this.spec = ModelSpec.qwen3b,
     Uri? hub,
     @visibleForTesting HttpClient Function()? httpClient,
+    @visibleForTesting this.pieceSize = 16 << 20,
+    @visibleForTesting this.connections = 6,
+    @visibleForTesting this.slowAfter = const Duration(seconds: 30),
+    @visibleForTesting this.idleTimeout = const Duration(seconds: 30),
   }) : hub = hub ?? Uri.parse('https://huggingface.co'),
        _newClient = httpClient ?? HttpClient.new;
+
+  /// Taille d'un morceau (16 Mo) et nombre de connexions simultanées.
+  final int pieceSize;
+  final int connections;
+
+  /// Un morceau en cours depuis plus de [slowAfter] et quatre fois plus
+  /// lent que la moyenne des connexions est recommencé sur une nouvelle
+  /// connexion (Hugging Face bride parfois une connexion isolée). Un
+  /// réseau lent dans son ensemble n'est pas concerné. [idleTimeout] : durée
+  /// sans aucun octet reçu avant de recommencer.
+  final Duration slowAfter;
+  final Duration idleTimeout;
+
+  /// Essais par morceau avant de mettre le téléchargement en pause.
+  static const _maxTries = 6;
 
   /// Dossier des modèles de l'application.
   final Directory directory;
@@ -79,6 +103,7 @@ class ModelManager extends ChangeNotifier {
 
   String get path => p.join(directory.path, spec.file);
   String get _partPath => '$path.part';
+  String get _statePath => '$path.part.json';
 
   bool get isReady => status == ModelStatus.ready;
   bool get isBusy =>
@@ -95,7 +120,13 @@ class ModelManager extends ChangeNotifier {
       received = total = await File(path).length();
     } else if (await File(_partPath).exists()) {
       status = ModelStatus.paused;
-      received = await File(_partPath).length();
+      final st = await _readState();
+      if (st != null) {
+        total = st.size;
+        received = st.doneBytes();
+      } else {
+        received = await File(_partPath).length();
+      }
     } else {
       status = ModelStatus.absent;
       received = 0;
@@ -123,7 +154,7 @@ class ModelManager extends ChangeNotifier {
     try {
       await _running;
     } catch (_) {}
-    for (final f in [path, _partPath]) {
+    for (final f in [path, _partPath, _statePath]) {
       final file = File(f);
       if (await file.exists()) await file.delete();
     }
@@ -131,6 +162,18 @@ class ModelManager extends ChangeNotifier {
     received = 0;
     error = null;
     notifyListeners();
+  }
+
+  Future<_PartState?> _readState() async {
+    final f = File(_statePath);
+    if (!await f.exists()) return null;
+    try {
+      return _PartState.fromJson(
+        jsonDecode(await f.readAsString()) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _download() async {
@@ -142,63 +185,63 @@ class ModelManager extends ChangeNotifier {
       ..connectionTimeout = const Duration(seconds: 20)
       ..idleTimeout = const Duration(seconds: 30)
       ..userAgent = 'taches-memos';
-    IOSink? sink;
     try {
       await directory.create(recursive: true);
       final (size, sha) = await _fileInfo(client);
       total = size;
       final part = File(_partPath);
-      var start = await part.exists() ? await part.length() : 0;
-      if (start > size) {
-        await part.delete();
-        start = 0;
-      }
-      received = start;
-      notifyListeners();
+      final pieces = (size + pieceSize - 1) ~/ pieceSize;
 
-      if (start < size) {
-        final res = await _get(
-          client,
-          hub.resolve('/${spec.repo}/resolve/main/${spec.file}'),
-          range: start > 0 ? start : null,
-        );
-        if (start > 0 && res.statusCode != HttpStatus.partialContent) {
-          // Le serveur repart du début : on aussi.
-          start = 0;
-          received = 0;
-        }
-        sink = part.openWrite(
-          mode: start > 0 ? FileMode.append : FileMode.write,
-        );
-        var lastNotify = DateTime.now();
-        await for (final chunk in res.timeout(const Duration(seconds: 60))) {
-          if (_stop) break;
-          sink.add(chunk);
-          received += chunk.length;
-          final now = DateTime.now();
-          if (now.difference(lastNotify).inMilliseconds > 250) {
-            lastNotify = now;
-            notifyListeners();
+      // Morceaux déjà reçus : d'après .part.json, ou, pour un .part écrit
+      // d'un seul tenant (ancienne version), d'après sa longueur.
+      var state = await _readState();
+      if (state != null &&
+          (state.size != size ||
+              state.sha != sha ||
+              state.piece != pieceSize ||
+              !await part.exists())) {
+        state = null;
+      }
+      if (state == null) {
+        final done = <int>{};
+        if (await part.exists()) {
+          final len = await part.length();
+          if (len <= size) {
+            for (var i = 0; i < pieces; i++) {
+              if ((i + 1) * pieceSize <= len || len == size) done.add(i);
+            }
+          } else {
+            await part.delete();
           }
         }
-        await sink.flush();
-        await sink.close();
-        sink = null;
+        state = _PartState(size: size, sha: sha, piece: pieceSize, done: done);
+        await _saveState(state);
       }
-      if (_stop || received < size) {
+      final st = state;
+      received = st.doneBytes();
+      notifyListeners();
+
+      final todo = [
+        for (var i = 0; i < pieces; i++)
+          if (!st.done.contains(i)) i,
+      ];
+      if (todo.isNotEmpty) {
+        await _fetchPieces(client, part, st, todo);
+      }
+      if (_stop || st.done.length < pieces) {
         status = ModelStatus.paused;
-        if (!_stop) {
-          error = 'Connexion interrompue : le téléchargement reprendra.';
-        }
         notifyListeners();
         return;
       }
 
       status = ModelStatus.verifying;
+      received = size;
       notifyListeners();
       final digest = await sha256.bind(part.openRead()).first;
-      if (sha != null && digest.toString() != sha) {
+      if ((sha != null && digest.toString() != sha) ||
+          await part.length() != size) {
         await part.delete();
+        await File(_statePath).delete();
         received = 0;
         throw const _Failure(
           'Fichier reçu altéré (empreinte différente) : il a été supprimé. '
@@ -206,7 +249,9 @@ class ModelManager extends ChangeNotifier {
         );
       }
       await part.rename(path);
+      await File(_statePath).delete();
       status = ModelStatus.ready;
+      error = null;
       notifyListeners();
     } on _Failure catch (e) {
       _fail(e.message);
@@ -218,12 +263,149 @@ class ModelManager extends ChangeNotifier {
         _fail(_explain(e));
       }
     } finally {
-      try {
-        await sink?.close();
-      } catch (_) {}
       client.close(force: true);
       _client = null;
     }
+  }
+
+  Future<void> _saveState(_PartState st) async {
+    final tmp = File('$_statePath.tmp');
+    await tmp.writeAsString(jsonEncode(st.toJson()), flush: true);
+    await tmp.rename(_statePath);
+  }
+
+  /// Télécharge les morceaux [todo] avec plusieurs connexions. S'arrête
+  /// (sans lever d'erreur) quand un morceau a échoué trop de fois ; l'erreur
+  /// est alors dans [error].
+  Future<void> _fetchPieces(
+    HttpClient client,
+    File part,
+    _PartState st,
+    List<int> todo,
+  ) async {
+    final queue = List<int>.of(todo);
+    final tries = <int, int>{};
+    final inFlight = <int, int>{};
+    Object? lastError;
+    var giveUp = false;
+    var save = Future<void>.value();
+    var lastNotify = DateTime.now();
+    final clock = Stopwatch()..start();
+    var fetched = 0;
+
+    // Morceau bridé : nettement plus lent que la moyenne par connexion.
+    bool tooSlow(int n, Duration elapsed) {
+      if (elapsed < slowAfter) return false;
+      final total = clock.elapsedMicroseconds;
+      if (total <= 0) return false;
+      final perConnection = fetched / total / connections;
+      return n / elapsed.inMicroseconds < perConnection / 4;
+    }
+
+    void progress() {
+      received = st.doneBytes() + inFlight.values.fold(0, (a, b) => a + b);
+      final now = DateTime.now();
+      if (now.difference(lastNotify).inMilliseconds > 250) {
+        lastNotify = now;
+        notifyListeners();
+      }
+    }
+
+    Future<void> worker() async {
+      final raf = await part.open(mode: FileMode.append);
+      try {
+        while (!_stop && !giveUp && queue.isNotEmpty) {
+          final i = queue.removeAt(0);
+          final start = i * pieceSize;
+          final end = (start + pieceSize < st.size
+              ? start + pieceSize
+              : st.size);
+          inFlight[i] = 0;
+          try {
+            await _fetchPiece(client, raf, start, end, tooSlow, (n) {
+              fetched += n - (inFlight[i] ?? 0);
+              inFlight[i] = n;
+              progress();
+            });
+            inFlight.remove(i);
+            st.done.add(i);
+            save = save.then((_) => _saveState(st));
+            await save;
+            progress();
+          } catch (e) {
+            inFlight.remove(i);
+            if (_stop) break;
+            lastError = e;
+            final n = tries[i] = (tries[i] ?? 0) + 1;
+            if (n >= _maxTries || e is _Failure || e is FileSystemException) {
+              giveUp = true;
+            } else {
+              // Recommencé plus tard, sur une autre connexion.
+              queue.add(i);
+            }
+          }
+        }
+      } finally {
+        await raf.close();
+      }
+    }
+
+    await Future.wait([
+      for (var w = 0; w < connections && w < todo.length; w++) worker(),
+    ]);
+    await save;
+    if (giveUp && lastError != null) {
+      final e = lastError!;
+      error = e is _Failure ? e.message : _explain(e);
+    }
+  }
+
+  /// Télécharge les octets [start, end[ et les écrit à leur place.
+  Future<void> _fetchPiece(
+    HttpClient client,
+    RandomAccessFile raf,
+    int start,
+    int end,
+    bool Function(int received, Duration elapsed) tooSlow,
+    void Function(int received) onProgress,
+  ) async {
+    final whole = start == 0 && end == total;
+    final res = await _get(
+      client,
+      hub.resolve('/${spec.repo}/resolve/main/${spec.file}'),
+      range: whole ? null : (start, end - 1),
+    );
+    if (!whole) {
+      final cr = res.headers.value(HttpHeaders.contentRangeHeader) ?? '';
+      if (res.statusCode != HttpStatus.partialContent ||
+          !cr.startsWith('bytes $start-')) {
+        await res.drain<void>();
+        throw const _Failure(
+          'Le serveur ne permet pas le téléchargement par morceaux.',
+        );
+      }
+    }
+    await raf.setPosition(start);
+    var n = 0;
+    final sw = Stopwatch()..start();
+    // Une exception dans la boucle annule la réponse et ferme la connexion :
+    // rien d'autre ne s'écrit ensuite dans ce morceau.
+    await for (final chunk in res.timeout(idleTimeout)) {
+      if (_stop) throw const _Stopped();
+      if (tooSlow(n, sw.elapsed)) {
+        throw TimeoutException('Morceau trop lent.');
+      }
+      if (n + chunk.length > end - start) {
+        throw const _Failure('Réponse plus longue que prévu.');
+      }
+      await raf.writeFrom(chunk);
+      n += chunk.length;
+      onProgress(n);
+    }
+    if (n != end - start) {
+      throw TimeoutException('Morceau incomplet ($n sur ${end - start}).');
+    }
+    await raf.flush();
   }
 
   void _fail(String message) {
@@ -237,6 +419,9 @@ class ModelManager extends ChangeNotifier {
   static String _explain(Object e) {
     if (e is SocketException || e is HandshakeException) {
       return 'Pas de connexion à Internet : le téléchargement reprendra.';
+    }
+    if (e is HttpException) {
+      return 'Connexion interrompue : le téléchargement reprendra.';
     }
     if (e is TimeoutException) {
       return 'Connexion trop lente ou coupée : le téléchargement reprendra.';
@@ -273,22 +458,31 @@ class ModelManager extends ChangeNotifier {
   Future<HttpClientResponse> _get(
     HttpClient client,
     Uri url, {
-    int? range,
+    (int, int)? range,
   }) async {
     var u = url;
     for (var i = 0; i < 6; i++) {
       final req = await client.getUrl(u);
       req.followRedirects = false;
       if (range != null) {
-        req.headers.set(HttpHeaders.rangeHeader, 'bytes=$range-');
+        req.headers.set(
+          HttpHeaders.rangeHeader,
+          'bytes=${range.$1}-${range.$2}',
+        );
       }
-      final res = await req.close();
+      final res = await req.close().timeout(idleTimeout);
       if (res.isRedirect) {
         final loc = res.headers.value(HttpHeaders.locationHeader);
         await res.drain<void>();
         if (loc == null) break;
         u = u.resolve(loc);
         continue;
+      }
+      if (res.statusCode == HttpStatus.tooManyRequests ||
+          res.statusCode >= 500) {
+        await res.drain<void>();
+        // Passager : le morceau sera recommencé.
+        throw HttpException('Serveur indisponible (code ${res.statusCode}).');
       }
       if (res.statusCode != HttpStatus.ok &&
           res.statusCode != HttpStatus.partialContent) {
@@ -304,4 +498,46 @@ class ModelManager extends ChangeNotifier {
 class _Failure implements Exception {
   const _Failure(this.message);
   final String message;
+}
+
+class _Stopped implements Exception {
+  const _Stopped();
+}
+
+/// Avancement d'un téléchargement par morceaux (fichier `.part.json`).
+class _PartState {
+  _PartState({
+    required this.size,
+    required this.sha,
+    required this.piece,
+    required this.done,
+  });
+
+  final int size;
+  final String? sha;
+  final int piece;
+  final Set<int> done;
+
+  int doneBytes() {
+    var n = 0;
+    for (final i in done) {
+      final start = i * piece;
+      n += (start + piece < size ? piece : size - start);
+    }
+    return n;
+  }
+
+  Map<String, Object?> toJson() => {
+    'size': size,
+    'sha256': sha,
+    'piece': piece,
+    'done': (done.toList()..sort()),
+  };
+
+  factory _PartState.fromJson(Map<String, dynamic> j) => _PartState(
+    size: j['size'] as int,
+    sha: j['sha256'] as String?,
+    piece: j['piece'] as int,
+    done: {for (final i in j['done'] as List) i as int},
+  );
 }
