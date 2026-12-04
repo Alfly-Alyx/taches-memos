@@ -53,6 +53,9 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
 - **Dépendances** entre tâches (« Dépend de ») : une tâche qui attend une
   autre tâche non terminée passe après les autres dans le tri par priorité.
   Les cycles sont refusés.
+- **Étapes** (sous-tâches) dans une tâche : ajouter, cocher, renommer,
+  réordonner, supprimer ; avancement « 2/5 » dans la liste. Synchronisées
+  avec la tâche.
 - **Filtre** en haut de la liste : mot-clé (titre et texte, sans tenir
   compte des accents) et niveaux d'importance, combinables. Sur téléphone,
   loupe dans la barre du haut.
@@ -69,8 +72,8 @@ modèle, l'application fonctionne avec des règles simples.
 - **Suggestions** sur une tâche : échéance, importance, durée estimée et
   dépendances, avec une courte justification. Rien n'est appliqué sans
   validation (« Tout appliquer », une à une, ou « Ignorer »).
-- **Menu ⋮** : « Reformuler », « Scinder en étapes » (chaque étape devient
-  une tâche qui attend la précédente), « Fusionner avec… » (l'autre élément
+- **Menu ⋮** : « Reformuler », « Proposer des étapes » (ajoutées aux
+  étapes de la tâche), « Fusionner avec… » (l'autre élément
   est supprimé, ses liens et dépendances sont repris). Une fenêtre montre
   la proposition avant toute modification.
 - **Import** : bouton « Analyser avec l'IA » en plus de l'analyse par règles.

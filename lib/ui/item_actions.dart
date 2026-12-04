@@ -32,7 +32,7 @@ String actionLabel(ItemAction action, Item item) {
       isMemo ? 'Créer une tâche liée' : 'Créer un mémo lié',
     ItemAction.link => isMemo ? 'Lier à une tâche…' : 'Lier à un mémo…',
     ItemAction.rephrase => 'Reformuler (IA)',
-    ItemAction.split => 'Scinder en étapes (IA)',
+    ItemAction.split => 'Proposer des étapes (IA)',
     ItemAction.merge =>
       isMemo
           ? 'Fusionner avec un mémo… (IA)'
@@ -122,16 +122,16 @@ Future<bool> runItemAction(
               Text('${i + 1}. ${steps[i]}'),
             const SizedBox(height: 12),
             const Text(
-              'Chaque étape devient une tâche qui attend la précédente. La '
-              'tâche d\'origine reste et attend la dernière étape.',
+              'Elles s\'ajoutent aux étapes de la tâche, à cocher au fur et '
+              'à mesure.',
             ),
           ],
         ),
-        action: 'Créer ${steps.length} étapes',
+        action: 'Ajouter ${steps.length} étapes',
       );
       if (ok) {
-        await state.splitTask(item, steps);
-        say('${steps.length} étapes créées');
+        await state.addSteps(item, steps);
+        say('${steps.length} étapes ajoutées');
       }
       return false;
     case ItemAction.merge:

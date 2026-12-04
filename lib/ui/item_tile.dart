@@ -182,6 +182,14 @@ class _ItemTileState extends State<ItemTile> {
           ),
         );
       }
+      if (item.steps.isNotEmpty) {
+        parts.add(
+          _MetaData(
+            Icons.checklist_rounded,
+            '${item.stepsDone}/${item.steps.length}',
+          ),
+        );
+      }
       if (item.importance != Importance.none) {
         parts.add(
           _MetaData(

@@ -276,7 +276,9 @@ class AppState extends ChangeNotifier {
     final words = foldText(filterText).split(' ')
       ..removeWhere((w) => w.isEmpty);
     if (words.isEmpty) return true;
-    final hay = foldText('${i.title} ${i.body}');
+    final hay = foldText(
+      '${i.title} ${i.body} ${i.steps.map((s) => s.title).join(' ')}',
+    );
     return words.every(hay.contains);
   }
 
@@ -551,6 +553,58 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     return created;
   }
+
+  // ------------------------------------------------------------- Étapes
+
+  Future<TaskStep?> addStep(Item task, String title) async {
+    final t = title.trim();
+    if (t.isEmpty) return null;
+    final step = TaskStep(id: _uuid.v4(), title: t);
+    await updateItem(task, (i) => i.steps = [...i.steps, step]);
+    return step;
+  }
+
+  /// Ajoute plusieurs étapes d'un coup (découpage proposé par l'IA).
+  Future<void> addSteps(Item task, List<String> titles) => updateItem(
+    task,
+    (i) => i.steps = [
+      ...i.steps,
+      for (final t in titles)
+        if (t.trim().isNotEmpty) TaskStep(id: _uuid.v4(), title: t.trim()),
+    ],
+  );
+
+  Future<void> toggleStep(Item task, String stepId) => updateItem(task, (i) {
+    for (final s in i.steps) {
+      if (s.id == stepId) s.done = !s.done;
+    }
+  });
+
+  Future<void> renameStep(Item task, String stepId, String title) {
+    final t = title.trim();
+    if (t.isEmpty) return removeStep(task, stepId);
+    return updateItem(task, (i) {
+      for (final s in i.steps) {
+        if (s.id == stepId) s.title = t;
+      }
+    });
+  }
+
+  Future<void> removeStep(Item task, String stepId) => updateItem(
+    task,
+    (i) => i.steps = [
+      for (final s in i.steps)
+        if (s.id != stepId) s,
+    ],
+  );
+
+  /// Déplace l'étape d'indice [from] pour qu'elle finisse à l'indice [to].
+  Future<void> moveStep(Item task, int from, int to) => updateItem(task, (i) {
+    final list = [...i.steps];
+    final s = list.removeAt(from);
+    list.insert(to.clamp(0, list.length), s);
+    i.steps = list;
+  });
 
   /// Éléments de même nature que [item], pour une fusion.
   List<Item> mergeCandidates(Item item, String query) {

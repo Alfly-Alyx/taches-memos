@@ -7,6 +7,8 @@
 /// synchronisation par fichiers (étape 2).
 library;
 
+import 'dart:convert';
+
 enum ItemKind {
   task,
   memo;
@@ -79,6 +81,25 @@ class TaskList {
   );
 }
 
+/// Étape d'une tâche (sous-tâche à cocher), stockée dans la tâche.
+class TaskStep {
+  TaskStep({required this.id, required this.title, this.done = false});
+
+  final String id;
+  String title;
+  bool done;
+
+  Map<String, Object?> toJson() => {'id': id, 't': title, 'f': done};
+
+  factory TaskStep.fromJson(Map<String, dynamic> j) => TaskStep(
+    id: j['id'] as String,
+    title: (j['t'] as String?) ?? '',
+    done: (j['f'] as bool?) ?? false,
+  );
+
+  TaskStep copy() => TaskStep(id: id, title: title, done: done);
+}
+
 class Item {
   Item({
     required this.id,
@@ -96,7 +117,8 @@ class Item {
     required this.updatedBy,
     this.completedAt,
     this.deleted = false,
-  });
+    List<TaskStep>? steps,
+  }) : steps = steps ?? [];
 
   final String id;
   ItemKind kind;
@@ -116,6 +138,12 @@ class Item {
   int? completedAt;
   bool deleted;
 
+  /// Étapes de la tâche, dans l'ordre. Synchronisées avec la tâche (la
+  /// version la plus récente de la tâche l'emporte, étapes comprises).
+  List<TaskStep> steps;
+
+  int get stepsDone => steps.where((s) => s.done).length;
+
   bool get isTask => kind == ItemKind.task;
 
   /// Recopie les champs d'une autre version du même élément (reçue lors
@@ -134,6 +162,7 @@ class Item {
     updatedBy = o.updatedBy;
     completedAt = o.completedAt;
     deleted = o.deleted;
+    steps = [for (final s in o.steps) s.copy()];
   }
 
   Map<String, Object?> toMap() => {
@@ -152,7 +181,22 @@ class Item {
     'updated_by': updatedBy,
     'completed_at': completedAt,
     'deleted': deleted ? 1 : 0,
+    'steps': steps.isEmpty
+        ? null
+        : jsonEncode([for (final s in steps) s.toJson()]),
   };
+
+  static List<TaskStep> _parseSteps(Object? raw) {
+    if (raw is! String || raw.isEmpty) return [];
+    try {
+      return [
+        for (final s in jsonDecode(raw) as List)
+          TaskStep.fromJson((s as Map).cast<String, dynamic>()),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
 
   factory Item.fromMap(Map<String, Object?> m) => Item(
     id: m['id'] as String,
@@ -170,6 +214,7 @@ class Item {
     updatedBy: m['updated_by'] as String,
     completedAt: m['completed_at'] as int?,
     deleted: (m['deleted'] as int) == 1,
+    steps: _parseSteps(m['steps']),
   );
 }
 

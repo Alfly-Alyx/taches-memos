@@ -165,6 +165,7 @@ class _ItemDetailState extends State<ItemDetail> {
           label: 'Liste',
           child: _ListField(item: item),
         ),
+        if (isTask) ...[const SizedBox(height: 18), StepsSection(task: item)],
         const SizedBox(height: 14),
         Divider(color: p.line),
         const SizedBox(height: 10),
@@ -855,6 +856,260 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Étapes d'une tâche : à cocher, renommer, supprimer, réordonner, et
+/// champ « Ajouter une étape ».
+class StepsSection extends StatelessWidget {
+  const StepsSection({super.key, required this.task});
+
+  final Item task;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final p = Palette.of(context);
+    final theme = Theme.of(context);
+    final steps = task.steps;
+    return Column(
+      key: const ValueKey('steps'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Étapes',
+              style: theme.textTheme.titleSmall?.copyWith(color: p.muted),
+            ),
+            if (steps.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Text(
+                '${task.stepsDone} sur ${steps.length}',
+                style: theme.textTheme.bodySmall?.copyWith(color: p.faint),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: task.stepsDone / steps.length,
+                    minHeight: 4,
+                    backgroundColor: p.line,
+                    color: p.accent,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 6),
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          padding: EdgeInsets.zero,
+          onReorderItem: (from, to) => state.moveStep(task, from, to),
+          children: [
+            for (var i = 0; i < steps.length; i++)
+              _StepRow(
+                key: ValueKey(steps[i].id),
+                task: task,
+                step: steps[i],
+                index: i,
+              ),
+          ],
+        ),
+        _AddStepField(task: task),
+      ],
+    );
+  }
+}
+
+class _StepRow extends StatefulWidget {
+  const _StepRow({
+    super.key,
+    required this.task,
+    required this.step,
+    required this.index,
+  });
+
+  final Item task;
+  final TaskStep step;
+  final int index;
+
+  @override
+  State<_StepRow> createState() => _StepRowState();
+}
+
+class _StepRowState extends State<_StepRow> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.step.title,
+  );
+  final _focus = FocusNode();
+  bool _hover = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _commit();
+    });
+  }
+
+  @override
+  void didUpdateWidget(_StepRow old) {
+    super.didUpdateWidget(old);
+    if (!_focus.hasFocus && _text.text != widget.step.title) {
+      _text.text = widget.step.title;
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _commit() {
+    if (_text.text.trim() == widget.step.title) return;
+    AppScope.read(context).renameStep(widget.task, widget.step.id, _text.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.read(context);
+    final p = Palette.of(context);
+    final theme = Theme.of(context);
+    final done = widget.step.done;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _hover ? p.hover : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          children: [
+            ReorderableDragStartListener(
+              index: widget.index,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Icon(
+                    Icons.drag_indicator_rounded,
+                    size: 16,
+                    color: _hover || !isDesktopPlatform
+                        ? p.faint
+                        : Colors.transparent,
+                  ),
+                ),
+              ),
+            ),
+            RoundCheck(
+              value: done,
+              size: 16,
+              onChanged: () => state.toggleStep(widget.task, widget.step.id),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _text,
+                focusNode: _focus,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  decoration: done ? TextDecoration.lineThrough : null,
+                  decorationColor: p.faint,
+                  color: done ? p.muted : p.text,
+                ),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+                onSubmitted: (_) => _commit(),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Supprimer l\'étape',
+              iconSize: 16,
+              visualDensity: VisualDensity.compact,
+              color: _hover || !isDesktopPlatform
+                  ? p.faint
+                  : Colors.transparent,
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => state.removeStep(widget.task, widget.step.id),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddStepField extends StatefulWidget {
+  const _AddStepField({required this.task});
+
+  final Item task;
+
+  @override
+  State<_AddStepField> createState() => _AddStepFieldState();
+}
+
+class _AddStepFieldState extends State<_AddStepField> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final t = _text.text;
+    if (t.trim().isEmpty) return;
+    _text.clear();
+    await AppScope.read(context).addStep(widget.task, t);
+    _focus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Row(
+      children: [
+        const SizedBox(width: 20),
+        Icon(Icons.add_rounded, size: 18, color: p.accent),
+        const SizedBox(width: 6),
+        Expanded(
+          child: TextField(
+            key: const ValueKey('add-step'),
+            controller: _text,
+            focusNode: _focus,
+            style: Theme.of(context).textTheme.bodyMedium,
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Ajouter une étape',
+              hintStyle: TextStyle(color: p.accent),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            ),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _add(),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -112,6 +112,12 @@ void main() {
               'soleil au miradouro da Senhora do Monte.',
         );
         await state.link(reunion, m);
+        await state.addSteps(reunion, [
+          'Relire le devis',
+          'Lister les questions',
+          'Réserver la salle',
+        ]);
+        await state.toggleStep(reunion, reunion.steps.first.id);
         state.selectList(null);
       });
       // Modèle d'IA en cours de téléchargement (premier lancement).
