@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
@@ -7,33 +8,25 @@ import 'app_scope.dart';
 import 'format.dart';
 import 'item_actions.dart';
 import 'item_detail.dart';
+import 'selection.dart';
 import 'theme.dart';
 
-/// Une tâche ou un mémo dans une liste : carte sur téléphone, ligne
-/// séparée par un trait sur PC ([hoverActions] à `true`), où le menu ⋮
-/// n'apparaît qu'au survol.
-class ItemTile extends StatelessWidget {
+/// Une tâche ou un mémo dans une liste.
+///
+/// Ligne sans bordure, fond au survol, fond teinté quand l'élément est
+/// ouvert dans le panneau de détail. Sur PC ([hoverActions] à `true`), le
+/// menu ⋮ n'apparaît qu'au survol.
+class ItemTile extends StatefulWidget {
   const ItemTile({super.key, required this.item, this.hoverActions = false});
 
   final Item item;
   final bool hoverActions;
 
   @override
-  Widget build(BuildContext context) =>
-      _ItemCard(item: item, hoverActions: hoverActions);
+  State<ItemTile> createState() => _ItemTileState();
 }
 
-class _ItemCard extends StatefulWidget {
-  const _ItemCard({required this.item, required this.hoverActions});
-
-  final Item item;
-  final bool hoverActions;
-
-  @override
-  State<_ItemCard> createState() => _ItemCardState();
-}
-
-class _ItemCardState extends State<_ItemCard> {
+class _ItemTileState extends State<ItemTile> {
   bool _hover = false;
 
   @override
@@ -42,198 +35,326 @@ class _ItemCardState extends State<_ItemCard> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final p = Palette.of(context);
+    final open = DetailHost.maybeOf(context)?.value == item.id;
     final meta = _metadata(
       item,
       state,
       hasSuggestion: AiScope.of(context).suggestionFor(item.id) != null,
     );
-    final showActions = !widget.hoverActions || _hover;
+    final showActions = !widget.hoverActions || _hover || open;
+    final preview = item.body.trim().replaceAll(RegExp(r'\s+'), ' ');
 
-    final desktop = widget.hoverActions;
-    final content = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (item.isTask)
-          Checkbox(value: item.done, onChanged: (_) => state.toggleDone(item))
-        else
-          Padding(
-            padding: EdgeInsets.fromLTRB(12, desktop ? 9 : 10, 10, 0),
-            child: Icon(
-              Icons.sticky_note_2_outlined,
-              size: desktop ? 18 : 20,
-              color: p.muted,
-            ),
-          ),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: desktop ? 7 : 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: item.isTask ? FontWeight.w400 : FontWeight.w500,
-                    decoration: item.done ? TextDecoration.lineThrough : null,
-                    color: item.done ? p.muted : p.text,
-                  ),
-                ),
-                if (!item.isTask && item.body.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      item.body.trim(),
-                      maxLines: desktop ? 2 : 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: p.muted,
-                      ),
-                    ),
-                  ),
-                if (meta.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 2,
-                      children: [for (final m in meta) _Meta(m.$1, m.$2, m.$3)],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        AnimatedOpacity(
-          duration: const Duration(milliseconds: 120),
-          opacity: showActions ? 1 : 0,
-          child: ItemActionsButton(item: item),
-        ),
-      ],
+    final title = Text(
+      item.title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        fontWeight: item.isTask ? FontWeight.w400 : FontWeight.w600,
+        decoration: item.done ? TextDecoration.lineThrough : null,
+        decorationColor: p.faint,
+        color: item.done ? p.faint : p.text,
+      ),
     );
 
-    if (desktop) {
-      return MouseRegion(
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
+    final Widget? second = item.isTask
+        ? (meta.isEmpty
+              ? null
+              : Wrap(
+                  spacing: 14,
+                  runSpacing: 2,
+                  children: [for (final m in meta) _Meta(m)],
+                ))
+        : Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: _shortDate(item.updatedAt),
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w500),
+                ),
+                const TextSpan(text: '   '),
+                TextSpan(text: preview.isEmpty ? 'Pas de texte' : preview),
+              ],
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
+          );
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1),
         child: Material(
-          color: _hover ? p.hover : Colors.transparent,
-          shape: Border(bottom: BorderSide(color: p.line)),
+          color: open
+              ? p.accentSoft
+              : _hover
+              ? p.hover
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
           child: InkWell(
+            borderRadius: BorderRadius.circular(8),
             hoverColor: Colors.transparent,
             onTap: () => openItem(context, item),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(0, 1, 0, 1),
-              child: content,
+              padding: const EdgeInsets.fromLTRB(10, 9, 4, 9),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (item.isTask)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: RoundCheck(
+                        value: item.done,
+                        onChanged: () => state.toggleDone(item),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2, left: 1),
+                      child: Icon(
+                        Icons.sticky_note_2_outlined,
+                        size: 18,
+                        color: p.faint,
+                      ),
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        title,
+                        if (second != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: second,
+                          ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    height: 24,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 120),
+                      opacity: showActions ? 1 : 0,
+                      child: ItemActionsButton(item: item, compact: true),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Material(
-        color: p.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: p.line, width: 1),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => openItem(context, item),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-            child: content,
           ),
         ),
       ),
     );
   }
 
-  /// Informations affichées sous le titre : icône, texte, mise en avant.
-  static List<(IconData, String, bool)> _metadata(
+  static String _shortDate(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    final now = DateTime.now();
+    if (d.year == now.year && d.month == now.month && d.day == now.day) {
+      return DateFormat.Hm('fr_FR').format(d);
+    }
+    return DateFormat(
+      d.year == now.year ? 'd MMM' : 'd MMM y',
+      'fr_FR',
+    ).format(d);
+  }
+
+  /// Informations affichées sous le titre d'une tâche.
+  static List<_MetaData> _metadata(
     Item item,
     AppState state, {
     bool hasSuggestion = false,
   }) {
-    final parts = <(IconData, String, bool)>[];
+    final parts = <_MetaData>[];
     if (item.isTask) {
       if (item.dueDate != null) {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
         final overdue =
             !item.done && DateTime.parse(item.dueDate!).isBefore(today);
-        parts.add((
-          Icons.event_outlined,
-          formatDue(item.dueDate!, now),
-          overdue,
-        ));
+        parts.add(
+          _MetaData(
+            Icons.calendar_today_outlined,
+            formatDue(item.dueDate!, now),
+            alert: overdue,
+          ),
+        );
       }
       if (item.importance != Importance.none) {
-        parts.add((
-          item.importance == Importance.high ? Icons.flag : Icons.outlined_flag,
-          'Importance ${item.importance.label.toLowerCase()}',
-          item.importance == Importance.high,
-        ));
+        parts.add(
+          _MetaData(
+            item.importance == Importance.high
+                ? Icons.flag_rounded
+                : Icons.outlined_flag_rounded,
+            'Importance ${item.importance.label.toLowerCase()}',
+            strong: item.importance == Importance.high,
+          ),
+        );
       }
       if (item.estimateMinutes != null) {
-        parts.add((
-          Icons.timer_outlined,
-          formatDuration(item.estimateMinutes!),
-          false,
-        ));
+        parts.add(
+          _MetaData(
+            Icons.schedule_rounded,
+            formatDuration(item.estimateMinutes!),
+          ),
+        );
       }
       if (!item.done) {
         final blockers = state.dependenciesOf(item).where((t) => !t.done);
         if (blockers.isNotEmpty) {
-          parts.add((
-            Icons.hourglass_empty,
-            'Attend : ${blockers.map((t) => t.title).join(', ')}',
-            false,
-          ));
+          parts.add(
+            _MetaData(
+              Icons.hourglass_empty_rounded,
+              'Attend : ${blockers.map((t) => t.title).join(', ')}',
+            ),
+          );
         }
       }
     }
     if (state.selectedListId == null && item.listId != null) {
       final list = state.listById(item.listId);
-      if (list != null) parts.add((Icons.list, list.name, false));
+      if (list != null) parts.add(_MetaData(Icons.tag_rounded, list.name));
     }
     final links = state.linkCount(item);
     if (links > 0) {
-      parts.add((Icons.link, links == 1 ? '1 lien' : '$links liens', false));
+      parts.add(
+        _MetaData(Icons.link_rounded, links == 1 ? '1 lien' : '$links liens'),
+      );
     }
     if (hasSuggestion) {
-      parts.add((Icons.auto_awesome_outlined, 'Suggestion disponible', false));
+      parts.add(
+        _MetaData(
+          Icons.auto_awesome_outlined,
+          'Suggestion disponible',
+          accent: true,
+        ),
+      );
     }
     return parts;
   }
 }
 
-class _Meta extends StatelessWidget {
-  const _Meta(this.icon, this.text, this.strong);
+class _MetaData {
+  const _MetaData(
+    this.icon,
+    this.text, {
+    this.strong = false,
+    this.alert = false,
+    this.accent = false,
+  });
 
   final IconData icon;
   final String text;
   final bool strong;
 
+  /// Échéance dépassée : rouge et gras.
+  final bool alert;
+  final bool accent;
+}
+
+class _Meta extends StatelessWidget {
+  const _Meta(this.data);
+
+  final _MetaData data;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final color = data.alert
+        ? p.danger
+        : data.accent
+        ? p.accent
+        : data.strong
+        ? p.text
+        : p.muted;
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: strong ? p.text : p.muted,
-      fontWeight: strong ? FontWeight.w600 : null,
+      color: color,
+      fontWeight: data.strong || data.alert ? FontWeight.w600 : null,
     );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: strong ? p.text : p.muted),
+        Icon(data.icon, size: 13, color: color),
         const SizedBox(width: 4),
         Flexible(
-          child: Text(text, style: style, overflow: TextOverflow.ellipsis),
+          child: Text(data.text, style: style, overflow: TextOverflow.ellipsis),
         ),
       ],
+    );
+  }
+}
+
+/// Case ronde, comme dans Things ou Apple Rappels : contour fin, remplie
+/// d'accent avec une coche quand la tâche est faite.
+class RoundCheck extends StatefulWidget {
+  const RoundCheck({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.size = 18,
+  });
+
+  final bool value;
+  final VoidCallback onChanged;
+  final double size;
+
+  @override
+  State<RoundCheck> createState() => _RoundCheckState();
+}
+
+class _RoundCheckState extends State<RoundCheck> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final on = widget.value;
+    return Semantics(
+      checked: on,
+      button: true,
+      label: on ? 'Marquer comme à faire' : 'Marquer comme faite',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onChanged,
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOut,
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: on ? p.accent : Colors.transparent,
+                border: Border.all(
+                  color: on
+                      ? p.accent
+                      : _hover
+                      ? p.accent
+                      : p.faint,
+                  width: 1.5,
+                ),
+              ),
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutBack,
+                scale: on || _hover ? 1 : 0,
+                child: Icon(
+                  Icons.check_rounded,
+                  size: widget.size - 6,
+                  color: on ? p.onAccent : p.accent,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

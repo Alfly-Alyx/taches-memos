@@ -4,6 +4,7 @@ import '../model/models.dart';
 import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'link_picker.dart';
+import 'theme.dart';
 
 /// Actions du menu d'un élément.
 enum ItemAction {
@@ -243,15 +244,34 @@ Future<bool> _confirm(
 
 /// Bouton « ⋮ » donnant accès aux actions d'un élément.
 class ItemActionsButton extends StatelessWidget {
-  const ItemActionsButton({super.key, required this.item, this.onDeleted});
+  const ItemActionsButton({
+    super.key,
+    required this.item,
+    this.onDeleted,
+    this.compact = false,
+  });
 
   final Item item;
   final VoidCallback? onDeleted;
+
+  /// Petit bouton « … » pour les lignes des listes.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<ItemAction>(
       tooltip: 'Actions',
+      icon: Icon(compact ? Icons.more_horiz_rounded : Icons.more_vert_rounded),
+      iconSize: compact ? 18 : 20,
+      padding: compact ? EdgeInsets.zero : const EdgeInsets.all(8),
+      style: compact
+          ? IconButton.styleFrom(
+              minimumSize: const Size(28, 24),
+              fixedSize: const Size(28, 24),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            )
+          : null,
+      position: PopupMenuPosition.under,
       onSelected: (a) async {
         final gone = await runItemAction(context, a, item);
         if (gone) onDeleted?.call();
@@ -261,10 +281,26 @@ class ItemActionsButton extends StatelessWidget {
           if (a == ItemAction.delete) const PopupMenuDivider(),
           PopupMenuItem(
             value: a,
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(actionIcon(a)),
-              title: Text(actionLabel(a, item)),
+            height: 36,
+            child: Row(
+              children: [
+                Icon(
+                  actionIcon(a),
+                  size: 18,
+                  color: a == ItemAction.delete
+                      ? Palette.of(context).danger
+                      : Palette.of(context).muted,
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    actionLabel(a, item),
+                    style: a == ItemAction.delete
+                        ? TextStyle(color: Palette.of(context).danger)
+                        : null,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

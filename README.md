@@ -35,11 +35,14 @@ fichiers sur un espace que vous contrôlez (SFTP en priorité).
   distant : SFTP (par exemple un hébergement OVH), Nextcloud, Google Drive
   ou OneDrive.
   Voir [Synchroniser](#synchroniser).
-- **Interface** : sur téléphone, onglets Tâches / Mémos ; sur PC, volet de
-  navigation à gauche (Tâches, Mémos, listes, Paramètres) et une seule vue
-  à la fois (Ctrl+1 : tâches, Ctrl+2 : mémos). Couleurs neutres façon
-  Windows 11, un seul bleu d'accent. Tous les réglages sont dans
-  « Paramètres ».
+- **Interface** : inspirée des applis de tâches et de notes les plus
+  soignées (Things, Linear, Apple Notes). Sur PC, trois zones : volet de
+  navigation (Tâches, Mémos, listes avec anneau d'avancement, état de la
+  synchro, Paramètres), liste centrale aérée, panneau de détail à droite
+  (Ctrl+1 : tâches, Ctrl+2 : mémos, Échap : fermer le détail). Police Inter
+  fournie avec l'appli, gris chauds, un seul accent indigo, thème clair et
+  sombre. Sur téléphone, onglets Tâches / Mémos. Tous les réglages sont
+  dans « Paramètres ».
 - **Import** (Paramètres › Importer) : texte collé, liste copiée depuis
   Microsoft To Do, ou PDF. L'analyse se fait sur l'appareil, par règles :
   puces et cases à cocher, titres de sections devenus listes, dates en

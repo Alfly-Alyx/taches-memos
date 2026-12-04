@@ -163,6 +163,17 @@ class AppState extends ChangeNotifier {
       )
       .length;
 
+  /// Nombre de tâches terminées d'une liste (`null` : toutes les listes).
+  int doneTaskCount(String? listId) => _items.values
+      .where(
+        (i) =>
+            !i.deleted &&
+            i.isTask &&
+            i.done &&
+            (listId == null || i.listId == listId),
+      )
+      .length;
+
   int memoCount(String? listId) => _items.values
       .where(
         (i) =>

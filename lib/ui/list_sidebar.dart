@@ -2,14 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import 'app_scope.dart';
+import '../sync/sync_controller.dart';
 import 'settings_page.dart';
+import 'sync_scope.dart';
+import 'sync_status.dart';
 import 'theme.dart';
 
 /// Volet de navigation.
 ///
 /// Sur PC : « Tâches » et « Mémos » en haut (une seule vue à la fois),
-/// puis les listes, et « Paramètres » en bas. Sur téléphone (tiroir ☰) :
-/// les listes et « Paramètres », Tâches / Mémos étant des onglets.
+/// puis les listes (avec un anneau d'avancement, comme les projets de
+/// Things), et en bas l'état de la synchronisation et « Paramètres ». Sur
+/// téléphone (tiroir ☰) : les listes et « Paramètres ».
 class ListSidebar extends StatelessWidget {
   const ListSidebar({
     super.key,
@@ -35,18 +39,21 @@ class ListSidebar extends StatelessWidget {
       onSelected?.call();
     }
 
-    int? countFor(String? listId) => kind == ItemKind.memo
+    int countFor(String? listId) => kind == ItemKind.memo
         ? state.memoCount(listId)
         : state.openTaskCount(listId);
 
+    double progressFor(String? listId) {
+      final open = state.openTaskCount(listId);
+      final done = state.doneTaskCount(listId);
+      return open + done == 0 ? 0 : done / (open + done);
+    }
+
     Widget header(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 20, 12, 6),
       child: Text(
         text,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: p.muted,
-          fontWeight: FontWeight.w600,
-        ),
+        style: theme.textTheme.labelSmall?.copyWith(color: p.faint),
       ),
     );
 
@@ -58,17 +65,15 @@ class ListSidebar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+              padding: const EdgeInsets.fromLTRB(18, 18, 12, 12),
               child: Row(
                 children: [
-                  const AppMark(size: 20),
+                  const AppMark(size: 22),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'Tâches et mémos',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: theme.textTheme.titleMedium,
                     ),
                   ),
                 ],
@@ -76,12 +81,12 @@ class ListSidebar extends StatelessWidget {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 children: [
                   if (kind != null) ...[
                     SidebarItem(
                       key: const ValueKey('nav-task'),
-                      icon: Icons.check_box_outlined,
+                      icon: Icons.check_circle_outline_rounded,
                       label: 'Tâches',
                       count: state.openTasks.length,
                       selected: kind == ItemKind.task,
@@ -95,14 +100,10 @@ class ListSidebar extends StatelessWidget {
                       selected: kind == ItemKind.memo,
                       onTap: () => onKindChanged?.call(ItemKind.memo),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                      child: Divider(),
-                    ),
                   ],
-                  header('Listes'),
+                  header('LISTES'),
                   SidebarItem(
-                    icon: Icons.inbox_outlined,
+                    icon: Icons.all_inbox_outlined,
                     label: 'Toutes les listes',
                     count: countFor(null),
                     selected: state.selectedListId == null,
@@ -112,7 +113,7 @@ class ListSidebar extends StatelessWidget {
                   for (final l in state.lists)
                     SidebarItem(
                       key: ValueKey(l.id),
-                      icon: Icons.format_list_bulleted,
+                      leading: ProgressRing(value: progressFor(l.id)),
                       label: l.name,
                       count: countFor(l.id),
                       selected: state.selectedListId == l.id,
@@ -121,7 +122,7 @@ class ListSidebar extends StatelessWidget {
                       menu: _ListMenu(list: l),
                     ),
                   SidebarItem(
-                    icon: Icons.add,
+                    icon: Icons.add_rounded,
                     label: 'Nouvelle liste',
                     muted: true,
                     onTap: () async {
@@ -139,14 +140,20 @@ class ListSidebar extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-              child: SidebarItem(
-                icon: Icons.settings_outlined,
-                label: 'Paramètres',
-                onTap: () {
-                  onSelected?.call();
-                  openSettings(context);
-                },
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (kind != null) const _SyncRow(),
+                  SidebarItem(
+                    icon: Icons.settings_outlined,
+                    label: 'Paramètres',
+                    onTap: () {
+                      onSelected?.call();
+                      openSettings(context);
+                    },
+                  ),
+                ],
               ),
             ),
           ],
@@ -156,14 +163,91 @@ class ListSidebar extends StatelessWidget {
   }
 }
 
+/// État de la synchronisation en bas du volet (PC). Un clic synchronise,
+/// ou ouvre l'écran Compte si rien n'est configuré.
+class _SyncRow extends StatelessWidget {
+  const _SyncRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SyncScope.of(context);
+    return SidebarItem(
+      icon: syncStatusIcon(c),
+      label: syncStatusText(c),
+      muted: true,
+      onTap: () {
+        if (c.status == SyncStatus.syncing) return;
+        if (c.isConfigured && c.status != SyncStatus.error) {
+          c.syncNow();
+        } else {
+          openAccountPage(context);
+        }
+      },
+    );
+  }
+}
+
+/// Anneau d'avancement d'une liste : part des tâches terminées.
+class ProgressRing extends StatelessWidget {
+  const ProgressRing({super.key, required this.value, this.size = 16});
+
+  final double value;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _RingPainter(value, p.faint, p.muted),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.value, this.track, this.fill);
+
+  final double value;
+  final Color track;
+  final Color fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 1;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = track
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    if (value > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r - 2.5),
+        -1.5708,
+        6.28318 * value.clamp(0, 1),
+        true,
+        Paint()..color = fill,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.value != value || old.track != track || old.fill != fill;
+}
+
 /// Entrée du volet de navigation : icône, nom, nombre d'éléments, menu
-/// (au survol sur PC). L'entrée sélectionnée a un fond gris et un trait
-/// d'accent à gauche, comme dans Windows 11 ; [subtle] : texte en gras
-/// seulement (choix de la liste, secondaire par rapport à Tâches / Mémos).
+/// (au survol sur PC). Sélection : fond gris, icône et texte accentués ;
+/// [subtle] : texte en gras seulement (choix de la liste, secondaire par
+/// rapport à Tâches / Mémos).
 class SidebarItem extends StatefulWidget {
   const SidebarItem({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.label,
     required this.onTap,
     this.count,
@@ -174,7 +258,8 @@ class SidebarItem extends StatefulWidget {
     this.menu,
   });
 
-  final IconData icon;
+  final IconData? icon;
+  final Widget? leading;
   final String label;
   final String? detail;
   final int? count;
@@ -195,9 +280,10 @@ class _SidebarItemState extends State<SidebarItem> {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final theme = Theme.of(context);
+    final strong = widget.selected && !widget.subtle;
     final color = widget.muted ? p.muted : p.text;
     final count = widget.count;
-    final bg = widget.selected && !widget.subtle
+    final bg = strong
         ? p.selected
         : _hover
         ? p.hover
@@ -209,28 +295,29 @@ class _SidebarItemState extends State<SidebarItem> {
         padding: const EdgeInsets.symmetric(vertical: 1),
         child: Material(
           color: bg,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(7),
           child: InkWell(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(7),
             hoverColor: Colors.transparent,
             onTap: widget.onTap,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 36),
+              constraints: const BoxConstraints(minHeight: 34),
               child: Row(
                 children: [
-                  Container(
-                    width: 3,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: widget.selected && !widget.subtle
-                          ? p.accent
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(2),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 20,
+                    child: Center(
+                      child:
+                          widget.leading ??
+                          Icon(
+                            widget.icon,
+                            size: 18,
+                            color: strong ? p.accent : p.muted,
+                          ),
                     ),
                   ),
-                  const SizedBox(width: 9),
-                  Icon(widget.icon, size: 18, color: color),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -245,16 +332,14 @@ class _SidebarItemState extends State<SidebarItem> {
                               color: color,
                               fontWeight: widget.selected
                                   ? FontWeight.w600
-                                  : null,
+                                  : FontWeight.w500,
                             ),
                           ),
                           if (widget.detail != null)
                             Text(
                               widget.detail!,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: p.muted,
-                              ),
+                              style: theme.textTheme.bodySmall,
                             ),
                         ],
                       ),
@@ -268,7 +353,8 @@ class _SidebarItemState extends State<SidebarItem> {
                       child: Text(
                         '$count',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: p.muted,
+                          color: p.faint,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     )
@@ -300,7 +386,12 @@ class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
-    final bg = Paint()..color = const Color(0xFF2A2A2E);
+    final bg = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF7A7AF0), Color(0xFF4F4FC4)],
+      ).createShader(Offset.zero & size);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s * 0.24)),
       bg,
@@ -317,7 +408,7 @@ class _MarkPainter extends CustomPainter {
       ..lineTo(s * 0.58, s * 0.31);
     canvas.drawPath(check, pen);
     final thin = Paint()
-      ..color = const Color(0xFFA8A8AC)
+      ..color = const Color(0xB3FFFFFF)
       ..strokeCap = StrokeCap.round
       ..strokeWidth = s * 0.075;
     canvas.drawLine(
@@ -348,6 +439,8 @@ class _ListMenu extends StatelessWidget {
       tooltip: 'Options de la liste',
       padding: EdgeInsets.zero,
       iconSize: 18,
+      icon: const Icon(Icons.more_horiz_rounded),
+      position: PopupMenuPosition.under,
       onSelected: (v) async {
         if (v == 'rename') {
           final name = await askName(
