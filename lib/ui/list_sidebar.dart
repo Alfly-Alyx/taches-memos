@@ -378,19 +378,29 @@ class AppMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _MarkPainter());
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _MarkPainter(
+      Palette.of(context).markTop,
+      Palette.of(context).markBottom,
+    ),
+  );
 }
 
 class _MarkPainter extends CustomPainter {
+  _MarkPainter(this.top, this.bottom);
+
+  final Color top;
+  final Color bottom;
+
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
     final bg = Paint()
-      ..shader = const LinearGradient(
+      ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF7A7AF0), Color(0xFF4F4FC4)],
+        colors: [top, bottom],
       ).createShader(Offset.zero & size);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s * 0.24)),
@@ -424,7 +434,8 @@ class _MarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _MarkPainter old) =>
+      old.top != top || old.bottom != bottom;
 }
 
 class _ListMenu extends StatelessWidget {
