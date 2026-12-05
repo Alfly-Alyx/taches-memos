@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:llama_embarque/llama_embarque.dart';
 
+import '../energy/foreground_work.dart';
 import 'ai_engine.dart';
 import 'gbnf.dart';
 
@@ -130,7 +131,10 @@ class EmbeddedEngine implements AiEngine {
   }) {
     // Une demande à la fois : les suivantes attendent leur tour.
     final run = _queue.then(
-      (_) => _complete(system, user, jsonSchema, maxTokens, temperature),
+      (_) => ForegroundWork.run(
+        ForegroundWork.ai,
+        () => _complete(system, user, jsonSchema, maxTokens, temperature),
+      ),
     );
     _queue = run.then((_) {}, onError: (_) {});
     return run;
