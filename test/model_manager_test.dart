@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:taches_memos/ai/model_manager.dart';
 
 /// Faux Hugging Face local : API de liste des fichiers, redirection vers un
@@ -151,6 +152,31 @@ void main() {
   tearDown(() => dir.delete(recursive: true));
 
   final data = Uint8List.fromList(List.generate(300000, (i) => i * 7 % 251));
+
+  test('nouveau modèle en place : l\'ancien est supprimé', () async {
+    final hub = FakeHub(data);
+    await hub.start();
+    addTearDown(() => hub.server.close(force: true));
+    final old = File(p.join(dir.path, 'qwen2.5-3b-instruct-q4_k_m.gguf'))
+      ..writeAsBytesSync([1, 2, 3]);
+    final oldPart = File(p.join(dir.path, 'autre.gguf.part'))
+      ..writeAsBytesSync([4]);
+    final keep = File(p.join(dir.path, 'notes.txt'))..writeAsStringSync('x');
+    final sub = Directory(p.join(dir.path, 'banc'))..createSync();
+    final subModel = File(p.join(sub.path, 'essai.gguf'))
+      ..writeAsBytesSync([5]);
+    final m = manager(dir, hub);
+    await m.init();
+    // Tant que le nouveau n'est pas prêt, l'ancien reste.
+    expect(old.existsSync(), isTrue);
+    await m.download();
+    expect(m.status, ModelStatus.ready, reason: '${m.error}');
+    expect(old.existsSync(), isFalse);
+    expect(oldPart.existsSync(), isFalse);
+    expect(keep.existsSync(), isTrue);
+    expect(subModel.existsSync(), isTrue);
+    expect(File(m.path).existsSync(), isTrue);
+  });
 
   test('premier lancement : téléchargement vérifié, puis prêt', () async {
     final hub = FakeHub(data);

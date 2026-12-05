@@ -24,8 +24,21 @@ class ModelSpec {
   /// Taille annoncée avant de connaître la taille exacte.
   final int approxBytes;
 
-  /// Qwen2.5 3B Instruct, quantifié Q4_K_M : environ 2 Go, 2,3 Go de
-  /// mémoire en marche. Prévu pour un PC de 8 Go sans carte graphique.
+  /// Modèle de l'application : Qwen3.5 4B, quantifié Q4_K_M (2,7 Go,
+  /// licence Apache-2.0). Choisi le 05/12/2026 après comparaison sur le PC
+  /// cible (Latitude E5490) et un Pixel 8 : meilleure compréhension du
+  /// contexte (dépendances, urgence, dates) parmi les modèles qui tiennent
+  /// dans 8 Go (4,6 Go de mémoire au maximum sur PC, 3,3 Go sur Android).
+  static const qwen35_4b = ModelSpec(
+    label: 'Qwen3.5 4B (Q4_K_M)',
+    repo: 'unsloth/Qwen3.5-4B-GGUF',
+    file: 'Qwen3.5-4B-Q4_K_M.gguf',
+    approxBytes: 2741000000,
+  );
+
+  /// Ancien modèle (jusqu'au 05/12/2026), gardé pour les mesures :
+  /// Qwen2.5 3B Instruct, Q4_K_M, environ 2,1 Go. Licence « Qwen Research »
+  /// (usage non commercial).
   static const qwen3b = ModelSpec(
     label: 'Qwen2.5 3B Instruct (Q4_K_M)',
     repo: 'Qwen/Qwen2.5-3B-Instruct-GGUF',
@@ -61,7 +74,7 @@ enum ModelStatus {
 class ModelManager extends ChangeNotifier {
   ModelManager({
     required this.directory,
-    this.spec = ModelSpec.qwen3b,
+    this.spec = ModelSpec.qwen35_4b,
     Uri? hub,
     @visibleForTesting HttpClient Function()? httpClient,
     @visibleForTesting this.pieceSize = 16 << 20,
@@ -250,6 +263,7 @@ class ModelManager extends ChangeNotifier {
       }
       await part.rename(path);
       await File(_statePath).delete();
+      await _removeOtherModels();
       status = ModelStatus.ready;
       error = null;
       notifyListeners();
@@ -431,6 +445,28 @@ class ModelManager extends ChangeNotifier {
           '${e.osError?.message ?? e.message}';
     }
     return '$e';
+  }
+
+  /// Supprime les modèles d'une version précédente de l'appli (autres
+  /// fichiers .gguf du dossier, et leurs téléchargements inachevés) une fois
+  /// le nouveau en place : environ 2 Go libérés. Les sous-dossiers ne sont
+  /// pas touchés.
+  Future<void> _removeOtherModels() async {
+    try {
+      await for (final f in directory.list(followLinks: false)) {
+        if (f is! File) continue;
+        final name = p.basename(f.path);
+        if (name == spec.file) continue;
+        final lower = name.toLowerCase();
+        if (lower.endsWith('.gguf') ||
+            lower.endsWith('.gguf.part') ||
+            lower.endsWith('.gguf.part.json')) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
   }
 
   /// Taille et empreinte SHA-256 publiées par Hugging Face.
