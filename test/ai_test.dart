@@ -107,7 +107,7 @@ void main() {
     test('suggestion validée : date, bornes, dépendances connues', () async {
       final s = await newState();
       final a = await s.addItem(ItemKind.task, 'Commander les pièces');
-      final b = await s.addItem(ItemKind.task, 'Réparer la porte');
+      final b = await s.addItem(ItemKind.task, 'Réparer la porte au plus vite');
       final engine = FakeEngine([
         {
           'echeance': '2026-12-10',
@@ -165,6 +165,28 @@ void main() {
       ).suggest(t, [], today);
       expect(r.dueDate, '2026-12-02');
       expect(r.estimateMinutes, 15);
+    });
+
+    test('date sans repère dans le texte : écartée', () async {
+      final s = await newState();
+      final t = await s.addItem(ItemKind.task, 'Trier les photos de vacances');
+      Future<TaskSuggestion> run(String due, String imp) => Assistant(
+        FakeEngine([
+          {
+            'echeance': due,
+            'importance': imp,
+            'duree_minutes': 60,
+            'depend_de': [],
+            'raison': 'x',
+          },
+        ]),
+      ).suggest(t, [], today);
+      expect((await run('2026-12-20', 'normale')).dueDate, isNull);
+      // Aujourd'hui pour une tâche jugée urgente : gardé.
+      expect((await run('2026-12-01', 'haute')).dueDate, '2026-12-01');
+      expect(Assistant.hasDateCue('Rendre le dossier lundi'), isTrue);
+      expect(Assistant.hasDateCue('Payer avant le 10'), isTrue);
+      expect(Assistant.hasDateCue('Ranger le grenier'), isFalse);
     });
 
     test('sans modèle : règles seulement', () async {
