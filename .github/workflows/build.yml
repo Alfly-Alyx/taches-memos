@@ -83,8 +83,39 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      # Signé avec la clé de débogage : suffisant pour l'installer en test.
-      - run: flutter build apk --release ${{ env.OAUTH_DEFINES }}
+      # Version publiée : celle de l'étiquette (v0.2.0-test → 0.2.0), avec un
+      # numéro de compilation croissant (exigé par Android pour une mise à
+      # jour). Sinon, celle de pubspec.yaml.
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            v="${GITHUB_REF_NAME#v}"; v="${v%%-*}"
+            echo "APP_VER=$v" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=--build-name=$v --build-number=${{ github.run_number }} --dart-define=APP_VERSION=$v" >> "$GITHUB_ENV"
+          else
+            v="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
+            echo "APP_VER=$v" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=" >> "$GITHUB_ENV"
+          fi
+      # Clé de signature (secrets du dépôt). Sans elle, clé de débogage :
+      # l'APK s'installe, mais les mises à jour d'une version à l'autre
+      # échouent (clé différente à chaque fois).
+      - name: Clé de signature
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/publication.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/publication.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Pas de clé de signature : APK signé avec une clé de test."
+          fi
+      - run: flutter build apk --release --target-platform android-arm64 $VERSION_FLAGS ${{ env.OAUTH_DEFINES }}
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: taches-memos-android
@@ -102,11 +133,47 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build windows --release ${{ env.OAUTH_DEFINES }}
+      # Version publiée : celle de l'étiquette (v0.2.0-test → 0.2.0), avec un
+      # numéro de compilation croissant (exigé par Android pour une mise à
+      # jour). Sinon, celle de pubspec.yaml.
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            v="${GITHUB_REF_NAME#v}"; v="${v%%-*}"
+            echo "APP_VER=$v" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=--build-name=$v --build-number=${{ github.run_number }} --dart-define=APP_VERSION=$v" >> "$GITHUB_ENV"
+          else
+            v="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
+            echo "APP_VER=$v" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=" >> "$GITHUB_ENV"
+          fi
+      - run: flutter build windows --release $VERSION_FLAGS ${{ env.OAUTH_DEFINES }}
+        shell: bash
+      # Bibliothèques Visual C++ jointes : l'application se lance même sur
+      # un PC où elles ne sont pas installées.
+      - name: Bibliothèques Visual C++
+        shell: pwsh
+        run: |
+          foreach ($f in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$f" build/windows/x64/runner/Release/
+          }
+      - name: Installateur (Inno Setup)
+        shell: pwsh
+        run: |
+          $v = $env:APP_VER
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$v" installer/taches-memos.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: taches-memos-windows
           path: build/windows/x64/runner/Release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taches-memos-windows-installation
+          path: build/installer/*.exe
 
   release:
     name: Publication des fichiers (tags v*)
@@ -116,12 +183,24 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        with:
+          path: fichiers
       - run: |
-          cd taches-memos-windows && zip -r ../taches-memos-windows.zip . && cd ..
-          mv taches-memos-android/app-release.apk taches-memos-android.apk
+          cd fichiers/taches-memos-windows && zip -r ../../taches-memos-windows.zip . && cd ../..
+          mv fichiers/taches-memos-android/app-release.apk taches-memos-android.apk
+          mv fichiers/taches-memos-windows-installation/*.exe .
+          sha256sum taches-memos-* > SHA256SUMS.txt
+      # Une étiquette avec un tiret (v0.1.0-test) est publiée comme
+      # « préversion ».
       - uses: softprops/action-gh-release@v2
         with:
+          name: ${{ contains(github.ref_name, '-') && format('{0} (version de test)', github.ref_name) || github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body_path: docs/NOTES-VERSION.md
           files: |
+            taches-memos-*-windows-installation.exe
             taches-memos-windows.zip
             taches-memos-android.apk
+            SHA256SUMS.txt

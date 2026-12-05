@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../ai/ai_controller.dart';
 import '../state/app_state.dart';
 import '../sync/sync_controller.dart';
+import '../update/update_controller.dart';
 import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'appearance.dart';
 import 'home_page.dart';
 import 'sync_scope.dart';
 import 'theme.dart';
+import 'update_ui.dart';
 
 class TachesMemosApp extends StatefulWidget {
   const TachesMemosApp({
@@ -16,6 +18,7 @@ class TachesMemosApp extends StatefulWidget {
     required this.state,
     required this.sync,
     this.ai,
+    this.updates,
   });
 
   final AppState state;
@@ -25,11 +28,19 @@ class TachesMemosApp extends StatefulWidget {
   /// (règles simples).
   final AiController? ai;
 
+  /// Mises à jour depuis GitHub (absent dans les tests d'écrans).
+  final UpdateController? updates;
+
   @override
   State<TachesMemosApp> createState() => _TachesMemosAppState();
 }
 
 class _TachesMemosAppState extends State<TachesMemosApp> {
+  Widget _withUpdates(Widget child) {
+    final u = widget.updates;
+    return u == null ? child : UpdateScope(controller: u, child: child);
+  }
+
   late final AiController _ai =
       widget.ai ??
       AiController(
@@ -63,20 +74,25 @@ class _TachesMemosAppState extends State<TachesMemosApp> {
           controller: _ai,
           child: AppearanceScope(
             controller: _appearance,
-            child: ListenableBuilder(
-              listenable: _appearance,
-              builder: (context, _) => MaterialApp(
-                title: 'Tâches et mémos',
-                debugShowCheckedModeBanner: false,
-                theme: buildTheme(Brightness.light, accent: _appearance.accent),
-                darkTheme: buildTheme(
-                  Brightness.dark,
-                  accent: _appearance.accent,
+            child: _withUpdates(
+              ListenableBuilder(
+                listenable: _appearance,
+                builder: (context, _) => MaterialApp(
+                  title: 'Tâches et mémos',
+                  debugShowCheckedModeBanner: false,
+                  theme: buildTheme(
+                    Brightness.light,
+                    accent: _appearance.accent,
+                  ),
+                  darkTheme: buildTheme(
+                    Brightness.dark,
+                    accent: _appearance.accent,
+                  ),
+                  locale: const Locale('fr', 'FR'),
+                  supportedLocales: const [Locale('fr', 'FR')],
+                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                  home: const HomePage(),
                 ),
-                locale: const Locale('fr', 'FR'),
-                supportedLocales: const [Locale('fr', 'FR')],
-                localizationsDelegates: GlobalMaterialLocalizations.delegates,
-                home: const HomePage(),
               ),
             ),
           ),

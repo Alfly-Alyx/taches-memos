@@ -1,0 +1,269 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:taches_memos/update/update_controller.dart';
+import 'package:taches_memos/update/version.dart';
+
+/// Faux GitHub : liste des publications, fichiers et SHA256SUMS.txt.
+class _FakeGitHub {
+  late HttpServer server;
+  final files = <String, List<int>>{};
+  List<Map<String, dynamic>> releases = [];
+  final requests = <String>[];
+
+  Uri get base => Uri.parse('http://127.0.0.1:${server.port}');
+
+  Future<void> start() async {
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      requests.add(req.uri.path);
+      final path = req.uri.path;
+      if (path == '/repos/$updateRepository/releases') {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode(releases));
+      } else if (path.startsWith('/redirige/')) {
+        // Comme GitHub : le fichier est servi après une redirection.
+        req.response.statusCode = HttpStatus.found;
+        req.response.headers.set(
+          HttpHeaders.locationHeader,
+          '/fichiers/${path.substring('/redirige/'.length)}',
+        );
+      } else if (path.startsWith('/fichiers/') &&
+          files.containsKey(path.substring('/fichiers/'.length))) {
+        req.response.add(files[path.substring('/fichiers/'.length)]!);
+      } else {
+        req.response.statusCode = HttpStatus.notFound;
+      }
+      await req.response.close();
+    });
+  }
+
+  /// Ajoute une publication avec ses fichiers (et l'empreinte publiée).
+  void release(
+    String tag,
+    Map<String, List<int>> assets, {
+    bool draft = false,
+    Map<String, String>? wrongSums,
+  }) {
+    final sums = StringBuffer();
+    final list = <Map<String, dynamic>>[];
+    assets.forEach((name, bytes) {
+      final key = '$tag/$name';
+      files[key] = bytes;
+      final sha = wrongSums?[name] ?? sha256.convert(bytes).toString();
+      sums.writeln('$sha  $name');
+      list.add({
+        'name': name,
+        'size': bytes.length,
+        'browser_download_url': '$base/redirige/$key',
+      });
+    });
+    files['$tag/SHA256SUMS.txt'] = utf8.encode(sums.toString());
+    list.add({
+      'name': 'SHA256SUMS.txt',
+      'size': 0,
+      'browser_download_url': '$base/fichiers/$tag/SHA256SUMS.txt',
+    });
+    releases.add({
+      'tag_name': tag,
+      'name': '$tag (version de test)',
+      'draft': draft,
+      'prerelease': tag.contains('-'),
+      'html_url': 'https://github.com/$updateRepository/releases/tag/$tag',
+      'assets': list,
+    });
+  }
+}
+
+void main() {
+  group('versions', () {
+    test('lecture de la partie numérique', () {
+      expect(parseVersion('v0.2.1-test'), [0, 2, 1]);
+      expect(parseVersion('1.10.0'), [1, 10, 0]);
+      expect(parseVersion('nightly'), isNull);
+    });
+
+    test('comparaison', () {
+      expect(isNewer('v0.1.1', '0.1.0'), isTrue);
+      expect(isNewer('v0.10.0', '0.9.9'), isTrue);
+      expect(isNewer('v1.0.0-test', '0.9.0'), isTrue);
+      expect(isNewer('v0.1.0-test', '0.1.0'), isFalse);
+      expect(isNewer('v0.0.9', '0.1.0'), isFalse);
+      expect(isNewer('autre', '0.1.0'), isFalse);
+    });
+
+    test('la version par défaut est celle de pubspec.yaml', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final m = RegExp(
+        r'^version:\s*(\d+\.\d+\.\d+)',
+        multiLine: true,
+      ).firstMatch(pubspec);
+      expect(m, isNotNull);
+      expect(appVersion, m![1]);
+    });
+  });
+
+  group('UpdateController', () {
+    late _FakeGitHub gh;
+    late Directory dir;
+
+    setUp(() async {
+      gh = _FakeGitHub();
+      await gh.start();
+      dir = await Directory.systemTemp.createTemp('maj_test');
+    });
+
+    tearDown(() async {
+      await gh.server.close(force: true);
+      await dir.delete(recursive: true);
+    });
+
+    final exe = List<int>.generate(5000, (i) => i % 251);
+    final apk = List<int>.generate(3000, (i) => (i * 7) % 256);
+
+    UpdateController controller(String platform, {List<String>? installed}) =>
+        UpdateController(
+          directory: Directory('${dir.path}/maj'),
+          currentVersion: '0.1.0',
+          api: gh.base,
+          platform: platform,
+          installerOverride: (path) async => installed?.add(path),
+        );
+
+    test(
+      'Windows : la plus récente est trouvée, téléchargée et vérifiée',
+      () async {
+        gh.release('v0.1.0-test', {
+          'taches-memos-0.1.0-windows-installation.exe': exe,
+        });
+        gh.release('v0.3.0-test', {
+          'taches-memos-0.3.0-windows-installation.exe': exe,
+          'taches-memos-android.apk': apk,
+        });
+        gh.release('v0.2.0', {
+          'taches-memos-0.2.0-windows-installation.exe': exe,
+        });
+        gh.release('v0.9.0', {
+          'taches-memos-0.9.0-windows-installation.exe': exe,
+        }, draft: true);
+        final installed = <String>[];
+        final c = controller('windows', installed: installed);
+        await c.check();
+        expect(c.update?.version, '0.3.0');
+        expect(
+          c.update?.assetName,
+          'taches-memos-0.3.0-windows-installation.exe',
+        );
+        expect(c.update?.sha256, sha256.convert(exe).toString());
+        // Windows : téléchargement automatique.
+        expect(c.status, UpdateStatus.ready);
+        final file = File(
+          '${dir.path}/maj/taches-memos-0.3.0-windows-installation.exe',
+        );
+        expect(await file.readAsBytes(), exe);
+        await c.install();
+        expect(installed, [file.path]);
+        c.dispose();
+      },
+    );
+
+    test('Android : rien n\'est téléchargé avant « Mettre à jour »', () async {
+      gh.release('v0.2.0', {
+        'taches-memos-0.2.0-windows-installation.exe': exe,
+        'taches-memos-android.apk': apk,
+      });
+      final installed = <String>[];
+      final c = controller('android', installed: installed);
+      await c.check();
+      expect(c.status, UpdateStatus.available);
+      expect(c.update?.assetName, 'taches-memos-android.apk');
+      expect(gh.requests.where((r) => r.contains('.apk')), isEmpty);
+      await c.install();
+      expect(c.status, UpdateStatus.installing);
+      expect(installed.single, endsWith('taches-memos-android.apk'));
+      expect(await File(installed.single).readAsBytes(), apk);
+      c.dispose();
+    });
+
+    test('déjà à jour', () async {
+      gh.release('v0.1.0-test', {
+        'taches-memos-0.1.0-windows-installation.exe': exe,
+      });
+      final c = controller('windows');
+      await c.check();
+      expect(c.status, UpdateStatus.upToDate);
+      expect(c.update, isNull);
+      c.dispose();
+    });
+
+    test('publication sans fichier pour cette plateforme : ignorée', () async {
+      gh.release('v0.2.0', {'taches-memos-android.apk': apk});
+      final c = controller('windows');
+      await c.check();
+      expect(c.status, UpdateStatus.upToDate);
+      c.dispose();
+    });
+
+    test('empreinte différente : fichier supprimé, échec signalé', () async {
+      gh.release(
+        'v0.2.0',
+        {'taches-memos-0.2.0-windows-installation.exe': exe},
+        wrongSums: {'taches-memos-0.2.0-windows-installation.exe': '0' * 64},
+      );
+      final installed = <String>[];
+      final c = controller('windows', installed: installed);
+      await c.check();
+      expect(c.status, UpdateStatus.failed);
+      expect(c.error, contains('empreinte'));
+      expect(
+        File('${dir.path}/maj/taches-memos-0.2.0-windows-installation.exe')
+            .existsSync(),
+        isFalse,
+      );
+      await c.install();
+      expect(installed, isEmpty);
+      c.dispose();
+    });
+
+    test('GitHub injoignable : pas d\'erreur bloquante', () async {
+      final closed = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final api = Uri.parse('http://127.0.0.1:${closed.port}');
+      await closed.close(force: true);
+      final c = UpdateController(
+        directory: Directory('${dir.path}/maj'),
+        currentVersion: '0.1.0',
+        api: api,
+        platform: 'windows',
+      );
+      await c.check();
+      expect(c.status, UpdateStatus.idle);
+      expect(c.error, isNotNull);
+      c.dispose();
+    });
+
+    test('anciens fichiers téléchargés supprimés', () async {
+      final old = File(
+        '${dir.path}/maj/taches-memos-0.0.9-windows-installation.exe',
+      );
+      await old.create(recursive: true);
+      gh.release('v0.2.0', {
+        'taches-memos-0.2.0-windows-installation.exe': exe,
+      });
+      final c = controller('windows');
+      await c.check();
+      expect(c.status, UpdateStatus.ready);
+      expect(old.existsSync(), isFalse);
+      c.dispose();
+    });
+
+    test('Linux ou autre : aucune recherche', () async {
+      final c = controller('linux');
+      await c.check();
+      expect(c.status, UpdateStatus.idle);
+      expect(gh.requests, isEmpty);
+      c.dispose();
+    });
+  });
+}
