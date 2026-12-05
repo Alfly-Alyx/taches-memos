@@ -84,7 +84,7 @@ jobs:
           cache: true
       - run: flutter pub get
       # Signé avec la clé de débogage : suffisant pour l'installer en test.
-      - run: flutter build apk --release ${{ env.OAUTH_DEFINES }}
+      - run: flutter build apk --release --target-platform android-arm64 ${{ env.OAUTH_DEFINES }}
       - uses: actions/upload-artifact@v4
         with:
           name: taches-memos-android
@@ -103,10 +103,30 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build windows --release ${{ env.OAUTH_DEFINES }}
+      # Bibliothèques Visual C++ jointes : l'application se lance même sur
+      # un PC où elles ne sont pas installées.
+      - name: Bibliothèques Visual C++
+        shell: pwsh
+        run: |
+          foreach ($f in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$f" build/windows/x64/runner/Release/
+          }
+      - name: Installateur (Inno Setup)
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$v" installer/taches-memos.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: taches-memos-windows
           path: build/windows/x64/runner/Release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taches-memos-windows-installation
+          path: build/installer/*.exe
 
   release:
     name: Publication des fichiers (tags v*)
@@ -116,12 +136,24 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        with:
+          path: fichiers
       - run: |
-          cd taches-memos-windows && zip -r ../taches-memos-windows.zip . && cd ..
-          mv taches-memos-android/app-release.apk taches-memos-android.apk
+          cd fichiers/taches-memos-windows && zip -r ../../taches-memos-windows.zip . && cd ../..
+          mv fichiers/taches-memos-android/app-release.apk taches-memos-android.apk
+          mv fichiers/taches-memos-windows-installation/*.exe .
+          sha256sum taches-memos-* > SHA256SUMS.txt
+      # Une étiquette avec un tiret (v0.1.0-test) est publiée comme
+      # « préversion ».
       - uses: softprops/action-gh-release@v2
         with:
+          name: ${{ contains(github.ref_name, '-') && format('{0} (version de test)', github.ref_name) || github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body_path: docs/NOTES-VERSION.md
           files: |
+            taches-memos-*-windows-installation.exe
             taches-memos-windows.zip
             taches-memos-android.apk
+            SHA256SUMS.txt
