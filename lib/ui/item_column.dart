@@ -9,6 +9,7 @@ import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
 import 'item_tile.dart';
 import 'theme.dart';
+import 'update_ui.dart';
 
 /// Colonne de tâches ou de mémos : liste des éléments et champ d'ajout.
 ///
@@ -83,6 +84,7 @@ class ItemColumn extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
               child: FilterBar(kind: kind),
             ),
+          const UpdateBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           Expanded(
             child: empty
@@ -92,9 +94,19 @@ class ItemColumn extends StatelessWidget {
                     children: rows,
                   ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            child: _AddField(kind: kind),
+          // Barre d'ajout séparée de la liste, bien visible en bas.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Palette.of(context).background,
+              border: Border(top: BorderSide(color: Palette.of(context).line)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: _AddField(kind: kind),
+              ),
+            ),
           ),
         ],
       );
@@ -186,6 +198,12 @@ class ItemColumn extends StatelessWidget {
                 ?headerTrailing,
               ],
             ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: centered(
+            padding: EdgeInsets.zero,
+            const UpdateBanner(padding: EdgeInsets.fromLTRB(48, 20, 40, 0)),
           ),
         ),
         SliverToBoxAdapter(
@@ -324,7 +342,8 @@ class _EmptyHint extends StatelessWidget {
 /// Champ « Nouvelle tâche » / « Nouveau mémo ».
 ///
 /// Sur PC : une ligne discrète (bouton + et texte d'indication) qui devient
-/// une carte avec ombre légère quand elle a le focus.
+/// une carte avec ombre légère quand elle a le focus. Sur téléphone : une
+/// carte toujours visible (bord de la couleur d'accent, bouton + plein).
 class _AddField extends StatefulWidget {
   const _AddField({required this.kind, this.desktop = false});
 
@@ -367,7 +386,9 @@ class _AddFieldState extends State<_AddField> {
     final p = Palette.of(context);
     final theme = Theme.of(context);
     final focused = _focus.hasFocus;
-    final raised = focused || !widget.desktop;
+    final mobile = !widget.desktop;
+    final raised = focused || mobile;
+    final strong = focused || mobile;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -383,6 +404,8 @@ class _AddFieldState extends State<_AddField> {
           border: Border.all(
             color: focused
                 ? p.accent.withValues(alpha: 0.6)
+                : mobile
+                ? p.accent.withValues(alpha: 0.45)
                 : raised
                 ? p.line
                 : Colors.transparent,
@@ -393,6 +416,14 @@ class _AddFieldState extends State<_AddField> {
                     color: p.accent.withValues(alpha: 0.12),
                     blurRadius: 0,
                     spreadRadius: 3,
+                  ),
+                ]
+              : mobile
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
                 ]
               : null,
@@ -408,20 +439,20 @@ class _AddFieldState extends State<_AddField> {
               child: Tooltip(
                 message: 'Ajouter',
                 child: Container(
-                  width: 22,
-                  height: 22,
+                  width: mobile ? 28 : 22,
+                  height: mobile ? 28 : 22,
                   decoration: BoxDecoration(
-                    color: focused ? p.accent : Colors.transparent,
+                    color: strong ? p.accent : Colors.transparent,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: focused ? p.accent : p.faint,
+                      color: strong ? p.accent : p.faint,
                       width: 1.5,
                     ),
                   ),
                   child: Icon(
                     Icons.add_rounded,
-                    size: 16,
-                    color: focused ? p.onAccent : p.muted,
+                    size: mobile ? 20 : 16,
+                    color: strong ? p.onAccent : p.muted,
                   ),
                 ),
               ),
@@ -437,7 +468,8 @@ class _AddFieldState extends State<_AddField> {
                 decoration: InputDecoration(
                   hintText: isTask ? 'Nouvelle tâche' : 'Nouveau mémo',
                   hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                    color: p.faint,
+                    color: mobile ? p.muted : p.faint,
+                    fontWeight: mobile ? FontWeight.w500 : null,
                   ),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,

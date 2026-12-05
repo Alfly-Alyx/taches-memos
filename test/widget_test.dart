@@ -62,6 +62,33 @@ void main() {
     expect(find.text('Tâches (2)'), findsOneWidget);
   });
 
+  testWidgets('téléphone : glisser vers la droite ouvre le menu', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(400, 800));
+    final drawer = find.byType(Drawer);
+    expect(drawer, findsNothing);
+    // Depuis Mémos, le geste revient d'abord aux tâches.
+    await tester.fling(find.byType(TabBarView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('add-memo')), findsOneWidget);
+    await tester.drag(find.byType(TabBarView), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('add-task')), findsOneWidget);
+    expect(drawer, findsNothing);
+    // Sur Tâches, au milieu de l'écran : le menu s'ouvre.
+    await tester.drag(find.byType(TabBarView), const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    Navigator.of(tester.element(drawer)).pop();
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    // Depuis la bande du bord gauche (le menu suit le doigt).
+    await tester.dragFrom(const Offset(30, 400), const Offset(250, 0));
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+  });
+
   testWidgets('PC : Tâches / Mémos dans le volet, réglages et import dans '
       'Paramètres', (tester) async {
     await pumpApp(tester, const Size(1400, 900));

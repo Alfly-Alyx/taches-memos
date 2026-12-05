@@ -1,5 +1,91 @@
 package fr.alyx.taches_memos
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        demanderNotifications()
+    }
+
+    /**
+     * Android 13 et plus : la notification « travail en cours » du service
+     * au premier plan (IA, téléchargement) est masquée sans cette
+     * autorisation. Demandée une seule fois, au premier lancement.
+     */
+    private fun demanderNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val prefs = getSharedPreferences("autorisations", MODE_PRIVATE)
+        if (prefs.getBoolean("notifications_demandees", false)) return
+        prefs.edit().putBoolean("notifications_demandees", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "fr.alyx.taches_memos/premier_plan",
+        ).setMethodCallHandler { call, result ->
+            val raison = call.argument<String>("raison")
+                ?: TravailPremierPlan.RAISON_IA
+            try {
+                when (call.method) {
+                    "debut" -> TravailPremierPlan.envoyer(
+                        applicationContext,
+                        TravailPremierPlan.ACTION_DEBUT,
+                        raison,
+                    )
+                    "fin" -> TravailPremierPlan.envoyer(
+                        applicationContext,
+                        TravailPremierPlan.ACTION_FIN,
+                        raison,
+                    )
+                    else -> {
+                        result.notImplemented()
+                        return@setMethodCallHandler
+                    }
+                }
+                result.success(true)
+            } catch (e: Exception) {
+                // Démarrage refusé (appli en arrière-plan) : le travail
+                // continue sans le service.
+                result.success(false)
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "fr.alyx.taches_memos/mise_a_jour",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "installer") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val chemin = call.argument<String>("chemin")
+            if (chemin == null) {
+                result.error("chemin", "Fichier absent", null)
+                return@setMethodCallHandler
+            }
+            // Copie du fichier dans l'installateur hors du fil principal.
+            Thread {
+                try {
+                    MiseAJour.installer(applicationContext, chemin)
+                    runOnUiThread { result.success(true) }
+                } catch (e: Exception) {
+                    runOnUiThread { result.error("installation", e.message, null) }
+                }
+            }.start()
+        }
+    }
+}

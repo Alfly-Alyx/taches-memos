@@ -62,6 +62,9 @@ class MobileLayout extends StatelessWidget {
               ],
             ),
           ),
+          // Bande de bord plus large que par défaut (20) : en navigation
+          // par gestes, Android garde le tout bord pour « Retour ».
+          drawerEdgeDragWidth: 40 + MediaQuery.paddingOf(context).left,
           drawer: Drawer(
             child: SafeArea(
               child: ListSidebar(
@@ -71,17 +74,62 @@ class MobileLayout extends StatelessWidget {
           ),
           body: const SafeArea(
             top: false,
-            child: TabBarView(
-              children: [
-                ItemColumn(kind: ItemKind.task),
-                ItemColumn(kind: ItemKind.memo),
-              ],
+            child: _SwipeToMenu(
+              child: TabBarView(
+                children: [
+                  ItemColumn(kind: ItemKind.task),
+                  ItemColumn(kind: ItemKind.memo),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Glisser de gauche à droite sur l'onglet « Tâches » (le premier) ouvre
+/// le menu des listes. Sur « Mémos », le même geste revient d'abord aux
+/// tâches.
+class _SwipeToMenu extends StatefulWidget {
+  const _SwipeToMenu({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SwipeToMenu> createState() => _SwipeToMenuState();
+}
+
+class _SwipeToMenuState extends State<_SwipeToMenu> {
+  /// Distance glissée au-delà du premier onglet.
+  double _pulled = 0;
+
+  static const _threshold = 48.0;
+
+  bool _onNotification(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.horizontal) return false;
+    if (n is ScrollStartNotification) {
+      _pulled = 0;
+    } else if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll < 0 &&
+        n.metrics.pixels <= n.metrics.minScrollExtent) {
+      _pulled -= n.overscroll;
+      if (_pulled >= _threshold) {
+        _pulled = double.negativeInfinity;
+        Scaffold.of(context).openDrawer();
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollNotification>(
+        onNotification: _onNotification,
+        child: widget.child,
+      );
 }
 
 /// PC : trois zones, comme Apple Notes ou Linear. À gauche le volet de

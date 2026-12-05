@@ -1,0 +1,348 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+
+import '../energy/foreground_work.dart';
+import 'version.dart';
+
+/// Publication plus récente trouvée sur GitHub.
+class AvailableUpdate {
+  AvailableUpdate({
+    required this.version,
+    required this.tag,
+    required this.name,
+    required this.assetName,
+    required this.assetUrl,
+    required this.size,
+    this.sha256,
+    this.notesUrl,
+  });
+
+  final String version;
+  final String tag;
+  final String name;
+  final String assetName;
+  final Uri assetUrl;
+  final int size;
+  final String? sha256;
+  final Uri? notesUrl;
+}
+
+enum UpdateStatus {
+  idle,
+  checking,
+  upToDate,
+  available,
+  downloading,
+
+  /// Fichier téléchargé et vérifié : prêt à installer.
+  ready,
+  installing,
+  failed,
+}
+
+/// Mises à jour de l'application depuis les publications (releases) du
+/// dépôt GitHub, sur Windows et Android.
+///
+/// Au lancement puis toutes les 12 heures, l'appli lit la liste des
+/// publications (sans compte). Si une version plus récente existe :
+/// - Windows : l'installateur est téléchargé en arrière-plan et vérifié
+///   (empreinte SHA-256 publiée avec la version), puis l'appli propose
+///   « Redémarrer et installer » (installation silencieuse, puis l'appli se
+///   relance).
+/// - Android : l'appli propose « Mettre à jour » ; le fichier est téléchargé
+///   et vérifié, puis Android demande la confirmation habituelle.
+class UpdateController extends ChangeNotifier {
+  UpdateController({
+    required this.directory,
+    this.currentVersion = appVersion,
+    Uri? api,
+    String? platform,
+    @visibleForTesting HttpClient Function()? httpClient,
+    @visibleForTesting this.installerOverride,
+  }) : api = api ?? Uri.parse('https://api.github.com'),
+       platform = platform ?? Platform.operatingSystem,
+       _newClient = httpClient ?? HttpClient.new;
+
+  /// Dossier des fichiers téléchargés.
+  final Directory directory;
+  final String currentVersion;
+  final Uri api;
+  final String platform;
+  final HttpClient Function() _newClient;
+
+  /// Remplace l'installation réelle (tests).
+  final Future<void> Function(String path)? installerOverride;
+
+  static const _channel = MethodChannel('fr.alyx.taches_memos/mise_a_jour');
+  static const checkEvery = Duration(hours: 12);
+
+  UpdateStatus status = UpdateStatus.idle;
+  AvailableUpdate? update;
+  int received = 0;
+  String? error;
+  DateTime? lastCheck;
+  Timer? _timer;
+
+  bool get supported => platform == 'windows' || platform == 'android';
+
+  /// Téléchargement automatique dès qu'une version est trouvée (Windows).
+  bool get autoDownload => platform == 'windows';
+
+  double get progress {
+    final u = update;
+    if (u == null || u.size <= 0) return 0;
+    return (received / u.size).clamp(0, 1);
+  }
+
+  /// Vérifie maintenant, puis toutes les 12 heures.
+  void start({Duration delay = const Duration(seconds: 15)}) {
+    if (!supported) return;
+    _timer?.cancel();
+    _timer = Timer(delay, () async {
+      await check();
+      _timer = Timer.periodic(checkEvery, (_) => check());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String get _assetSuffix => platform == 'windows'
+      ? '-windows-installation.exe'
+      : 'taches-memos-android.apk';
+
+  /// Cherche une version plus récente. Sans réseau, rien ne change.
+  Future<void> check() async {
+    if (!supported) return;
+    if (status == UpdateStatus.downloading ||
+        status == UpdateStatus.ready ||
+        status == UpdateStatus.installing) {
+      return;
+    }
+    status = UpdateStatus.checking;
+    error = null;
+    notifyListeners();
+    final client = _newClient();
+    try {
+      final found = await _latest(client);
+      lastCheck = DateTime.now();
+      if (found == null) {
+        update = null;
+        status = UpdateStatus.upToDate;
+        notifyListeners();
+        return;
+      }
+      update = found;
+      status = UpdateStatus.available;
+      notifyListeners();
+      if (autoDownload) await download();
+    } catch (e) {
+      // Pas de réseau ou GitHub indisponible : nouvel essai plus tard.
+      status = update == null ? UpdateStatus.idle : UpdateStatus.available;
+      error = 'Recherche impossible : $e';
+      notifyListeners();
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<AvailableUpdate?> _latest(HttpClient client) async {
+    final body = await _getText(
+      client,
+      api.resolve('/repos/$updateRepository/releases?per_page=20'),
+    );
+    AvailableUpdate? best;
+    for (final r in jsonDecode(body) as List) {
+      final m = r as Map<String, dynamic>;
+      if (m['draft'] == true) continue;
+      final tag = m['tag_name'] as String? ?? '';
+      final v = parseVersion(tag);
+      if (v == null || !isNewer(tag, currentVersion)) continue;
+      if (best != null && !isNewer(tag, best.version)) continue;
+      Map<String, dynamic>? asset;
+      String? sums;
+      for (final a in (m['assets'] as List? ?? const [])) {
+        final am = a as Map<String, dynamic>;
+        final name = am['name'] as String? ?? '';
+        if (name.endsWith(_assetSuffix)) asset = am;
+        if (name == 'SHA256SUMS.txt') {
+          sums = am['browser_download_url'] as String?;
+        }
+      }
+      if (asset == null) continue;
+      String? sha;
+      if (sums != null) {
+        final text = await _getText(client, Uri.parse(sums));
+        for (final line in const LineSplitter().convert(text)) {
+          final parts = line.trim().split(RegExp(r'\s+\*?'));
+          if (parts.length == 2 && parts[1] == asset['name']) {
+            sha = parts[0].toLowerCase();
+          }
+        }
+      }
+      best = AvailableUpdate(
+        version: v.join('.'),
+        tag: tag,
+        name: (m['name'] as String?)?.trim().isNotEmpty == true
+            ? m['name'] as String
+            : tag,
+        assetName: asset['name'] as String,
+        assetUrl: Uri.parse(asset['browser_download_url'] as String),
+        size: (asset['size'] as num?)?.toInt() ?? 0,
+        sha256: sha,
+        notesUrl: m['html_url'] == null
+            ? null
+            : Uri.parse(m['html_url'] as String),
+      );
+    }
+    return best;
+  }
+
+  String _path(AvailableUpdate u) => p.join(directory.path, u.assetName);
+
+  /// Télécharge et vérifie le fichier de la nouvelle version.
+  Future<void> download() async {
+    final u = update;
+    if (u == null || status == UpdateStatus.downloading) return;
+    status = UpdateStatus.downloading;
+    received = 0;
+    error = null;
+    notifyListeners();
+    final client = _newClient();
+    try {
+      await ForegroundWork.run(ForegroundWork.download, () async {
+        await directory.create(recursive: true);
+        // Fichiers d'une version précédente : inutiles.
+        await for (final f in directory.list()) {
+          if (f is File && p.basename(f.path) != u.assetName) {
+            try {
+              await f.delete();
+            } catch (_) {}
+          }
+        }
+        final file = File(_path(u));
+        if (await file.exists() && await _verified(file, u)) {
+          received = u.size;
+          return;
+        }
+        final res = await _get(client, u.assetUrl);
+        final sink = file.openWrite();
+        var last = DateTime.now();
+        await for (final chunk in res.timeout(const Duration(seconds: 60))) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (DateTime.now().difference(last).inMilliseconds > 250) {
+            last = DateTime.now();
+            notifyListeners();
+          }
+        }
+        await sink.close();
+        if (!await _verified(file, u)) {
+          await file.delete();
+          throw const _UpdateFailure(
+            'Fichier reçu altéré (empreinte différente) : il a été supprimé.',
+          );
+        }
+      });
+      status = UpdateStatus.ready;
+      notifyListeners();
+    } catch (e) {
+      status = UpdateStatus.failed;
+      error = e is _UpdateFailure
+          ? e.message
+          : 'Téléchargement de la mise à jour impossible : $e';
+      notifyListeners();
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<bool> _verified(File f, AvailableUpdate u) async {
+    if (u.size > 0 && await f.length() != u.size) return false;
+    final sha = u.sha256;
+    if (sha == null) return true;
+    final digest = await sha256.bind(f.openRead()).first;
+    return digest.toString() == sha;
+  }
+
+  /// Installe la version téléchargée. Sous Windows, l'appli se ferme et
+  /// l'installateur la relance une fois fini.
+  Future<void> install() async {
+    final u = update;
+    if (u == null) return;
+    if (status != UpdateStatus.ready) {
+      await download();
+      if (status != UpdateStatus.ready) return;
+    }
+    status = UpdateStatus.installing;
+    notifyListeners();
+    try {
+      final path = _path(u);
+      final custom = installerOverride;
+      if (custom != null) {
+        await custom(path);
+      } else if (platform == 'windows') {
+        await Process.start(path, const [
+          '/SILENT',
+          '/SP-',
+          '/SUPPRESSMSGBOXES',
+          '/NORESTART',
+          '/CLOSEAPPLICATIONS',
+        ], mode: ProcessStartMode.detached);
+        exit(0);
+      } else {
+        await _channel.invokeMethod<void>('installer', {'chemin': path});
+        // Android affiche sa confirmation ; l'appli redémarre ensuite.
+        status = UpdateStatus.ready;
+        notifyListeners();
+      }
+    } catch (e) {
+      status = UpdateStatus.failed;
+      error = 'Installation impossible : $e';
+      notifyListeners();
+    }
+  }
+
+  Future<String> _getText(HttpClient client, Uri url) async {
+    final res = await _get(client, url);
+    return res.transform(utf8.decoder).join();
+  }
+
+  Future<HttpClientResponse> _get(HttpClient client, Uri url) async {
+    var u = url;
+    for (var i = 0; i < 6; i++) {
+      final req = await client.getUrl(u).timeout(const Duration(seconds: 30));
+      req.followRedirects = false;
+      req.headers.set(HttpHeaders.userAgentHeader, 'taches-memos-mise-a-jour');
+      req.headers.set(HttpHeaders.acceptHeader, '*/*');
+      final res = await req.close().timeout(const Duration(seconds: 30));
+      if (res.isRedirect) {
+        final loc = res.headers.value(HttpHeaders.locationHeader);
+        await res.drain<void>();
+        if (loc == null) break;
+        u = u.resolve(loc);
+        continue;
+      }
+      if (res.statusCode != HttpStatus.ok) {
+        await res.drain<void>();
+        throw HttpException('code ${res.statusCode}');
+      }
+      return res;
+    }
+    throw const HttpException('trop de redirections');
+  }
+}
+
+class _UpdateFailure implements Exception {
+  const _UpdateFailure(this.message);
+  final String message;
+}

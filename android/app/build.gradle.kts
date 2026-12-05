@@ -1,8 +1,22 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Clé de signature des versions publiées : android/key.properties (jamais
+// dans le dépôt) ou variables d'environnement (GitHub Actions). Toutes les
+// versions doivent être signées avec la même clé, sinon Android refuse la
+// mise à jour. Sans clé, signature de test (débogage).
+val cle = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun valeurCle(nom: String, variable: String): String? =
+    cle.getProperty(nom) ?: System.getenv(variable)?.takeIf { it.isNotEmpty() }
+val fichierCle = valeurCle("storeFile", "ANDROID_KEYSTORE_PATH")
 
 android {
     namespace = "fr.alyx.taches_memos"
@@ -29,11 +43,24 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (fichierCle != null) {
+            create("publication") {
+                storeFile = rootProject.file(fichierCle)
+                storePassword = valeurCle("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = valeurCle("keyAlias", "ANDROID_KEY_ALIAS")
+                keyPassword = valeurCle("keyPassword", "ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (fichierCle != null) {
+                signingConfigs.getByName("publication")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

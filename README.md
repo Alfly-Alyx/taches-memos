@@ -206,13 +206,38 @@ secrète avant l'envoi.
 ## Installer une version de test
 
 Chaque envoi sur la branche `main` construit l'application avec GitHub
-Actions (onglet **Actions** du dépôt, puis le dernier passage réussi) :
+Actions (onglet **Actions** du dépôt, puis le dernier passage réussi).
 
-- `taches-memos-windows` : dossier à décompresser, lancer `taches_memos.exe`.
-- `taches-memos-android` : fichier APK à installer sur le téléphone
-  (autoriser l'installation d'applications de sources inconnues).
+Une étiquette `vX.Y.Z` (ou `vX.Y.Z-test` pour une version de test) crée une
+*Release* GitHub avec l'installateur Windows, le zip, l'APK Android et
+`SHA256SUMS.txt`. La version de l'appli est celle de l'étiquette.
 
-Un tag `vX.Y.Z` publie ces fichiers dans une *Release* GitHub.
+## Mises à jour
+
+L'appli consulte les *Releases* du dépôt au lancement puis toutes les
+12 heures (sans compte, une seule requête). Toute release dont le numéro
+est plus grand que celui de l'appli est proposée, version de test comprise.
+Le fichier téléchargé est vérifié avec `SHA256SUMS.txt` avant l'installation.
+
+- **Windows** : l'installateur est téléchargé en arrière-plan. Un bandeau
+  propose « Redémarrer et installer » : l'appli se ferme, l'installation se
+  fait sans questions et l'appli se relance.
+- **Android** : un bandeau propose « Mettre à jour ». L'APK est téléchargé,
+  puis Android demande la confirmation (obligatoire pour une appli hors
+  Play Store). La première fois, Android demande d'autoriser l'installation
+  depuis cette appli.
+
+Paramètres › À propos › « Rechercher » lance une recherche tout de suite.
+
+Pour qu'Android accepte une mise à jour, chaque APK doit être signé avec
+**la même clé**. Les builds de release la prennent dans quatre secrets du
+dépôt : `ANDROID_KEYSTORE_BASE64` (fichier `.jks` en base64),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`.
+En local, un fichier `android/key.properties` (ignoré par git) peut donner
+`storeFile`, `storePassword`, `keyAlias` et `keyPassword`. Sans clé, l'APK
+est signé avec la clé de débogage et ne peut pas mettre à jour une version
+signée autrement. Garder une sauvegarde de la clé : la perdre oblige à
+désinstaller l'appli pour passer à la version suivante.
 
 ## Développer
 
@@ -257,6 +282,7 @@ lib/
   energy/     Règles d'économie d'énergie et suivi de la batterie
   ai/         IA intégrée (moteur, grammaire, téléchargement du modèle),
               assistant, file de suggestions
+  update/     Mises à jour depuis les Releases GitHub
 packages/
   llama_embarque/  llama.cpp compilé dans l'appli (C + FFI)
   ui/         Écrans (téléphone et PC)

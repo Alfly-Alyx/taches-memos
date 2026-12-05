@@ -83,6 +83,36 @@ const _weekdays = [
 
 String _todayText(DateTime t) => '${_weekdays[t.weekday - 1]} ${toIsoDate(t)}';
 
+/// Repères de dates donnés au modèle : sans eux, « avant jeudi » ou
+/// « samedi » étaient souvent mal convertis (banc du 05/12/2026). Chaque
+/// jour de la semaine y figure une fois (les 7 prochains jours), avec la
+/// semaine prochaine et la fin du mois.
+String calendarText(DateTime today) {
+  final t = DateTime(today.year, today.month, today.day);
+  final b = StringBuffer('Aujourd\'hui : ${_todayText(t)}.\nProchains jours :');
+  for (var i = 1; i <= 7; i++) {
+    final d = DateTime(t.year, t.month, t.day + i);
+    final tag = switch (i) {
+      1 => ' (demain)',
+      2 => ' (après-demain)',
+      _ => '',
+    };
+    b.write(' ${_todayText(d)}$tag${i < 7 ? ',' : '.'}');
+  }
+  final nextMonday = DateTime(t.year, t.month, t.day + 8 - t.weekday);
+  final nextSunday = DateTime(
+    nextMonday.year,
+    nextMonday.month,
+    nextMonday.day + 6,
+  );
+  final endOfMonth = DateTime(t.year, t.month + 1, 0);
+  b.write(
+    '\nSemaine prochaine : du ${toIsoDate(nextMonday)} au '
+    '${toIsoDate(nextSunday)}. Fin du mois : ${toIsoDate(endOfMonth)}.',
+  );
+  return b.toString();
+}
+
 const _system =
     'Tu es l\'assistant d\'une application de tâches et de mémos. Tu réponds '
     'en français, brièvement, uniquement au format JSON demandé. Tu ne '
@@ -168,16 +198,16 @@ class Assistant {
     }
     final prompt =
         '''
-Aujourd'hui : ${_todayText(today)}.
+${calendarText(today)}
 Tâche : « ${task.title} »
 ${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}
 Autres tâches en cours :
 ${list.isEmpty ? '(aucune)' : list}
 Propose :
-- echeance : date limite raisonnable (AAAA-MM-JJ) seulement si le texte en donne une ou si l'urgence est évidente, sinon null ;
-- importance : aucune, basse, normale ou haute ;
+- echeance : AAAA-MM-JJ seulement si le titre ou la note donne une date ou un jour (convertis-le avec les dates ci-dessus ; « avant jeudi » = ce jeudi), ou aujourd'hui si c'est très urgent ; sinon null (n'invente pas de date). Jamais une date passée ;
+- importance : haute si urgent (fuite, panne, pénalité, obligation avec date proche), basse si rien ne presse (loisir, « un jour »), sinon normale ;
 - duree_minutes : temps de travail estimé, entre 5 et 480 ;
-- depend_de : numéros des autres tâches qui doivent être terminées avant celle-ci (souvent aucune) ;
+- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci (ex. commander les pièces avant de réparer) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune ;
 - raison : une phrase courte.''';
     final raw = await e.complete(
       system: _system,
@@ -193,6 +223,13 @@ Propose :
       'haute' => Importance.high,
       _ => null,
     };
+    // Une date sans aucun repère dans le titre ni la note est inventée
+    // (sauf « aujourd'hui » pour une tâche urgente).
+    if (due != null &&
+        !hasDateCue('${task.title} ${task.body}') &&
+        !(imp == Importance.high && due == toIsoDate(today))) {
+      due = null;
+    }
     var minutes = j['duree_minutes'] is int ? j['duree_minutes'] as int : null;
     if (minutes != null && (minutes < 5 || minutes > 480)) minutes = null;
     final deps = <String>{};
@@ -308,9 +345,14 @@ Propose :
     final e = engine!;
     final prompt =
         '''
-Aujourd'hui : ${_todayText(today)}.
-Repère dans le texte ci-dessous les tâches à faire (une action par tâche, titre court commençant par un verbe) et les informations à garder (mémos).
-Échéance : AAAA-MM-JJ seulement si le texte l'indique, sinon null. Liste : nom de la section si le texte en a, sinon null.
+${calendarText(today)}
+Repère dans le texte ci-dessous :
+- les tâches : chaque action que le lecteur doit faire, même écrite « il faut… », « penser à… », « n'oublie pas… », « toi tu… », ou sous forme de problème à régler (« a expiré », « est en panne ») ; une action par tâche, titre court commençant par un verbe ;
+- les mémos : seulement les informations sans action à faire (code, mot de passe, adresse, idée), ainsi que les recettes et modes d'emploi en entier (un seul mémo, pas de tâche pour leurs étapes).
+Ce qu'une autre personne dit faire elle-même (« moi j'apporte… ») n'est pas une tâche du lecteur. Un titre, une salutation ou une signature n'est rien.
+Échéance : AAAA-MM-JJ si le texte donne une date ou un jour (convertis-le avec les dates ci-dessus ; « avant jeudi » = ce jeudi), sinon null. Jamais une date passée.
+Importance : haute si urgent (pénalité, retard, document expiré, fuite), basse si rien ne presse (« un jour »), sinon normale.
+Liste : nom de la section si le texte en a, sinon null.
 
 Texte :
 """
@@ -470,6 +512,18 @@ $text
   }
 
   /// Date AAAA-MM-JJ plausible (pas plus de 2 ans avant/après), sinon null.
+  static final _dateCue = RegExp(
+    r"\d|demain|aujourd|ce soir|cette semaine|semaine|mois|week|lundi|mardi|"
+    r"mercredi|jeudi|vendredi|samedi|dimanche|janvier|f[eé]vrier|mars|avril|"
+    r"mai\b|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre|"
+    r"no[eë]l|r[eé]veillon|urgent|vite|d[eè]s que|avant|apr[eè]s|fin |"
+    r"prochain|rentr[eé]e",
+    caseSensitive: false,
+  );
+
+  /// Vrai si le texte contient un repère de temps (date, jour, urgence…).
+  static bool hasDateCue(String text) => _dateCue.hasMatch(text);
+
   static String? _validDate(Object? v, DateTime today) {
     if (v is! String) return null;
     final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(v.trim());
@@ -478,6 +532,8 @@ $text
     final dt = DateTime(y, mo, d);
     if (dt.month != mo || dt.day != d) return null;
     if ((dt.difference(today).inDays).abs() > 730) return null;
+    // Une échéance déjà passée n'est pas une proposition utile.
+    if (dt.isBefore(DateTime(today.year, today.month, today.day))) return null;
     return toIsoDate(dt);
   }
 
