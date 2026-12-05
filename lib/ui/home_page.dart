@@ -62,6 +62,9 @@ class MobileLayout extends StatelessWidget {
               ],
             ),
           ),
+          // Bande de bord plus large que par défaut (20) : en navigation
+          // par gestes, Android garde le tout bord pour « Retour ».
+          drawerEdgeDragWidth: 40 + MediaQuery.paddingOf(context).left,
           drawer: Drawer(
             child: SafeArea(
               child: ListSidebar(

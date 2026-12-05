@@ -80,6 +80,13 @@ void main() {
     await tester.drag(find.byType(TabBarView), const Offset(200, 0));
     await tester.pumpAndSettle();
     expect(drawer, findsOneWidget);
+    Navigator.of(tester.element(drawer)).pop();
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    // Depuis la bande du bord gauche (le menu suit le doigt).
+    await tester.dragFrom(const Offset(30, 400), const Offset(250, 0));
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
   });
 
   testWidgets('PC : Tâches / Mémos dans le volet, réglages et import dans '
