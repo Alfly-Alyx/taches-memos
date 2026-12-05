@@ -143,21 +143,36 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   std::vector<char> tampon(
       2 * (std::strlen(messages[0].content) + std::strlen(messages[1].content)) +
       512);
-  int32_t n = llama_chat_apply_template(m->gabarit.c_str(), messages, 2, true,
-                                        tampon.data(),
-                                        static_cast<int32_t>(tampon.size()));
-  if (n > static_cast<int32_t>(tampon.size())) {
-    tampon.resize(n);
-    n = llama_chat_apply_template(m->gabarit.c_str(), messages, 2, true,
-                                  tampon.data(),
-                                  static_cast<int32_t>(tampon.size()));
+  std::string invite;
+  if (m->gabarit.find("<|turn>") != std::string::npos) {
+    // Gemma 4 : format absent de la liste intégrée de llama.cpp. Réponse
+    // directe, sans phase de réflexion (canal « thought » vide).
+    invite = std::string("<|turn>system\n") + messages[0].content +
+             "<turn|>\n<|turn>user\n" + messages[1].content +
+             "<turn|>\n<|turn>model\n<|channel>thought\n<channel|>";
+  } else {
+    int32_t n = llama_chat_apply_template(m->gabarit.c_str(), messages, 2,
+                                          true, tampon.data(),
+                                          static_cast<int32_t>(tampon.size()));
+    if (n > static_cast<int32_t>(tampon.size())) {
+      tampon.resize(n);
+      n = llama_chat_apply_template(m->gabarit.c_str(), messages, 2, true,
+                                    tampon.data(),
+                                    static_cast<int32_t>(tampon.size()));
+    }
+    if (n < 0) {
+      ecrire_erreur(erreur, taille_erreur,
+                    "Modèle de conversation du fichier non reconnu.");
+      return nullptr;
+    }
+    invite.assign(tampon.data(), n);
+    // Qwen3 / Qwen3.5 : réponse directe, sans phase de réflexion (bloc
+    // <think> vide, comme enable_thinking=false).
+    if (m->gabarit.find("<|im_start|>") != std::string::npos &&
+        m->gabarit.find("<think>") != std::string::npos) {
+      invite += "<think>\n\n</think>\n\n";
+    }
   }
-  if (n < 0) {
-    ecrire_erreur(erreur, taille_erreur,
-                  "Modèle de conversation du fichier non reconnu.");
-    return nullptr;
-  }
-  const std::string invite(tampon.data(), n);
 
   // 2. Découpage en jetons.
   const int32_t n_invite = -llama_tokenize(m->vocab, invite.c_str(),
