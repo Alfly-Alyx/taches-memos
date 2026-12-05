@@ -19,6 +19,10 @@ Future<void> mesurerIa({
   required void Function(String) log,
   String? libraryPath,
   int? threads,
+
+  /// Travail supplémentaire avec le moteur déjà chargé (scénario
+  /// d'utilisation), avant son déchargement.
+  Future<void> Function(EmbeddedEngine engine)? ensuite,
 }) async {
   log('Mesure de l\'IA intégrée — ${DateTime.now()}');
   log(
@@ -130,6 +134,7 @@ Future<void> mesurerIa({
       );
     }
   }
+  if (ensuite != null) await ensuite(engine);
   log('Mémoire maximale du processus : ${mo(ProcessInfo.maxRss)}');
   await engine.unload();
   log('Mémoire après déchargement : ${mo(ProcessInfo.currentRss)}');
