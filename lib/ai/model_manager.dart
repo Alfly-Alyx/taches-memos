@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../energy/foreground_work.dart';
+
 /// Modèle d'IA de l'application : le même sur tous les appareils.
 class ModelSpec {
   const ModelSpec({
@@ -151,7 +153,10 @@ class ModelManager extends ChangeNotifier {
   /// ou terminé.
   Future<void> download() {
     if (isReady) return Future.value();
-    return _running ??= _download().whenComplete(() => _running = null);
+    return _running ??= ForegroundWork.run(
+      ForegroundWork.download,
+      _download,
+    ).whenComplete(() => _running = null);
   }
 
   /// Met le téléchargement en pause (il pourra reprendre).

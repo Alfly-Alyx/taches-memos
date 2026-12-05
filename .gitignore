@@ -49,3 +49,8 @@ app.*.map.json
 
 # Captures générées par test_shots/
 test_shots/*.png
+
+# Clé de signature Android (jamais dans le dépôt)
+android/key.properties
+*.jks
+*.keystore
