@@ -3,6 +3,10 @@
 ;   flutter build windows --release
 ;   iscc /DAppVersion=0.1.0 installer\taches-memos.iss
 ;
+; Mise à jour depuis l'application : l'installateur est lancé avec /SILENT ;
+; il remplace les fichiers puis relance l'application (pas de
+; « skipifsilent » ci-dessous).
+;
 ; Installation pour l'utilisateur seul (sans droits d'administrateur) dans
 ; %LOCALAPPDATA%\Programs\TachesMemos, raccourcis dans le menu Démarrer et,
 ; au choix, sur le bureau. Le modèle d'IA n'est pas inclus : l'application
@@ -54,4 +58,4 @@ Name: "{group}\Tâches et mémos"; Filename: "{app}\taches_memos.exe"
 Name: "{autodesktop}\Tâches et mémos"; Filename: "{app}\taches_memos.exe"; Tasks: bureau
 
 [Run]
-Filename: "{app}\taches_memos.exe"; Description: "Lancer Tâches et mémos"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\taches_memos.exe"; Description: "Lancer Tâches et mémos"; Flags: nowait postinstall

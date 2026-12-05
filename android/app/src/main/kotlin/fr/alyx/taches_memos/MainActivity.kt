@@ -37,5 +37,28 @@ class MainActivity : FlutterActivity() {
                 result.success(false)
             }
         }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "fr.alyx.taches_memos/mise_a_jour",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "installer") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val chemin = call.argument<String>("chemin")
+            if (chemin == null) {
+                result.error("chemin", "Fichier absent", null)
+                return@setMethodCallHandler
+            }
+            // Copie du fichier dans l'installateur hors du fil principal.
+            Thread {
+                try {
+                    MiseAJour.installer(applicationContext, chemin)
+                    runOnUiThread { result.success(true) }
+                } catch (e: Exception) {
+                    runOnUiThread { result.error("installation", e.message, null) }
+                }
+            }.start()
+        }
     }
 }

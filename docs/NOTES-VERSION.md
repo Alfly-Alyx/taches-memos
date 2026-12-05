@@ -11,8 +11,9 @@ des erreurs. Gardez une copie de ce qui est important.
 - `taches-memos-windows.zip` : la même application, sans installation
   (décompresser puis lancer `taches_memos.exe`).
 - `taches-memos-android.apk` : Android 7 ou plus récent (processeur
-  64 bits). Signée avec une clé de test : Android demandera d'autoriser
-  l'installation depuis cette source.
+  64 bits). Android demandera d'autoriser l'installation depuis cette
+  source.
+- `SHA256SUMS.txt` : empreintes des fichiers.
 
 Windows peut afficher « Windows a protégé votre ordinateur » (fichier non
 signé) : « Informations complémentaires » puis « Exécuter quand même ».
@@ -25,6 +26,13 @@ tout fonctionne hors ligne : les textes ne quittent jamais l'appareil.
 
 Configuration conseillée : PC avec 8 Go de mémoire (l'IA en utilise
 jusqu'à 4,6 Go pendant un calcul) ; téléphone avec 8 Go.
+
+## Mises à jour
+
+L'application vérifie elle-même les nouvelles versions (au lancement, puis
+toutes les 12 heures). Sous Windows, la mise à jour se télécharge seule et
+un bandeau propose « Redémarrer et installer ». Sous Android, un bandeau
+propose « Mettre à jour », puis Android demande la confirmation.
 
 ## Ce qui est prêt
 

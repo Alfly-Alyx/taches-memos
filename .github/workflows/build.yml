@@ -83,8 +83,39 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      # Signé avec la clé de débogage : suffisant pour l'installer en test.
-      - run: flutter build apk --release --target-platform android-arm64 ${{ env.OAUTH_DEFINES }}
+      # Version publiée : celle de l'étiquette (v0.2.0-test → 0.2.0), avec un
+      # numéro de compilation croissant (exigé par Android pour une mise à
+      # jour). Sinon, celle de pubspec.yaml.
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            v="${GITHUB_REF_NAME#v}"; v="${v%%-*}"
+            echo "APP_VER=$v" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=--build-name=$v --build-number=${{ github.run_number }} --dart-define=APP_VERSION=$v" >> "$GITHUB_ENV"
+          else
+            v="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
+            echo "APP_VER=$v" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=" >> "$GITHUB_ENV"
+          fi
+      # Clé de signature (secrets du dépôt). Sans elle, clé de débogage :
+      # l'APK s'installe, mais les mises à jour d'une version à l'autre
+      # échouent (clé différente à chaque fois).
+      - name: Clé de signature
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/publication.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/publication.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Pas de clé de signature : APK signé avec une clé de test."
+          fi
+      - run: flutter build apk --release --target-platform android-arm64 $VERSION_FLAGS ${{ env.OAUTH_DEFINES }}
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: taches-memos-android
@@ -102,7 +133,23 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build windows --release ${{ env.OAUTH_DEFINES }}
+      # Version publiée : celle de l'étiquette (v0.2.0-test → 0.2.0), avec un
+      # numéro de compilation croissant (exigé par Android pour une mise à
+      # jour). Sinon, celle de pubspec.yaml.
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            v="${GITHUB_REF_NAME#v}"; v="${v%%-*}"
+            echo "APP_VER=$v" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=--build-name=$v --build-number=${{ github.run_number }} --dart-define=APP_VERSION=$v" >> "$GITHUB_ENV"
+          else
+            v="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
+            echo "APP_VER=$v" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=" >> "$GITHUB_ENV"
+          fi
+      - run: flutter build windows --release $VERSION_FLAGS ${{ env.OAUTH_DEFINES }}
+        shell: bash
       # Bibliothèques Visual C++ jointes : l'application se lance même sur
       # un PC où elles ne sont pas installées.
       - name: Bibliothèques Visual C++
@@ -114,7 +161,7 @@ jobs:
       - name: Installateur (Inno Setup)
         shell: pwsh
         run: |
-          $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+          $v = $env:APP_VER
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc "/DAppVersion=$v" installer/taches-memos.iss

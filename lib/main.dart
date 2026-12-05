@@ -16,6 +16,7 @@ import 'state/app_state.dart';
 import 'sync/account.dart';
 import 'sync/sync_controller.dart';
 import 'ui/app.dart';
+import 'update/update_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,5 +57,10 @@ Future<void> main() async {
   // La première synchronisation se fait en arrière-plan.
   unawaited(sync.init());
 
-  runApp(TachesMemosApp(state: state, sync: sync, ai: ai));
+  // Mises à jour : publications du dépôt GitHub (Windows et Android).
+  final updates = UpdateController(
+    directory: Directory(p.join(dir.path, 'mises-a-jour')),
+  )..start();
+
+  runApp(TachesMemosApp(state: state, sync: sync, ai: ai, updates: updates));
 }

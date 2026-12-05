@@ -9,6 +9,7 @@ import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
 import 'item_tile.dart';
 import 'theme.dart';
+import 'update_ui.dart';
 
 /// Colonne de tâches ou de mémos : liste des éléments et champ d'ajout.
 ///
@@ -83,6 +84,7 @@ class ItemColumn extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
               child: FilterBar(kind: kind),
             ),
+          const UpdateBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           Expanded(
             child: empty
@@ -186,6 +188,12 @@ class ItemColumn extends StatelessWidget {
                 ?headerTrailing,
               ],
             ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: centered(
+            padding: EdgeInsets.zero,
+            const UpdateBanner(padding: EdgeInsets.fromLTRB(48, 20, 40, 0)),
           ),
         ),
         SliverToBoxAdapter(

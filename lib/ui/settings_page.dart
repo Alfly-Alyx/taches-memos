@@ -9,6 +9,7 @@ import 'import_page.dart';
 import 'sync_scope.dart';
 import 'sync_status.dart';
 import 'theme.dart';
+import 'update_ui.dart';
 
 void openSettings(BuildContext context) {
   Navigator.of(context)
@@ -90,6 +91,9 @@ class SettingsPage extends StatelessWidget {
               const _Section('À propos'),
               const _SettingsCard(
                 children: [
+                  UpdateSettingsTile(
+                    leading: _Badge(Icons.system_update_alt_rounded),
+                  ),
                   ListTile(
                     leading: _Badge(Icons.info_outline),
                     title: Text('Tâches et mémos'),
