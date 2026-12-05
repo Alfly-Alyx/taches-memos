@@ -1,10 +1,37 @@
 package fr.alyx.taches_memos
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        demanderNotifications()
+    }
+
+    /**
+     * Android 13 et plus : la notification « travail en cours » du service
+     * au premier plan (IA, téléchargement) est masquée sans cette
+     * autorisation. Demandée une seule fois, au premier lancement.
+     */
+    private fun demanderNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val prefs = getSharedPreferences("autorisations", MODE_PRIVATE)
+        if (prefs.getBoolean("notifications_demandees", false)) return
+        prefs.edit().putBoolean("notifications_demandees", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
