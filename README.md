@@ -80,8 +80,11 @@ modèle, l'application fonctionne avec des règles simples.
 - Les réponses du modèle sont contraintes par une grammaire (dérivée du
   schéma JSON attendu) : elles se lisent toujours.
 
-**Modèle** : *Qwen2.5 3B Instruct*, fichier GGUF `Q4_K_M` (≈ 2,1 Go,
-≈ 2,3 Go de mémoire en marche), le même sur tous les appareils. Il n'est
+**Modèle** : *Qwen3.5 4B*, fichier GGUF `Q4_K_M` (≈ 2,7 Go, licence
+Apache-2.0 ; ≈ 4,6 Go de mémoire au maximum sur PC, 3,3 Go sur Android),
+le même sur tous les appareils. Il a été choisi après comparaison avec
+Qwen2.5 3B, Qwen3.5 2B et Gemma 4 E2B/E4B sur le PC cible et un téléphone
+(`test_mesures/banc_main.dart`). Il n'est
 pas dans l'installateur : **l'application le télécharge à son premier
 lancement**, sur PC comme sur Android, avec une barre de progression en
 haut de la liste. Le téléchargement vient directement de Hugging Face
