@@ -46,6 +46,34 @@ class FakeEngine implements AiEngine {
 final today = DateTime(2026, 12, 1);
 
 void main() {
+  group('repères de dates', () {
+    test(
+      'chaque jour de la semaine une fois, semaine prochaine, fin du mois',
+      () {
+        final c = calendarText(DateTime(2026, 12, 7, 15, 30));
+        expect(c, contains('Aujourd\'hui : lundi 2026-12-07.'));
+        expect(c, contains('mardi 2026-12-08 (demain)'));
+        expect(c, contains('mercredi 2026-12-09 (après-demain)'));
+        expect(c, contains('jeudi 2026-12-10'));
+        expect(c, contains('lundi 2026-12-14.'));
+        expect(c, contains('du 2026-12-14 au 2026-12-20'));
+        expect(c, contains('Fin du mois : 2026-12-31.'));
+      },
+    );
+
+    test('fin de mois et d\'année', () {
+      final c = calendarText(DateTime(2026, 12, 30));
+      expect(c, contains('vendredi 2027-01-01'));
+      expect(c, contains('du 2027-01-04 au 2027-01-10'));
+      expect(c, contains('Fin du mois : 2026-12-31.'));
+    });
+
+    test('dimanche : la semaine prochaine commence demain', () {
+      final c = calendarText(DateTime(2026, 12, 6));
+      expect(c, contains('du 2026-12-07 au 2026-12-13'));
+    });
+  });
+
   test('PC 8 Go : texte long découpé, fils = cœurs physiques', () async {
     final lines = [for (var i = 0; i < 400; i++) '- Tâche numéro $i à faire'];
     final chunks = Assistant.splitForModel(lines.join('\n'));
