@@ -5,7 +5,14 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
-## Nouveautés
+## Correctifs de la 0.2.1
+
+- Paramètres › Mises à jour : bouton « Mettre à jour » quand une version
+  attend.
+- Les suggestions laissées par la 0.1.0 (« Suggestion disponible ») sont
+  appliquées automatiquement.
+
+## Nouveautés de la 0.2.0
 
 - **Français et anglais** : l'application suit la langue du système.
 - **Import Microsoft To Do par le compte Microsoft** (lecture seule) :
@@ -62,7 +69,13 @@ Signaler un problème : onglet « Issues » du dépôt.
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
 
-## What's new
+## Fixes in 0.2.1
+
+- Settings › Updates: "Update" button when a new version is waiting.
+- Suggestions left by 0.1.0 ("Suggestion available") are applied
+  automatically.
+
+## What's new in 0.2.0
 
 - **French and English**: the app follows the system language.
 - **Microsoft To Do import through the Microsoft account** (read only):
