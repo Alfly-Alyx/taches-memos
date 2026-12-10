@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../storage/oauth.dart';
@@ -12,9 +14,10 @@ enum ConnectorType {
   googleDrive('Google Drive', experimental: true),
   oneDrive('OneDrive', experimental: true);
 
-  const ConnectorType(this.label, {this.experimental = false});
+  const ConnectorType(this._label, {this.experimental = false});
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   /// Connecteurs en statut « test ».
   final bool experimental;
@@ -78,10 +81,21 @@ class AccountConfig {
 
   String get _storageSummary => switch (type) {
     ConnectorType.sftp => 'SFTP · $username@$host:$remoteDir',
-    ConnectorType.localFolder => 'Dossier local · $localDir',
-    ConnectorType.nextcloud =>
-      'Nextcloud · $username@${Uri.tryParse(serverUrl.contains('://') ? serverUrl : 'https://$serverUrl')?.host ?? serverUrl}/$remoteDir',
-    ConnectorType.googleDrive => 'Google Drive · $remoteDir',
+    ConnectorType.localFolder => tr('Dossier local · {localDir}', {
+      'localDir': localDir,
+    }),
+    ConnectorType.nextcloud => tr('Nextcloud · {username}@{v}/{remoteDir}', {
+      'username': username,
+      'v':
+          Uri.tryParse(
+            serverUrl.contains('://') ? serverUrl : 'https://$serverUrl',
+          )?.host ??
+          serverUrl,
+      'remoteDir': remoteDir,
+    }),
+    ConnectorType.googleDrive => tr('Google Drive · {remoteDir}', {
+      'remoteDir': remoteDir,
+    }),
     ConnectorType.oneDrive => 'OneDrive · Applications/…/$remoteDir',
   };
 

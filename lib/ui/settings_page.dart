@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:taches_memos/l10n/tr.dart';
 
 import '../ai/ai_controller.dart';
 
@@ -27,24 +28,21 @@ class SettingsPage extends StatelessWidget {
     final p = Palette.of(context);
     return Scaffold(
       backgroundColor: p.sidebar,
-      appBar: AppBar(
-        backgroundColor: p.sidebar,
-        title: const Text('Paramètres'),
-      ),
+      appBar: AppBar(backgroundColor: p.sidebar, title: Text(tr('Paramètres'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
             children: [
-              const _Section('Apparence'),
+              _Section(tr('Apparence')),
               const _SettingsCard(children: [_AccentPicker()]),
-              const _Section('Synchronisation'),
+              _Section(tr('Synchronisation')),
               _SettingsCard(
                 children: [
                   ListTile(
                     leading: _Badge(syncStatusIcon(sync)),
-                    title: const Text('Compte et synchronisation'),
+                    title: Text(tr('Compte et synchronisation')),
                     subtitle: Text(
                       sync.config == null
                           ? syncStatusText(sync)
@@ -55,52 +53,54 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ],
               ),
-              const _Section('Données'),
+              _Section(tr('Données')),
               _SettingsCard(
                 children: [
                   ListTile(
                     leading: _Badge(Icons.download_outlined),
-                    title: const Text('Importer'),
-                    subtitle: const Text(
-                      'Texte collé, PDF ou export Microsoft To Do',
-                    ),
+                    title: Text(tr('Importer')),
+                    subtitle: Text(tr('Texte collé, PDF ou Microsoft To Do')),
                     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                     onTap: () => openImportPage(context),
                   ),
                 ],
               ),
-              const _Section('Intelligence artificielle'),
+              _Section(tr('Intelligence artificielle')),
               _SettingsCard(
                 children: [
                   ListTile(
                     leading: _Badge(Icons.auto_awesome_outlined),
-                    title: const Text('IA intégrée'),
+                    title: Text(tr('IA intégrée')),
                     subtitle: Text(
                       ai.hasModel && ai.modelAvailable
-                          ? 'Activée · ${ai.models?.spec.label ?? 'modèle choisi'}'
+                          ? tr('Activée · {v}', {
+                              'v': ai.models?.spec.label ?? tr('modèle choisi'),
+                            })
                           : ai.config.mode == AiMode.none &&
                                 ai.config.userDisabled
-                          ? 'Désactivée : règles simples'
-                          : 'Modèle en préparation : règles simples en attendant',
+                          ? tr('Désactivée : règles simples')
+                          : tr(
+                              'Modèle en préparation : règles simples en attendant',
+                            ),
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                     onTap: () => openAiSettings(context),
                   ),
                 ],
               ),
-              const _Section('À propos'),
-              const _SettingsCard(
+              _Section(tr('À propos')),
+              _SettingsCard(
                 children: [
                   UpdateSettingsTile(
                     leading: _Badge(Icons.system_update_alt_rounded),
                   ),
                   ListTile(
                     leading: _Badge(Icons.info_outline),
-                    title: Text('Tâches et mémos'),
+                    title: Text(tr('Tâches et mémos')),
                     subtitle: Text(
-                      'Logiciel libre sous licence GPL-3.0. Les données '
-                      'restent sur vos appareils et sur l\'espace de '
-                      'stockage choisi, chiffrées avant l\'envoi.',
+                      tr(
+                        'Logiciel libre sous licence GPL-3.0. Les données restent sur vos appareils et sur l\'espace de stockage choisi, chiffrées avant l\'envoi.',
+                      ),
                     ),
                   ),
                 ],
@@ -170,7 +170,7 @@ class _AccentPicker extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return ListTile(
       leading: const _Badge(Icons.palette_outlined),
-      title: const Text('Couleur'),
+      title: Text(tr('Couleur')),
       subtitle: Text(appearance.accent.label),
       trailing: Wrap(
         spacing: 10,

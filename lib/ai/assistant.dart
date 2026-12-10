@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../import/text_import.dart';
+import '../l10n/tr.dart';
 import '../model/models.dart';
 import '../ui/format.dart' show toIsoDate;
 import 'ai_engine.dart';
@@ -113,10 +114,14 @@ String calendarText(DateTime today) {
   return b.toString();
 }
 
-const _system =
+/// Consigne générale. Les titres restent dans la langue du texte de
+/// l'utilisateur ; les explications suivent la langue de l'interface.
+String get _system =>
     'Tu es l\'assistant d\'une application de tâches et de mémos. Tu réponds '
-    'en français, brièvement, uniquement au format JSON demandé. Tu ne '
-    'inventes pas d\'information absente du texte.';
+    'brièvement, uniquement au format JSON demandé. Tu ne '
+    'inventes pas d\'information absente du texte. Les titres, textes et '
+    'étapes sont écrits dans la langue du texte de l\'utilisateur ; la '
+    'raison est écrite en ${AppLanguage.isEnglish ? 'anglais' : 'français'}.';
 
 /// Fonctions d'IA de l'application. Sans moteur ([engine] `null`), elles
 /// se replient sur les règles quand c'est possible.
@@ -206,7 +211,7 @@ ${list.isEmpty ? '(aucune)' : list}
 Propose :
 - echeance : AAAA-MM-JJ seulement si le titre ou la note donne une date ou un jour (convertis-le avec les dates ci-dessus ; « avant jeudi » = ce jeudi), ou aujourd'hui si c'est très urgent ; sinon null (n'invente pas de date). Jamais une date passée ;
 - importance : haute si urgent (fuite, panne, pénalité, obligation avec date proche), basse si rien ne presse (loisir, « un jour »), sinon normale ;
-- duree_minutes : temps de travail estimé, entre 5 et 480 ;
+- duree_minutes : temps de travail réel estimé pour CETTE tâche, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; comparer et acheter un objet en ligne 30 à 45 ; faire les courses 60 ; un rendez-vous avec trajet 90 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
 - depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci (ex. commander les pièces avant de réparer) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune ;
 - raison : une phrase courte.''';
     final raw = await e.complete(
@@ -259,7 +264,7 @@ Propose :
     'properties': {
       'elements': {
         'type': 'array',
-        'maxItems': 20,
+        'maxItems': 40,
         'items': {
           'type': 'object',
           'properties': {
@@ -269,42 +274,37 @@ Propose :
             },
             'titre': {'type': 'string', 'maxLength': 120},
             'texte': {'type': 'string', 'maxLength': 400},
-            'echeance': {
-              'type': ['string', 'null'],
-              'pattern': r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
-            },
-            'importance': {
-              'type': 'string',
-              'enum': ['aucune', 'basse', 'normale', 'haute'],
-            },
             'liste': {
               'type': ['string', 'null'],
               'maxLength': 60,
             },
           },
-          'required': [
-            'type',
-            'titre',
-            'texte',
-            'echeance',
-            'importance',
-            'liste',
-          ],
+          'required': ['type', 'titre', 'texte', 'liste'],
         },
       },
     },
     'required': ['elements'],
   };
 
-  /// Taille d'un morceau de texte envoyé au modèle : avec la consigne et
-  /// la réponse, il tient dans un contexte de 4096 jetons (PC de 8 Go).
-  static const detectChunkChars = 3500;
+  /// Taille d'un morceau de texte envoyé au modèle. Petite, pour que la
+  /// réponse (au plus 40 éléments) tienne toujours : une longue liste de
+  /// tâches courtes faisait sinon perdre la plupart des éléments (21 sur
+  /// 91, constaté le 06/12/2026).
+  static const detectChunkChars = 1500;
 
-  /// Découpe un texte en morceaux d'au plus [max] caractères, aux fins de
-  /// ligne quand c'est possible.
-  static List<String> splitForModel(String text, [int max = detectChunkChars]) {
+  /// Nombre de lignes non vides au plus par morceau.
+  static const detectChunkLines = 15;
+
+  /// Découpe un texte en morceaux d'au plus [max] caractères et
+  /// [maxLines] lignes non vides, aux fins de ligne quand c'est possible.
+  static List<String> splitForModel(
+    String text, [
+    int max = detectChunkChars,
+    int maxLines = detectChunkLines,
+  ]) {
     final chunks = <String>[];
     final buf = StringBuffer();
+    var lines = 0;
     for (var line in text.split('\n')) {
       while (line.length > max) {
         if (buf.isNotEmpty) {
@@ -314,26 +314,45 @@ Propose :
         chunks.add(line.substring(0, max));
         line = line.substring(max);
       }
-      if (buf.length + line.length + 1 > max && buf.isNotEmpty) {
+      if ((buf.length + line.length + 1 > max ||
+              (line.trim().isNotEmpty && lines >= maxLines)) &&
+          buf.isNotEmpty) {
         chunks.add(buf.toString());
         buf.clear();
+        lines = 0;
       }
       if (buf.isNotEmpty) buf.write('\n');
       buf.write(line);
+      if (line.trim().isNotEmpty) lines++;
     }
     if (buf.toString().trim().isNotEmpty) chunks.add(buf.toString());
     return chunks.where((c) => c.trim().isNotEmpty).toList();
   }
 
   /// Repère tâches et mémos dans un texte libre, morceau par morceau. Sans
-  /// modèle : règles.
-  Future<List<ImportCandidate>> detect(String text, DateTime today) async {
+  /// modèle : règles. Une copie de Microsoft To Do, dont la forme est
+  /// connue, est lue par les règles (plus juste et immédiat).
+  ///
+  /// [onProgress] reçoit le nombre de morceaux traités et le total ;
+  /// [cancelled] permet d'arrêter entre deux morceaux.
+  Future<List<ImportCandidate>> detect(
+    String text,
+    DateTime today, {
+    void Function(int done, int total)? onProgress,
+    bool Function()? cancelled,
+  }) async {
     if (engine == null || text.trim().isEmpty) {
       return parseImportText(text, today);
     }
+    final todo = parseTodoCopy(text, today);
+    if (todo != null) return todo;
     final result = <ImportCandidate>[];
-    for (final chunk in splitForModel(text)) {
-      result.addAll(await _detectChunk(chunk, today));
+    final chunks = splitForModel(text);
+    onProgress?.call(0, chunks.length);
+    for (var i = 0; i < chunks.length; i++) {
+      if (cancelled?.call() ?? false) break;
+      result.addAll(await _detectChunk(chunks[i], today));
+      onProgress?.call(i + 1, chunks.length);
     }
     return result.isEmpty ? parseImportText(text, today) : result;
   }
@@ -350,8 +369,7 @@ Repère dans le texte ci-dessous :
 - les tâches : chaque action que le lecteur doit faire, même écrite « il faut… », « penser à… », « n'oublie pas… », « toi tu… », ou sous forme de problème à régler (« a expiré », « est en panne ») ; une action par tâche, titre court commençant par un verbe ;
 - les mémos : seulement les informations sans action à faire (code, mot de passe, adresse, idée), ainsi que les recettes et modes d'emploi en entier (un seul mémo, pas de tâche pour leurs étapes).
 Ce qu'une autre personne dit faire elle-même (« moi j'apporte… ») n'est pas une tâche du lecteur. Un titre, une salutation ou une signature n'est rien.
-Échéance : AAAA-MM-JJ si le texte donne une date ou un jour (convertis-le avec les dates ci-dessus ; « avant jeudi » = ce jeudi), sinon null. Jamais une date passée.
-Importance : haute si urgent (pénalité, retard, document expiré, fuite), basse si rien ne presse (« un jour »), sinon normale.
+Chaque ligne du texte qui est une action donne une tâche : n'en saute aucune. Garde dans le titre les dates et indications écrites (« avant jeudi », « urgent »).
 Liste : nom de la section si le texte en a, sinon null.
 
 Texte :
@@ -371,24 +389,18 @@ $text
       final title = (el['titre'] as String? ?? '').trim();
       if (title.isEmpty) continue;
       final isTask = el['type'] != 'memo';
-      final hints = parseTaskHints(title, today);
+      // Échéance et importance : seulement celles écrites dans le texte
+      // (les règles les retirent du titre). Le reste est proposé ensuite,
+      // tâche par tâche, par l'IA (suggestions).
+      final hints = isTask ? parseTaskHints(title, today) : null;
       result.add(
         ImportCandidate(
-          title: _clip(title, 200),
+          title: _clip(hints?.title ?? title, 200),
           kind: isTask ? ItemKind.task : ItemKind.memo,
           body: (el['texte'] as String? ?? '').trim(),
-          dueDate: isTask
-              ? (_validDate(el['echeance'], today) ?? hints.dueDate)
-              : null,
-          importance: isTask
-              ? switch (el['importance']) {
-                  'basse' => Importance.low,
-                  'normale' => Importance.normal,
-                  'haute' => Importance.high,
-                  _ => hints.importance,
-                }
-              : Importance.none,
-          estimateMinutes: isTask ? hints.estimateMinutes : null,
+          dueDate: hints?.dueDate,
+          importance: hints?.importance ?? Importance.none,
+          estimateMinutes: hints?.estimateMinutes,
           listName: (el['liste'] as String?)?.trim().isEmpty ?? true
               ? null
               : (el['liste'] as String).trim(),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:taches_memos/l10n/tr.dart';
 
 import '../model/models.dart';
 import 'app_scope.dart';
@@ -9,8 +10,8 @@ Future<Item?> showLinkPicker(BuildContext context, Item item) {
   final wantMemo = item.kind == ItemKind.task;
   return showItemPicker(
     context,
-    title: wantMemo ? 'Lier à un mémo' : 'Lier à une tâche',
-    emptyText: wantMemo ? 'Aucun mémo à lier' : 'Aucune tâche à lier',
+    title: wantMemo ? tr('Lier à un mémo') : tr('Lier à une tâche'),
+    emptyText: wantMemo ? tr('Aucun mémo à lier') : tr('Aucune tâche à lier'),
     candidates: (q) => state.linkCandidates(item, q),
   );
 }
@@ -66,9 +67,9 @@ class _ItemPickerDialogState extends State<_ItemPickerDialog> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 autofocus: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Rechercher',
+                  hintText: tr('Rechercher'),
                 ),
                 onChanged: (v) => setState(() => _query = v),
               ),
@@ -103,7 +104,7 @@ class _ItemPickerDialogState extends State<_ItemPickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
+          child: Text(tr('Annuler')),
         ),
       ],
     );

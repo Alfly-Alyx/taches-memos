@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -22,7 +23,7 @@ class AccountPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = SyncScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Compte et synchronisation')),
+      appBar: AppBar(title: Text(tr('Compte et synchronisation'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -56,8 +57,12 @@ class _ConnectedView extends StatelessWidget {
           subtitle: c.lastSync == null
               ? null
               : Text(
-                  'Dernière réussite : '
-                  '${DateFormat('d MMM y, HH:mm', 'fr_FR').format(c.lastSync!)}',
+                  tr('Dernière réussite : {v}', {
+                    'v': DateFormat(
+                      'd MMM y, HH:mm',
+                      AppLanguage.intlLocale,
+                    ).format(c.lastSync!),
+                  }),
                 ),
         ),
         if (c.lastError != null)
@@ -72,14 +77,16 @@ class _ConnectedView extends StatelessWidget {
           ),
         if (report != null)
           Text(
-            'Dernière synchronisation : ${report.sent} envoyé(s), '
-            '${report.received} reçu(s).',
+            tr(
+              'Dernière synchronisation : {sent} envoyé(s), {received} reçu(s).',
+              {'sent': report.sent, 'received': report.received},
+            ),
             style: theme.textTheme.bodySmall,
           ),
         const SizedBox(height: 16),
         FilledButton.icon(
           icon: const Icon(Icons.sync),
-          label: const Text('Synchroniser maintenant'),
+          label: Text(tr('Synchroniser maintenant')),
           onPressed: c.status == SyncStatus.syncing ? null : c.syncNow,
         ),
         const SizedBox(height: 24),
@@ -87,27 +94,27 @@ class _ConnectedView extends StatelessWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.storage_outlined),
-          title: const Text('Stockage'),
+          title: Text(tr('Stockage')),
           subtitle: Text(config.summary),
         ),
         if (config.hostKeyFingerprint != null)
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.fingerprint),
-            title: const Text('Empreinte du serveur (SHA-256)'),
+            title: Text(tr('Empreinte du serveur (SHA-256)')),
             subtitle: SelectableText(config.hostKeyFingerprint!),
           ),
         if (config.spaceId != null)
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.tag),
-            title: const Text('Identifiant de l\'espace'),
+            title: Text(tr('Identifiant de l\'espace')),
             subtitle: SelectableText(config.spaceId!),
           ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.devices_outlined),
-          title: const Text('Identifiant de cet appareil'),
+          title: Text(tr('Identifiant de cet appareil')),
           subtitle: SelectableText(c.state.deviceId),
         ),
         const SizedBox(height: 16),
@@ -119,8 +126,8 @@ class _ConnectedView extends StatelessWidget {
             label: Text(
               config.type == ConnectorType.sftp &&
                       config.auth == SftpAuth.privateKey
-                  ? 'Modifier la clé privée'
-                  : 'Modifier le mot de passe',
+                  ? tr('Modifier la clé privée')
+                  : tr('Modifier le mot de passe'),
             ),
             onPressed: c.status == SyncStatus.syncing
                 ? null
@@ -133,25 +140,25 @@ class _ConnectedView extends StatelessWidget {
         ],
         OutlinedButton.icon(
           icon: const Icon(Icons.logout),
-          label: const Text('Déconnecter cet appareil'),
+          label: Text(tr('Déconnecter cet appareil')),
           onPressed: () async {
             final ok = await showDialog<bool>(
               context: context,
               builder: (ctx) => AlertDialog(
-                title: const Text('Déconnecter cet appareil ?'),
-                content: const Text(
-                  'Les tâches et mémos restent sur cet appareil et sur le '
-                  'serveur. La synchronisation s\'arrête, et les mots de '
-                  'passe enregistrés sont effacés de cet appareil.',
+                title: Text(tr('Déconnecter cet appareil ?')),
+                content: Text(
+                  tr(
+                    'Les tâches et mémos restent sur cet appareil et sur le serveur. La synchronisation s\'arrête, et les mots de passe enregistrés sont effacés de cet appareil.',
+                  ),
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Annuler'),
+                    child: Text(tr('Annuler')),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Déconnecter'),
+                    child: Text(tr('Déconnecter')),
                   ),
                 ],
               ),
@@ -213,7 +220,7 @@ class _ConnectFormState extends State<_ConnectForm> {
   }
 
   String? _required(String? v) =>
-      (v == null || v.trim().isEmpty) ? 'Champ obligatoire' : null;
+      (v == null || v.trim().isEmpty) ? tr('Champ obligatoire') : null;
 
   Future<void> _signIn() async {
     final provider = _type == ConnectorType.oneDrive
@@ -229,7 +236,7 @@ class _ConnectFormState extends State<_ConnectForm> {
         openBrowser: (url) async {
           final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
           if (!ok) {
-            throw StorageException('Impossible d\'ouvrir le navigateur.');
+            throw StorageException(tr('Impossible d\'ouvrir le navigateur.'));
           }
         },
       );
@@ -250,7 +257,7 @@ class _ConnectFormState extends State<_ConnectForm> {
     if (!_form.currentState!.validate()) return;
     if (_type.usesOAuth && !_signedIn) {
       setState(
-        () => _error = 'Connectez d\'abord le compte (« Se connecter »).',
+        () => _error = tr('Connectez d\'abord le compte (« Se connecter »).'),
       );
       return;
     }
@@ -292,8 +299,10 @@ class _ConnectFormState extends State<_ConnectForm> {
         SnackBar(
           content: Text(
             created
-                ? 'Espace créé. Les données de cet appareil y sont envoyées.'
-                : 'Espace rejoint. Les données sont en cours de fusion.',
+                ? tr(
+                    'Espace créé. Les données de cet appareil y sont envoyées.',
+                  )
+                : tr('Espace rejoint. Les données sont en cours de fusion.'),
           ),
         ),
       );
@@ -316,9 +325,9 @@ class _ConnectFormState extends State<_ConnectForm> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Les tâches et mémos sont chiffrés automatiquement sur cet '
-            'appareil avant l\'envoi. Utilisez le même pseudo et les mêmes '
-            'réglages sur chacun de vos appareils.',
+            tr(
+              'Les tâches et mémos sont chiffrés automatiquement sur cet appareil avant l\'envoi. Utilisez le même pseudo et les mêmes réglages sur chacun de vos appareils.',
+            ),
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -326,19 +335,18 @@ class _ConnectFormState extends State<_ConnectForm> {
             key: const ValueKey('pseudo'),
             controller: _pseudo,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Pseudo',
-              helperText:
-                  'Plusieurs personnes (une famille) peuvent partager le même '
-                  'serveur : chacune a ses propres tâches et mémos, rangés '
-                  'sous son pseudo.',
+            decoration: InputDecoration(
+              labelText: tr('Pseudo'),
+              helperText: tr(
+                'Plusieurs personnes (une famille) peuvent partager le même serveur : chacune a ses propres tâches et mémos, rangés sous son pseudo.',
+              ),
               helperMaxLines: 3,
               border: OutlineInputBorder(),
             ),
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Champ obligatoire';
+              if (v == null || v.trim().isEmpty) return tr('Champ obligatoire');
               if (pseudoFolderName(v).isEmpty) {
-                return 'Au moins une lettre ou un chiffre';
+                return tr('Au moins une lettre ou un chiffre');
               }
               return null;
             },
@@ -347,8 +355,8 @@ class _ConnectFormState extends State<_ConnectForm> {
           DropdownButtonFormField<ConnectorType>(
             initialValue: _type,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Stockage',
+            decoration: InputDecoration(
+              labelText: tr('Stockage'),
               border: OutlineInputBorder(),
             ),
             items: [
@@ -360,7 +368,7 @@ class _ConnectFormState extends State<_ConnectForm> {
                     child: Text(
                       overflow: TextOverflow.ellipsis,
                       !t.available
-                          ? '${t.label} (non disponible)'
+                          ? tr('{label} (non disponible)', {'label': t.label})
                           : t.experimental
                           ? '${t.label} (test)'
                           : t.label,
@@ -382,7 +390,7 @@ class _ConnectFormState extends State<_ConnectForm> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             value: _showSecrets,
-            title: const Text('Afficher les mots de passe'),
+            title: Text(tr('Afficher les mots de passe')),
             onChanged: (v) => setState(() => _showSecrets = v ?? false),
           ),
           if (_error != null)
@@ -413,7 +421,7 @@ class _ConnectFormState extends State<_ConnectForm> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.link),
-            label: Text(_busy ? 'Connexion…' : 'Connecter'),
+            label: Text(_busy ? tr('Connexion…') : tr('Connecter')),
             onPressed: _busy ? null : _submit,
           ),
         ],
@@ -430,8 +438,8 @@ class _ConnectFormState extends State<_ConnectForm> {
           child: TextFormField(
             key: const ValueKey('host'),
             controller: _host,
-            decoration: const InputDecoration(
-              labelText: 'Serveur',
+            decoration: InputDecoration(
+              labelText: tr('Serveur'),
               hintText: 'ftp.cluster0XX.hosting.ovh.net',
               border: OutlineInputBorder(),
             ),
@@ -443,14 +451,14 @@ class _ConnectFormState extends State<_ConnectForm> {
         Expanded(
           child: TextFormField(
             controller: _port,
-            decoration: const InputDecoration(
-              labelText: 'Port',
+            decoration: InputDecoration(
+              labelText: tr('Port'),
               border: OutlineInputBorder(),
             ),
             keyboardType: TextInputType.number,
             validator: (v) {
               final p = int.tryParse(v ?? '');
-              return (p == null || p < 1 || p > 65535) ? 'Invalide' : null;
+              return (p == null || p < 1 || p > 65535) ? tr('Invalide') : null;
             },
           ),
         ),
@@ -460,8 +468,8 @@ class _ConnectFormState extends State<_ConnectForm> {
     TextFormField(
       key: const ValueKey('user'),
       controller: _user,
-      decoration: const InputDecoration(
-        labelText: 'Utilisateur',
+      decoration: InputDecoration(
+        labelText: tr('Utilisateur'),
         border: OutlineInputBorder(),
       ),
       validator: _required,
@@ -469,9 +477,15 @@ class _ConnectFormState extends State<_ConnectForm> {
     const SizedBox(height: 12),
     SegmentedButton<SftpAuth>(
       showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(value: SftpAuth.password, label: Text('Mot de passe')),
-        ButtonSegment(value: SftpAuth.privateKey, label: Text('Clé privée')),
+      segments: [
+        ButtonSegment(
+          value: SftpAuth.password,
+          label: Text(tr('Mot de passe')),
+        ),
+        ButtonSegment(
+          value: SftpAuth.privateKey,
+          label: Text(tr('Clé privée')),
+        ),
       ],
       selected: {_auth},
       onSelectionChanged: (s) => setState(() => _auth = s.first),
@@ -482,8 +496,8 @@ class _ConnectFormState extends State<_ConnectForm> {
         key: const ValueKey('password'),
         controller: _password,
         obscureText: !_showSecrets,
-        decoration: const InputDecoration(
-          labelText: 'Mot de passe SFTP',
+        decoration: InputDecoration(
+          labelText: tr('Mot de passe SFTP'),
           border: OutlineInputBorder(),
         ),
         validator: _required,
@@ -493,8 +507,8 @@ class _ConnectFormState extends State<_ConnectForm> {
         controller: _privateKey,
         minLines: 3,
         maxLines: 6,
-        decoration: const InputDecoration(
-          labelText: 'Clé privée (format OpenSSH)',
+        decoration: InputDecoration(
+          labelText: tr('Clé privée (format OpenSSH)'),
           hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',
           border: OutlineInputBorder(),
         ),
@@ -504,8 +518,8 @@ class _ConnectFormState extends State<_ConnectForm> {
       TextFormField(
         controller: _keyPassphrase,
         obscureText: !_showSecrets,
-        decoration: const InputDecoration(
-          labelText: 'Mot de passe de la clé (facultatif)',
+        decoration: InputDecoration(
+          labelText: tr('Mot de passe de la clé (facultatif)'),
           border: OutlineInputBorder(),
         ),
       ),
@@ -514,20 +528,20 @@ class _ConnectFormState extends State<_ConnectForm> {
     TextFormField(
       key: const ValueKey('remoteDir'),
       controller: _remoteDir,
-      decoration: const InputDecoration(
-        labelText: 'Dossier sur le serveur',
-        helperText:
-            'Hors du dossier public « www », pour qu\'il ne soit pas '
-            'accessible depuis Internet.',
+      decoration: InputDecoration(
+        labelText: tr('Dossier sur le serveur'),
+        helperText: tr(
+          'Hors du dossier public « www », pour qu\'il ne soit pas accessible depuis Internet.',
+        ),
         helperMaxLines: 2,
         border: OutlineInputBorder(),
       ),
       validator: (v) {
         final t = v?.trim() ?? '';
-        if (t.isEmpty) return 'Champ obligatoire';
+        if (t.isEmpty) return tr('Champ obligatoire');
         final first = t.replaceFirst(RegExp(r'^/+'), '').split('/').first;
         if (first == 'www' || first == 'public_html') {
-          return 'Ce dossier est public : choisissez-en un autre';
+          return tr('Ce dossier est public : choisissez-en un autre');
         }
         return null;
       },
@@ -538,12 +552,12 @@ class _ConnectFormState extends State<_ConnectForm> {
     TextFormField(
       key: const ValueKey('localDir'),
       controller: _localDir,
-      decoration: const InputDecoration(
-        labelText: 'Chemin du dossier',
+      decoration: InputDecoration(
+        labelText: tr('Chemin du dossier'),
         hintText: r'C:\Users\…\OneDrive\taches-memos',
-        helperText:
-            'Un dossier déjà synchronisé par un autre logiciel (OneDrive, '
-            'Nextcloud…), ou un dossier de test.',
+        helperText: tr(
+          'Un dossier déjà synchronisé par un autre logiciel (OneDrive, Nextcloud…), ou un dossier de test.',
+        ),
         helperMaxLines: 2,
         border: OutlineInputBorder(),
       ),
@@ -556,8 +570,8 @@ class _ConnectFormState extends State<_ConnectForm> {
       key: const ValueKey('serverUrl'),
       controller: _serverUrl,
       keyboardType: TextInputType.url,
-      decoration: const InputDecoration(
-        labelText: 'Adresse du serveur',
+      decoration: InputDecoration(
+        labelText: tr('Adresse du serveur'),
         hintText: 'https://cloud.exemple.fr',
         border: OutlineInputBorder(),
       ),
@@ -567,8 +581,8 @@ class _ConnectFormState extends State<_ConnectForm> {
     TextFormField(
       key: const ValueKey('user'),
       controller: _user,
-      decoration: const InputDecoration(
-        labelText: 'Utilisateur',
+      decoration: InputDecoration(
+        labelText: tr('Utilisateur'),
         border: OutlineInputBorder(),
       ),
       validator: _required,
@@ -578,13 +592,11 @@ class _ConnectFormState extends State<_ConnectForm> {
       key: const ValueKey('password'),
       controller: _password,
       obscureText: !_showSecrets,
-      decoration: const InputDecoration(
-        labelText: 'Mot de passe d\'application',
-        helperText:
-            'À créer dans Nextcloud : Paramètres personnels › Sécurité › '
-            '« Créer un nouveau mot de passe d\'application ». Utilisez le '
-            'même sur tous vos appareils : il verrouille aussi la clé de '
-            'chiffrement.',
+      decoration: InputDecoration(
+        labelText: tr('Mot de passe d\'application'),
+        helperText: tr(
+          'À créer dans Nextcloud : Paramètres personnels › Sécurité › « Créer un nouveau mot de passe d\'application ». Utilisez le même sur tous vos appareils : il verrouille aussi la clé de chiffrement.',
+        ),
         helperMaxLines: 3,
         border: OutlineInputBorder(),
       ),
@@ -594,8 +606,8 @@ class _ConnectFormState extends State<_ConnectForm> {
     TextFormField(
       key: const ValueKey('remoteDir'),
       controller: _remoteDir,
-      decoration: const InputDecoration(
-        labelText: 'Dossier dans Nextcloud',
+      decoration: InputDecoration(
+        labelText: tr('Dossier dans Nextcloud'),
         border: OutlineInputBorder(),
       ),
       validator: _required,
@@ -607,10 +619,12 @@ class _ConnectFormState extends State<_ConnectForm> {
     return [
       Text(
         isMs
-            ? 'Connecteur en test. L\'application n\'a accès qu\'à son '
-                  'propre dossier dans OneDrive (« Applications »).'
-            : 'Connecteur en test. L\'application n\'a accès qu\'aux '
-                  'fichiers qu\'elle a créés dans Google Drive.',
+            ? tr(
+                'Connecteur en test. L\'application n\'a accès qu\'à son propre dossier dans OneDrive (« Applications »).',
+              )
+            : tr(
+                'Connecteur en test. L\'application n\'a accès qu\'aux fichiers qu\'elle a créés dans Google Drive.',
+              ),
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
@@ -620,8 +634,12 @@ class _ConnectFormState extends State<_ConnectForm> {
             icon: Icon(_signedIn ? Icons.check : Icons.login),
             label: Text(
               _signedIn
-                  ? 'Compte ${isMs ? 'Microsoft' : 'Google'} connecté'
-                  : 'Se connecter à ${isMs ? 'Microsoft' : 'Google'}',
+                  ? tr('Compte {v} connecté', {
+                      'v': isMs ? 'Microsoft' : 'Google',
+                    })
+                  : tr('Se connecter à {v}', {
+                      'v': isMs ? 'Microsoft' : 'Google',
+                    }),
             ),
             onPressed: _busy ? null : _signIn,
           ),
@@ -629,8 +647,9 @@ class _ConnectFormState extends State<_ConnectForm> {
       ),
       const SizedBox(height: 4),
       Text(
-        'La page de connexion s\'ouvre dans le navigateur ; revenez ensuite '
-        'ici.',
+        tr(
+          'La page de connexion s\'ouvre dans le navigateur ; revenez ensuite ici.',
+        ),
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
@@ -639,8 +658,8 @@ class _ConnectFormState extends State<_ConnectForm> {
         controller: _remoteDir,
         decoration: InputDecoration(
           labelText: isMs
-              ? 'Dossier dans OneDrive'
-              : 'Dossier dans Google Drive',
+              ? tr('Dossier dans OneDrive')
+              : tr('Dossier dans Google Drive'),
           border: const OutlineInputBorder(),
         ),
         validator: _required,
@@ -680,7 +699,7 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
 
   Future<void> _save() async {
     if (_secret.text.trim().isEmpty) {
-      setState(() => _error = 'Champ obligatoire');
+      setState(() => _error = tr('Champ obligatoire'));
       return;
     }
     setState(() {
@@ -701,9 +720,7 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
             : AccountSecrets(password: _secret.text),
       );
       navigator.pop();
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Accès mis à jour.')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(tr('Accès mis à jour.'))));
     } catch (e) {
       setState(
         () =>
@@ -719,7 +736,7 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
     final theme = Theme.of(context);
     return AlertDialog(
       title: Text(
-        _isKey ? 'Modifier la clé privée' : 'Modifier le mot de passe',
+        _isKey ? tr('Modifier la clé privée') : tr('Modifier le mot de passe'),
       ),
       content: SizedBox(
         width: 420,
@@ -728,8 +745,9 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'À faire après un changement chez l\'hébergeur, sur chaque '
-              'appareil. Les données ne sont pas modifiées.',
+              tr(
+                'À faire après un changement chez l\'hébergeur, sur chaque appareil. Les données ne sont pas modifiées.',
+              ),
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
@@ -741,8 +759,8 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
               maxLines: _isKey ? 6 : 1,
               decoration: InputDecoration(
                 labelText: _isKey
-                    ? 'Nouvelle clé privée (format OpenSSH)'
-                    : 'Nouveau mot de passe',
+                    ? tr('Nouvelle clé privée (format OpenSSH)')
+                    : tr('Nouveau mot de passe'),
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -751,8 +769,8 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
               TextField(
                 controller: _keyPassphrase,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Mot de passe de la clé (facultatif)',
+                decoration: InputDecoration(
+                  labelText: tr('Mot de passe de la clé (facultatif)'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -773,12 +791,12 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Annuler'),
+          child: Text(tr('Annuler')),
         ),
         FilledButton(
           key: const ValueKey('change-save'),
           onPressed: _busy ? null : _save,
-          child: Text(_busy ? 'Vérification…' : 'Enregistrer'),
+          child: Text(_busy ? tr('Vérification…') : tr('Enregistrer')),
         ),
       ],
     );

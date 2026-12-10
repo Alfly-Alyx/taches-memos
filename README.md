@@ -1,5 +1,7 @@
 # Tâches et mémos
 
+*[English version](README.en.md)*
+
 Application de gestion de tâches et de mémos pour **Windows** et **Android**,
 simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA intégrée**
 (aucune donnée envoyée à un service d'IA en ligne, aucun logiciel
@@ -17,7 +19,9 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
 
 ## Fonctions disponibles
 
-- Tâches et mémos rangés dans des listes, plus une vue « Tout ».
+- Interface en **français ou en anglais**, selon la langue du système.
+- Tâches et mémos rangés dans des listes, plus une vue « Tout ». Chaque
+  élément est une **carte** (fond légèrement teinté, coins arrondis).
 - **Téléphone** : deux onglets en haut, « Tâches » et « Mémos ». On passe de
   l'un à l'autre en touchant l'onglet ou en glissant le doigt.
 - **PC** : listes à gauche, tâches au centre, mémos à droite. La colonne des
@@ -27,6 +31,11 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   note, case à cocher, section « Terminées ».
 - Tri des tâches par **priorité** (importance et proximité de l'échéance) ou
   par ordre de création.
+- **Sélection multiple** comme dans l'Explorateur Windows : Ctrl+clic,
+  Maj+clic (plage), Ctrl+A, Échap, Suppr ; sur téléphone, appui long puis
+  appuis simples. Actions groupées : terminer, importance, déplacer,
+  supprimer.
+- **Suppression annulable** : « Annuler » pendant 8 secondes.
 - **Liens** plusieurs-à-plusieurs entre tâches et mémos.
   - Menu ⋮ : « Transformer en tâche / mémo » (l'élément change de nature) ou
     « Créer une tâche liée / un mémo lié » (l'original reste, lié au nouveau).
@@ -43,13 +52,20 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   fournie avec l'appli, gris chauds, accent vert (ou bleu, au choix dans Paramètres › Apparence), thème clair et
   sombre. Sur téléphone, onglets Tâches / Mémos. Tous les réglages sont
   dans « Paramètres ».
-- **Import** (Paramètres › Importer) : texte collé, liste copiée depuis
-  Microsoft To Do, ou PDF. L'analyse se fait sur l'appareil, par règles :
+- **Import** (Paramètres › Importer) :
+  - **« Importer depuis Microsoft To Do »** : connexion au compte Microsoft
+    (lecture seule), listes, échéances, étapes, notes et tâches terminées
+    repris tels quels ;
+  - texte collé (notes, e-mail, copie de la fenêtre To Do) ou PDF. Une copie
+    de To Do est reconnue (noms de vues ignorés, case à cocher copiée comme
+    « K » retirée, listes gardées). Sinon, l'analyse se fait par règles :
   puces et cases à cocher, titres de sections devenus listes, dates en
   français (« demain », « vendredi », « avant le 15/12 », « mar. 3 déc. »),
   importance (« urgent », « pas urgent »), durée (« 30 min », « (2 h) »).
-  Un aperçu permet de cocher, décocher, renommer ou changer chaque élément
-  en tâche ou mémo avant l'ajout.
+  Un aperçu permet de cocher, décocher (« Tout cocher », Maj+clic pour une
+  plage), renommer ou changer chaque élément en tâche ou mémo avant
+  l'ajout. L'import ne devine ni échéance ni importance : seules celles
+  écrites dans le texte sont gardées, l'IA propose le reste ensuite.
 - **Dépendances** entre tâches (« Dépend de ») : une tâche qui attend une
   autre tâche non terminée passe après les autres dans le tri par priorité.
   Les cycles sont refusés.
@@ -69,14 +85,22 @@ est compilé dedans (extension `packages/llama_embarque`, appelée par FFI).
 Aucun logiciel externe à installer, aucune donnée envoyée en ligne. Sans
 modèle, l'application fonctionne avec des règles simples.
 
-- **Suggestions** sur une tâche : échéance, importance, durée estimée et
-  dépendances, avec une courte justification. Rien n'est appliqué sans
-  validation (« Tout appliquer », une à une, ou « Ignorer »).
+- **Priorisation automatique** : pour chaque tâche ouverte, l'IA remplit
+  elle-même l'échéance (seulement si le texte en donne une), l'importance
+  et la durée laissées vides ; le tri « Priorité » en découle. Ce que
+  l'utilisateur a rempli n'est jamais remplacé. Les dépendances restent une
+  proposition à accepter.
+- **Suggestions** à la demande sur une tâche (« Proposer ») : échéance,
+  importance, durée estimée et dépendances, avec une courte justification,
+  à appliquer une à une ou en entier.
 - **Menu ⋮** : « Reformuler », « Proposer des étapes » (ajoutées aux
   étapes de la tâche), « Fusionner avec… » (l'autre élément
   est supprimé, ses liens et dépendances sont repris). Une fenêtre montre
   la proposition avant toute modification.
 - **Import** : bouton « Analyser avec l'IA » en plus de l'analyse par règles.
+  Le texte est lu par parties de 15 lignes au plus (avancement affiché,
+  bouton « Arrêter »), pour qu'aucune tâche ne soit perdue dans une longue
+  liste.
 - Les réponses du modèle sont contraintes par une grammaire (dérivée du
   schéma JSON attendu) : elles se lisent toujours.
 
@@ -100,7 +124,8 @@ utilisée.
 
 **PC de référence : Dell Latitude E5490, 8 Go de mémoire** (Intel Core
 i5/i7 de 8ᵉ génération « U », sans carte graphique). Calcul sur le
-processeur seul (AVX2), un fil par cœur physique, une demande à la fois,
+processeur seul (AVX2), un fil par cœur physique en **priorité basse**
+(l'ordinateur reste utilisable pendant un calcul), une demande à la fois,
 contexte de 4096 jetons (les longs textes importés sont analysés par
 morceaux). Le modèle est chargé à la demande et déchargé après 2 minutes
 d'inactivité sur batterie (15 sur secteur).
@@ -191,12 +216,10 @@ secrète avant l'envoi.
   (dossier `taches-memos` visible dans le Drive).
 - **OneDrive** : accès limité au dossier de l'application
   (« Applications » dans OneDrive).
-- Google Drive et OneDrive demandent un **identifiant d'application**,
-  créé une fois par le mainteneur (Google Cloud Console, type « Application
-  de bureau » ; Microsoft Entra, plateforme « Applications mobiles et de
-  bureau » avec la redirection `http://127.0.0.1`, à ajouter dans le
-  manifeste si le portail la refuse). Il est fourni à la compilation et
-  n'est pas dans le dépôt :
+- Google Drive, OneDrive et l'import Microsoft To Do demandent un
+  **identifiant d'application**, créé une fois par le mainteneur (pas à pas :
+  [docs/IDENTIFIANTS-APPLICATION.md](docs/IDENTIFIANTS-APPLICATION.md)). Il
+  est fourni à la compilation et n'est pas dans le dépôt :
   `flutter build windows --dart-define=ONEDRIVE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_SECRET=…`.
   Sur GitHub, les secrets du même nom sont utilisés par les builds. Sans
   identifiant, ces deux choix sont grisés. En statut « test » chez Google,
@@ -212,6 +235,11 @@ Une étiquette `vX.Y.Z` (ou `vX.Y.Z-test` pour une version de test) crée une
 *Release* GitHub avec l'installateur Windows, le zip, l'APK Android et
 `SHA256SUMS.txt`. La version de l'appli est celle de l'étiquette.
 
+L'installateur Windows installe l'appli **pour tous les utilisateurs dans
+Program Files** (droits d'administrateur demandés). Une ancienne
+installation dans `%LOCALAPPDATA%\Programs\TachesMemos` est retirée
+automatiquement ; les données restent dans `%APPDATA%\fr.alyx\taches_memos`.
+
 ## Mises à jour
 
 L'appli consulte les *Releases* du dépôt au lancement puis toutes les
@@ -220,8 +248,9 @@ est plus grand que celui de l'appli est proposée, version de test comprise.
 Le fichier téléchargé est vérifié avec `SHA256SUMS.txt` avant l'installation.
 
 - **Windows** : l'installateur est téléchargé en arrière-plan. Un bandeau
-  propose « Redémarrer et installer » : l'appli se ferme, l'installation se
-  fait sans questions et l'appli se relance.
+  propose « Redémarrer et installer » : l'appli se ferme, Windows demande
+  l'autorisation d'installer, l'installation se fait sans autre question et
+  l'appli se relance.
 - **Android** : un bandeau propose « Mettre à jour ». L'APK est téléchargé,
   puis Android demande la confirmation (obligatoire pour une appli hors
   Play Store). La première fois, Android demande d'autoriser l'installation
@@ -278,7 +307,10 @@ lib/
   storage/    Interface de stockage commune et connecteurs (dossier, SFTP,
               WebDAV/Nextcloud, OneDrive, Google Drive, connexion OAuth)
   sync/       Chiffrement, espace, moteur de synchronisation, compte
-  import/     Analyse de texte, dates en français, extraction PDF
+  import/     Analyse de texte, copie et API Microsoft To Do, dates en
+              français, extraction PDF
+  l10n/       Langue de l'interface : tr('texte français') et traduction
+              anglaise (en.dart)
   energy/     Règles d'économie d'énergie et suivi de la batterie
   ai/         IA intégrée (moteur, grammaire, téléchargement du modèle),
               assistant, file de suggestions

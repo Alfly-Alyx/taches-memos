@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
@@ -45,7 +46,7 @@ class MobileLayout extends StatelessWidget {
             actions: [
               IconButton(
                 key: const ValueKey('filter-toggle'),
-                tooltip: 'Filtrer',
+                tooltip: tr('Filtrer'),
                 isSelected: state.filterOpen || state.filterActive,
                 icon: const Icon(Icons.search_rounded),
                 onPressed: () => state.setFilterOpen(
@@ -57,8 +58,14 @@ class MobileLayout extends StatelessWidget {
             ],
             bottom: TabBar(
               tabs: [
-                Tab(text: 'Tâches (${state.openTasks.length})'),
-                Tab(text: 'Mémos (${state.memos.length})'),
+                Tab(
+                  text: tr('Tâches ({length})', {
+                    'length': state.openTasks.length,
+                  }),
+                ),
+                Tab(
+                  text: tr('Mémos ({length})', {'length': state.memos.length}),
+                ),
               ],
             ),
           ),

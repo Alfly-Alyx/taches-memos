@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -148,7 +151,7 @@ class UpdateController extends ChangeNotifier {
     } catch (e) {
       // Pas de réseau ou GitHub indisponible : nouvel essai plus tard.
       status = update == null ? UpdateStatus.idle : UpdateStatus.available;
-      error = 'Recherche impossible : $e';
+      error = tr('Recherche impossible : {e}', {'e': e});
       notifyListeners();
     } finally {
       client.close(force: true);
@@ -248,8 +251,10 @@ class UpdateController extends ChangeNotifier {
         await sink.close();
         if (!await _verified(file, u)) {
           await file.delete();
-          throw const _UpdateFailure(
-            'Fichier reçu altéré (empreinte différente) : il a été supprimé.',
+          throw _UpdateFailure(
+            tr(
+              'Fichier reçu altéré (empreinte différente) : il a été supprimé.',
+            ),
           );
         }
       });
@@ -259,7 +264,7 @@ class UpdateController extends ChangeNotifier {
       status = UpdateStatus.failed;
       error = e is _UpdateFailure
           ? e.message
-          : 'Téléchargement de la mise à jour impossible : $e';
+          : tr('Téléchargement de la mise à jour impossible : {e}', {'e': e});
       notifyListeners();
     } finally {
       client.close(force: true);
@@ -307,7 +312,7 @@ class UpdateController extends ChangeNotifier {
       }
     } catch (e) {
       status = UpdateStatus.failed;
-      error = 'Installation impossible : $e';
+      error = tr('Installation impossible : {e}', {'e': e});
       notifyListeners();
     }
   }
@@ -338,7 +343,7 @@ class UpdateController extends ChangeNotifier {
       }
       return res;
     }
-    throw const HttpException('trop de redirections');
+    throw HttpException(tr('trop de redirections'));
   }
 }
 

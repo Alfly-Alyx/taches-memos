@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
@@ -8,6 +9,7 @@ import 'ai_scope.dart';
 import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
 import 'item_tile.dart';
+import 'multi_select.dart';
 import 'theme.dart';
 import 'update_ui.dart';
 
@@ -35,11 +37,24 @@ class ItemColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final p = Palette.of(context);
-    final theme = Theme.of(context);
     final isTask = kind == ItemKind.task;
     final items = isTask ? state.shownOpenTasks : state.shownMemos;
     final completed = isTask ? state.shownCompletedTasks : const <Item>[];
+    return _SelectionHost(
+      order: [
+        for (final i in items) i.id,
+        if (state.showCompleted)
+          for (final i in completed) i.id,
+      ],
+      child: Builder(builder: (context) => _build(context, items, completed)),
+    );
+  }
+
+  Widget _build(BuildContext context, List<Item> items, List<Item> completed) {
+    final state = AppScope.of(context);
+    final p = Palette.of(context);
+    final theme = Theme.of(context);
+    final isTask = kind == ItemKind.task;
     final filtered = state.filterActive;
 
     final rows = <Widget>[
@@ -60,7 +75,9 @@ class ItemColumn extends StatelessWidget {
                   duration: const Duration(milliseconds: 150),
                   child: const Icon(Icons.chevron_right_rounded, size: 18),
                 ),
-                label: Text('Terminées (${completed.length})'),
+                label: Text(
+                  tr('Terminées ({length})', {'length': completed.length}),
+                ),
                 onPressed: state.toggleShowCompleted,
               ),
               Expanded(child: Divider(color: p.line)),
@@ -86,6 +103,10 @@ class ItemColumn extends StatelessWidget {
             ),
           const UpdateBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: SelectionBar(kind: kind),
+          ),
           Expanded(
             child: empty
                 ? _EmptyHint(kind: kind, filtered: filtered)
@@ -118,21 +139,21 @@ class ItemColumn extends StatelessWidget {
         : state.selectedListName;
     final count = filtered
         ? (items.length + completed.length <= 1
-              ? '${items.length + completed.length} résultat'
-              : '${items.length + completed.length} résultats')
+              ? tr('{v} résultat', {'v': items.length + completed.length})
+              : tr('{v} résultats', {'v': items.length + completed.length}))
         : isTask
         ? (items.isEmpty
-              ? 'Rien à faire'
+              ? tr('Rien à faire')
               : items.length == 1
-              ? '1 tâche à faire'
-              : '${items.length} tâches à faire')
+              ? tr('1 tâche à faire')
+              : tr('{length} tâches à faire', {'length': items.length}))
         : (items.isEmpty
-              ? 'Aucun mémo'
+              ? tr('Aucun mémo')
               : items.length == 1
-              ? '1 mémo'
-              : '${items.length} mémos');
+              ? tr('1 mémo')
+              : tr('{length} mémos', {'length': items.length}));
     final info = [
-      _capitalize(DateFormat('EEEE d MMMM', 'fr_FR').format(now)),
+      _capitalize(DateFormat.MMMMEEEEd(AppLanguage.intlLocale).format(now)),
       count,
     ].join('  ·  ');
 
@@ -166,7 +187,7 @@ class ItemColumn extends StatelessWidget {
                           Flexible(
                             child: Text.rich(
                               TextSpan(
-                                text: isTask ? 'Tâches' : 'Mémos',
+                                text: isTask ? tr('Tâches') : tr('Mémos'),
                                 children: [
                                   if (listName != null)
                                     TextSpan(
@@ -222,6 +243,12 @@ class ItemColumn extends StatelessWidget {
           child: centered(
             padding: const EdgeInsets.fromLTRB(38, 12, 40, 10),
             _AddField(kind: kind, desktop: true),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: centered(
+            padding: const EdgeInsets.fromLTRB(38, 0, 40, 0),
+            SelectionBar(kind: kind),
           ),
         ),
         if (empty)
@@ -311,26 +338,28 @@ class _EmptyHint extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               filtered
-                  ? 'Aucun résultat'
+                  ? tr('Aucun résultat')
                   : isTask
-                  ? 'Aucune tâche'
-                  : 'Aucun mémo',
+                  ? tr('Aucune tâche')
+                  : tr('Aucun mémo'),
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
               filtered
-                  ? 'Rien ne correspond au filtre.'
+                  ? tr('Rien ne correspond au filtre.')
                   : isTask
-                  ? 'Ajoutez ce que vous avez à faire, ou profitez du calme.'
-                  : 'Notez une idée, un code, une adresse…',
+                  ? tr(
+                      'Ajoutez ce que vous avez à faire, ou profitez du calme.',
+                    )
+                  : tr('Notez une idée, un code, une adresse…'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
             ),
             if (filtered)
               TextButton(
                 onPressed: AppScope.read(context).clearFilter,
-                child: const Text('Effacer le filtre'),
+                child: Text(tr('Effacer le filtre')),
               ),
           ],
         ),
@@ -437,7 +466,7 @@ class _AddFieldState extends State<_AddField> {
                   : _submit,
               radius: 16,
               child: Tooltip(
-                message: 'Ajouter',
+                message: tr('Ajouter'),
                 child: Container(
                   width: mobile ? 28 : 22,
                   height: mobile ? 28 : 22,
@@ -466,7 +495,7 @@ class _AddFieldState extends State<_AddField> {
                 textInputAction: TextInputAction.done,
                 style: theme.textTheme.bodyLarge,
                 decoration: InputDecoration(
-                  hintText: isTask ? 'Nouvelle tâche' : 'Nouveau mémo',
+                  hintText: isTask ? tr('Nouvelle tâche') : tr('Nouveau mémo'),
                   hintStyle: theme.textTheme.bodyLarge?.copyWith(
                     color: mobile ? p.muted : p.faint,
                     fontWeight: mobile ? FontWeight.w500 : null,
@@ -487,7 +516,7 @@ class _AddFieldState extends State<_AddField> {
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: Text(
-                  'Entrée pour ajouter',
+                  tr('Entrée pour ajouter'),
                   style: theme.textTheme.bodySmall?.copyWith(color: p.faint),
                 ),
               )
@@ -508,7 +537,7 @@ class SortMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     return PopupMenuButton<TaskSort>(
-      tooltip: 'Trier : ${state.taskSort.label}',
+      tooltip: tr('Trier : {label}', {'label': state.taskSort.label}),
       icon: const Icon(Icons.swap_vert_rounded, size: 20),
       position: PopupMenuPosition.under,
       initialValue: state.taskSort,
@@ -591,13 +620,13 @@ class _FilterBarState extends State<FilterBar> {
         style: theme.textTheme.bodyMedium,
         decoration: InputDecoration(
           isDense: true,
-          hintText: 'Filtrer par mot-clé',
+          hintText: tr('Filtrer par mot-clé'),
           prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
           prefixIconConstraints: const BoxConstraints(minWidth: 34),
           suffixIcon: state.filterText.isEmpty
               ? null
               : IconButton(
-                  tooltip: 'Effacer',
+                  tooltip: tr('Effacer'),
                   iconSize: 16,
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () => state.setFilterText(''),
@@ -636,7 +665,7 @@ class _FilterBarState extends State<FilterBar> {
             visualDensity: VisualDensity.compact,
           ),
           onPressed: state.clearFilter,
-          child: const Text('Tout afficher'),
+          child: Text(tr('Tout afficher')),
         ),
     ];
     return LayoutBuilder(
@@ -686,11 +715,11 @@ class _LevelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final theme = Theme.of(context);
-    final label = level == Importance.none ? 'Sans' : level.label;
+    final label = level == Importance.none ? tr('Sans') : level.label;
     return Semantics(
       selected: selected,
       button: true,
-      label: 'Importance $label',
+      label: tr('Importance {label}', {'label': label}),
       child: Material(
         key: ValueKey('filter-${level.name}'),
         color: selected ? p.accentSoft : Colors.transparent,
@@ -728,6 +757,39 @@ class _LevelChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Porte la sélection multiple d'une liste et ses raccourcis clavier.
+class _SelectionHost extends StatefulWidget {
+  const _SelectionHost({required this.order, required this.child});
+
+  final List<String> order;
+  final Widget child;
+
+  @override
+  State<_SelectionHost> createState() => _SelectionHostState();
+}
+
+class _SelectionHostState extends State<_SelectionHost> {
+  final _selection = MultiSelection();
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _selection.order = widget.order;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _selection.retainVisible();
+    });
+    return MultiSelectScope(
+      selection: _selection,
+      child: SelectionShortcuts(selection: _selection, child: widget.child),
     );
   }
 }

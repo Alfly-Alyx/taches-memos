@@ -72,7 +72,7 @@ set_target_properties(llama_embarque PROPERTIES
   CXX_STANDARD_REQUIRED ON
   CXX_VISIBILITY_PRESET hidden
   VISIBILITY_INLINES_HIDDEN ON)
-target_link_libraries(llama_embarque PRIVATE llama)
+target_link_libraries(llama_embarque PRIVATE llama ggml ggml-cpu)
 target_compile_definitions(llama_embarque PRIVATE
   DART_SHARED_LIB LE_LLAMA_CPP_VERSION="${LE_LLAMA_CPP_TAG}")
 if(MSVC)

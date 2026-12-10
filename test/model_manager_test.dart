@@ -176,6 +176,15 @@ void main() {
     expect(keep.existsSync(), isTrue);
     expect(subModel.existsSync(), isTrue);
     expect(File(m.path).existsSync(), isTrue);
+
+    // Lancement suivant, modèle prêt : les restes (autre .gguf, modèles des
+    // mesures dans « banc ») sont supprimés.
+    final stray = File(p.join(dir.path, 'gemma.gguf'))..writeAsBytesSync([6]);
+    await manager(dir, hub).init();
+    expect(stray.existsSync(), isFalse);
+    expect(sub.existsSync(), isFalse);
+    expect(keep.existsSync(), isTrue);
+    expect(File(m.path).existsSync(), isTrue);
   });
 
   test('premier lancement : téléchargement vérifié, puis prêt', () async {

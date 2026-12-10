@@ -69,6 +69,18 @@ void main() {
         ),
         isFalse,
       );
+      // Téléphone : sur batterie, jamais d'IA de fond ; en charge, oui.
+      const phone = EnergyPolicy.phone();
+      expect(
+        phone.backgroundAiAllowed(const EnergyState(batteryLevel: 100)),
+        isFalse,
+      );
+      expect(
+        phone.backgroundAiAllowed(
+          const EnergyState(foreground: false, charging: true),
+        ),
+        isTrue,
+      );
       // PC fixe (niveau inconnu, pas de batterie) au premier plan.
       expect(p.backgroundAiAllowed(const EnergyState()), isTrue);
       expect(

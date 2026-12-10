@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -38,7 +41,7 @@ class KdfParams {
 
   factory KdfParams.fromJson(Map<String, dynamic> j) {
     if (j['alg'] != 'argon2id') {
-      throw FormatException('Algorithme inconnu : ${j['alg']}');
+      throw FormatException(tr('Algorithme inconnu : {v}', {'v': j['alg']}));
     }
     return KdfParams(
       salt: base64Decode(j['salt'] as String),
@@ -116,7 +119,9 @@ class SpaceCipher {
         data[0] != _magic[0] ||
         data[1] != _magic[1] ||
         data[2] != _magic[2]) {
-      throw DecryptionException('Fichier non reconnu : $path');
+      throw DecryptionException(
+        tr('Fichier non reconnu : {path}', {'path': path}),
+      );
     }
     final box = SecretBox(
       data.sublist(15, data.length - 16),
@@ -129,8 +134,10 @@ class SpaceCipher {
       );
     } on SecretBoxAuthenticationError {
       throw DecryptionException(
-        'Impossible de déchiffrer $path : clé différente ou fichier '
-        'altéré.',
+        tr(
+          'Impossible de déchiffrer {path} : clé différente ou fichier altéré.',
+          {'path': path},
+        ),
       );
     }
   }

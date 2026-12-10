@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -43,7 +46,7 @@ class OAuthProviders {
   static const _gClientSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
 
   static final oneDrive = OAuthProvider(
-    name: 'Microsoft',
+    name: tr('Microsoft'),
     authorizationEndpoint: Uri.parse(
       'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
     ),
@@ -56,8 +59,23 @@ class OAuthProviders {
     extraAuthParams: const {'prompt': 'select_account'},
   );
 
+  /// Import de Microsoft To Do : même application Microsoft que OneDrive,
+  /// lecture seule des tâches.
+  static final microsoftTodo = OAuthProvider(
+    name: tr('Microsoft'),
+    authorizationEndpoint: Uri.parse(
+      'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    ),
+    tokenEndpoint: Uri.parse(
+      'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    ),
+    clientId: _msClientId,
+    scopes: const ['Tasks.Read', 'offline_access'],
+    extraAuthParams: const {'prompt': 'select_account'},
+  );
+
   static final googleDrive = OAuthProvider(
-    name: 'Google',
+    name: tr('Google'),
     authorizationEndpoint: Uri.parse(
       'https://accounts.google.com/o/oauth2/v2/auth',
     ),
@@ -97,8 +115,10 @@ Future<OAuthTokens> authorizeInBrowser(
 }) async {
   if (!p.isConfigured) {
     throw StorageException(
-      'Connexion ${p.name} non configurée dans cette version de '
-      'l\'application (identifiant d\'application manquant).',
+      tr(
+        'Connexion {name} non configurée dans cette version de l\'application (identifiant d\'application manquant).',
+        {'name': p.name},
+      ),
     );
   }
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -138,7 +158,7 @@ Future<OAuthTokens> authorizeInBrowser(
         continue;
       }
       if (q['state'] != state) {
-        error = 'réponse inattendue';
+        error = tr('réponse inattendue');
       } else {
         code = q['code'];
         error = q['error_description'] ?? q['error'];
@@ -147,11 +167,8 @@ Future<OAuthTokens> authorizeInBrowser(
         ..statusCode = 200
         ..headers.contentType = ContentType.html;
       req.response.write(
-        '<!doctype html><meta charset="utf-8"><title>Tâches et mémos</title>'
-        '<body style="font-family:sans-serif;padding:2em">'
-        '${code != null ? 'Connexion réussie. Vous pouvez revenir à '
-                  'l\'application.' : 'Connexion refusée. Revenez à '
-                  'l\'application pour réessayer.'}</body>',
+        '<!doctype html><meta charset="utf-8"><title>${tr('Tâches et mémos')}</title>'
+        '<body style="font-family:sans-serif;padding:2em">${code != null ? tr("Connexion réussie. Vous pouvez revenir à l'application.") : tr("Connexion refusée. Revenez à l'application pour réessayer.")}</body>',
       );
       await req.response.close();
       break;
@@ -159,8 +176,13 @@ Future<OAuthTokens> authorizeInBrowser(
     if (code == null) {
       throw StorageException(
         error == null
-            ? 'Connexion ${p.name} non terminée (délai dépassé).'
-            : 'Connexion ${p.name} refusée : $error',
+            ? tr('Connexion {name} non terminée (délai dépassé).', {
+                'name': p.name,
+              })
+            : tr('Connexion {name} refusée : {error}', {
+                'name': p.name,
+                'error': error,
+              }),
       );
     }
     return await _tokenRequest(p, {
@@ -209,16 +231,23 @@ Future<OAuthTokens> _tokenRequest(
       final err = j['error'];
       throw StorageException(
         err == 'invalid_grant'
-            ? 'Autorisation ${p.name} expirée ou retirée : reconnectez le '
-                  'compte.'
-            : 'Connexion ${p.name} impossible (${res.statusCode}'
-                  '${err == null ? '' : ', $err'}).',
+            ? tr(
+                'Autorisation {name} expirée ou retirée : reconnectez le compte.',
+                {'name': p.name},
+              )
+            : tr('Connexion {name} impossible ({statusCode}{v}).', {
+                'name': p.name,
+                'statusCode': res.statusCode,
+                'v': err == null ? '' : ', $err',
+              }),
       );
     }
     final refresh = j['refresh_token'] as String? ?? previousRefreshToken;
     if (refresh == null) {
       throw StorageException(
-        '${p.name} n\'a pas fourni de jeton durable : reconnectez le compte.',
+        tr('{name} n\'a pas fourni de jeton durable : reconnectez le compte.', {
+          'name': p.name,
+        }),
       );
     }
     final expires = (j['expires_in'] as num?)?.toInt() ?? 3600;
@@ -228,9 +257,12 @@ Future<OAuthTokens> _tokenRequest(
       expiresAt: DateTime.now().add(Duration(seconds: expires - 60)),
     );
   } on SocketException catch (e) {
-    throw StorageException('${p.name} injoignable (pas de réseau ?).', e);
+    throw StorageException(
+      tr('{name} injoignable (pas de réseau ?).', {'name': p.name}),
+      e,
+    );
   } on TimeoutException catch (e) {
-    throw StorageException('${p.name} ne répond pas.', e);
+    throw StorageException(tr('{name} ne répond pas.', {'name': p.name}), e);
   } finally {
     if (client == null) http.close();
   }

@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,8 +21,9 @@ enum AiMode {
   none('Désactivée (règles simples)'),
   embedded('IA intégrée à l\'application');
 
-  const AiMode(this.label);
-  final String label;
+  const AiMode(this._label);
+  final String _label;
+  String get label => tr(_label);
 
   /// Anciennes valeurs (moteur externe, retiré) : l'IA intégrée les remplace.
   static AiMode parse(String? name) => switch (name) {
@@ -193,13 +197,11 @@ class AiController extends ChangeNotifier {
         lastError = '$e';
       }
     }
-    // Les tâches antérieures à la mise en service de l'IA ne sont pas
-    // analysées en masse. Celles créées depuis (y compris sur un autre
-    // appareil, reçues par la synchronisation) le sont.
-    final since = int.tryParse(await db.getMeta('ai_since') ?? '');
-    for (final t in state.openTasks) {
-      if (since == null || t.createdAt < since) _seen.add(t.id);
-    }
+    // Toutes les tâches ouvertes sans échéance, importance ou durée sont
+    // analysées, y compris celles créées pendant le téléchargement du
+    // modèle (avant, elles étaient oubliées : 2 tâches sur 6 analysées sur
+    // le Pixel 8, 10/12/2026). La file avance une tâche à la fois et
+    // seulement quand l'énergie le permet.
     notifyListeners();
     _onState();
     _onModels();
@@ -226,11 +228,9 @@ class AiController extends ChangeNotifier {
     await db.setMeta('ai_config', jsonEncode(c.toJson()));
     if (c.mode != AiMode.none && await db.getMeta('ai_since') == null) {
       await db.setMeta('ai_since', '${DateTime.now().millisecondsSinceEpoch}');
-      for (final t in state.openTasks) {
-        _seen.add(t.id);
-      }
     }
     notifyListeners();
+    _onState();
   }
 
   Future<void> _apply(AiConfig c) async {
@@ -263,6 +263,8 @@ class AiController extends ChangeNotifier {
       busy = false;
       _armIdle();
       notifyListeners();
+      // La file de fond attendait la fin de cette demande.
+      _scheduleQueue();
     }
   }
 
@@ -317,18 +319,25 @@ class AiController extends ChangeNotifier {
       while (_queue.isNotEmpty &&
           !busy &&
           energy.policy.backgroundAiAllowed(energy.state)) {
-        final id = _queue.removeAt(0);
+        final id = _queue.first;
         final task = state.itemById(id);
-        if (task == null || !task.isTask || task.done) continue;
-        if (state.hasSuggestionRecord(id)) continue;
+        if (task == null ||
+            !task.isTask ||
+            task.done ||
+            state.hasSuggestionRecord(id)) {
+          _queue.removeAt(0);
+          continue;
+        }
         try {
           final s = await assistant.suggest(
             task,
             state.openTasks,
             DateTime.now(),
           );
-          await storeSuggestion(id, s);
+          await autoApply(id, s);
+          _queue.remove(id);
         } catch (e) {
+          // La tâche reste dans la file : nouvel essai au prochain créneau.
           lastError = e is AiException ? e.message : '$e';
           notifyListeners();
           break;
@@ -346,7 +355,7 @@ class AiController extends ChangeNotifier {
   Future<AiBenchmark> benchmark() => run((a) async {
     final engine = _engine;
     if (engine == null) {
-      throw AiException('IA désactivée ou modèle absent.');
+      throw AiException(tr('IA désactivée ou modèle absent.'));
     }
     final wasLoaded = engine is EmbeddedEngine && engine.isLoaded;
     final sw = Stopwatch()..start();
@@ -360,8 +369,8 @@ class AiController extends ChangeNotifier {
       id: 'test-ia',
       kind: ItemKind.task,
       title:
-          'Préparer la réunion de lundi avec le fournisseur : relire le '
-          'devis, lister les questions, réserver la salle',
+          'Préparer la réunion de lundi avec le fournisseur : relire le devis, '
+          'lister les questions, réserver la salle',
       createdAt: now,
       updatedAt: now,
       updatedBy: 'test',
@@ -383,6 +392,31 @@ class AiController extends ChangeNotifier {
       llamaVersion: engine is EmbeddedEngine ? engine.llamaVersion : null,
     );
   });
+
+  /// Suggestion de fond : l'IA remplit elle-même l'échéance, l'importance
+  /// et la durée laissées vides (demande d'Alyx, 06/12/2026 : l'IA doit
+  /// prioriser seule ; l'ordre « Priorité » en découle). Ce que
+  /// l'utilisateur a déjà rempli n'est jamais remplacé. Les dépendances,
+  /// qui lient deux tâches, restent une proposition à accepter.
+  @visibleForTesting
+  Future<void> autoApply(String taskId, TaskSuggestion s) async {
+    final task = state.itemById(taskId);
+    if (task == null || task.done) return;
+    final due = task.dueDate == null ? s.dueDate : null;
+    final imp = task.importance == Importance.none ? s.importance : null;
+    final minutes = task.estimateMinutes == null ? s.estimateMinutes : null;
+    if (due != null || imp != null || minutes != null) {
+      await state.updateItem(task, (i) {
+        if (due != null) i.dueDate = due;
+        if (imp != null) i.importance = imp;
+        if (minutes != null) i.estimateMinutes = minutes;
+      });
+    }
+    await storeSuggestion(
+      taskId,
+      TaskSuggestion(dependsOn: s.dependsOn, reason: s.reason, byAi: s.byAi),
+    );
+  }
 
   /// Applique une suggestion à une tâche (champs choisis par l'utilisateur).
   Future<void> applySuggestion(

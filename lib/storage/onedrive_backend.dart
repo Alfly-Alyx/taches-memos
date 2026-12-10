@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -74,7 +77,7 @@ class OneDriveBackend implements StorageBackend {
     while (url != null) {
       final r = await _api.send('GET', url);
       if (r.status == 404) return;
-      _api.check(r, 'liste de ${rel.isEmpty ? 'l\'espace' : rel}');
+      _api.check(r, tr('liste de {v}', {'v': rel.isEmpty ? 'l\'espace' : rel}));
       final j = r.json;
       for (final v in (j['value'] as List).cast<Map<String, dynamic>>()) {
         final name = v['name'] as String;
@@ -109,7 +112,9 @@ class OneDriveBackend implements StorageBackend {
     if (r.status == 302 || r.status == 301 || r.status == 307) {
       // Adresse de téléchargement pré-autorisée : sans jeton.
       final loc = r.headers.value(HttpHeaders.locationHeader);
-      if (loc == null) throw StorageException('Réponse OneDrive incomplète.');
+      if (loc == null) {
+        throw StorageException(tr('Réponse OneDrive incomplète.'));
+      }
       final http = HttpClient();
       try {
         final req = await http.getUrl(Uri.parse(loc));
@@ -121,17 +126,22 @@ class OneDriveBackend implements StorageBackend {
         if (res.statusCode == 404) return null;
         if (res.statusCode != 200) {
           throw StorageException(
-            'Téléchargement OneDrive impossible (${res.statusCode}).',
+            tr('Téléchargement OneDrive impossible ({statusCode}).', {
+              'statusCode': res.statusCode,
+            }),
           );
         }
         return b.takeBytes();
       } on SocketException catch (e) {
-        throw StorageException('OneDrive injoignable (pas de réseau ?).', e);
+        throw StorageException(
+          tr('OneDrive injoignable (pas de réseau ?).'),
+          e,
+        );
       } finally {
         http.close();
       }
     }
-    _api.check(r, 'lecture de $path');
+    _api.check(r, tr('lecture de {path}', {'path': path}));
     return r.body;
   }
 
@@ -152,7 +162,7 @@ class OneDriveBackend implements StorageBackend {
       await _mkdirs(full.substring(0, slash));
       r = await put();
     }
-    _api.check(r, 'écriture de $path');
+    _api.check(r, tr('écriture de {path}', {'path': path}));
   }
 
   Future<void> _mkdirs(String full) async {
@@ -170,7 +180,11 @@ class OneDriveBackend implements StorageBackend {
           }),
         ),
       );
-      _api.check(r, 'création du dossier $part', ok: [409]);
+      _api.check(
+        r,
+        tr('création du dossier {part}', {'part': part}),
+        ok: [409],
+      );
       parent = parent.isEmpty ? part : '$parent/$part';
     }
   }
@@ -178,7 +192,7 @@ class OneDriveBackend implements StorageBackend {
   @override
   Future<void> delete(String path) async {
     final r = await _api.send('DELETE', _item(_full(path)));
-    _api.check(r, 'suppression de $path', ok: [404]);
+    _api.check(r, tr('suppression de {path}', {'path': path}), ok: [404]);
   }
 
   void close() => _api.close();

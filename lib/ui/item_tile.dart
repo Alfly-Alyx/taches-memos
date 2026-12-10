@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
@@ -8,13 +9,16 @@ import 'app_scope.dart';
 import 'format.dart';
 import 'item_actions.dart';
 import 'item_detail.dart';
+import 'multi_select.dart';
 import 'selection.dart';
 import 'theme.dart';
 
 /// Une tâche ou un mémo dans une liste.
 ///
-/// Ligne sans bordure, fond au survol, fond teinté quand l'élément est
-/// ouvert dans le panneau de détail. Sur PC ([hoverActions] à `true`), le
+/// Carte à fond légèrement teinté et coins arrondis, pour voir où chaque
+/// élément commence et finit (demande d'Alyx, 06/12/2026) ; plus foncée au
+/// survol, teintée d'accent quand l'élément est ouvert dans le panneau de
+/// détail. Sur PC ([hoverActions] à `true`), le
 /// menu ⋮ n'apparaît qu'au survol.
 class ItemTile extends StatefulWidget {
   const ItemTile({super.key, required this.item, this.hoverActions = false});
@@ -36,6 +40,8 @@ class _ItemTileState extends State<ItemTile> {
     final theme = Theme.of(context);
     final p = Palette.of(context);
     final open = DetailHost.maybeOf(context)?.value == item.id;
+    final selection = MultiSelectScope.maybeOf(context);
+    final selected = selection?.contains(item.id) ?? false;
     final meta = _metadata(
       item,
       state,
@@ -72,7 +78,7 @@ class _ItemTileState extends State<ItemTile> {
                   style: TextStyle(color: p.text, fontWeight: FontWeight.w500),
                 ),
                 const TextSpan(text: '   '),
-                TextSpan(text: preview.isEmpty ? 'Pas de texte' : preview),
+                TextSpan(text: preview.isEmpty ? tr('Pas de texte') : preview),
               ],
             ),
             maxLines: 2,
@@ -84,20 +90,31 @@ class _ItemTileState extends State<ItemTile> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 1),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Material(
-          color: open
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: selected
+                ? BorderSide(color: p.accent, width: 1.5)
+                : BorderSide.none,
+          ),
+          color: open || selected
               ? p.accentSoft
               : _hover
-              ? p.hover
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+              ? p.tileHover
+              : p.tile,
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             hoverColor: Colors.transparent,
-            onTap: () => openItem(context, item),
+            onTap: () {
+              Focus.maybeOf(context)?.requestFocus();
+              if (!handleSelectionTap(context, item)) openItem(context, item);
+            },
+            onLongPress: selection == null
+                ? null
+                : () => selection.toggle(item.id),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 9, 4, 9),
+              padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -153,11 +170,11 @@ class _ItemTileState extends State<ItemTile> {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
     final now = DateTime.now();
     if (d.year == now.year && d.month == now.month && d.day == now.day) {
-      return DateFormat.Hm('fr_FR').format(d);
+      return DateFormat.Hm(AppLanguage.intlLocale).format(d);
     }
     return DateFormat(
       d.year == now.year ? 'd MMM' : 'd MMM y',
-      'fr_FR',
+      AppLanguage.intlLocale,
     ).format(d);
   }
 
@@ -196,7 +213,7 @@ class _ItemTileState extends State<ItemTile> {
             item.importance == Importance.high
                 ? Icons.flag_rounded
                 : Icons.outlined_flag_rounded,
-            'Importance ${item.importance.label.toLowerCase()}',
+            tr('Importance {v}', {'v': item.importance.label.toLowerCase()}),
             strong: item.importance == Importance.high,
           ),
         );
@@ -215,7 +232,9 @@ class _ItemTileState extends State<ItemTile> {
           parts.add(
             _MetaData(
               Icons.hourglass_empty_rounded,
-              'Attend : ${blockers.map((t) => t.title).join(', ')}',
+              tr('Attend : {v}', {
+                'v': blockers.map((t) => t.title).join(', '),
+              }),
             ),
           );
         }
@@ -228,14 +247,14 @@ class _ItemTileState extends State<ItemTile> {
     final links = state.linkCount(item);
     if (links > 0) {
       parts.add(
-        _MetaData(Icons.link_rounded, links == 1 ? '1 lien' : '$links liens'),
+        _MetaData(Icons.link_rounded, plural(links, '{n} lien', '{n} liens')),
       );
     }
     if (hasSuggestion) {
       parts.add(
         _MetaData(
           Icons.auto_awesome_outlined,
-          'Suggestion disponible',
+          tr('Suggestion disponible'),
           accent: true,
         ),
       );
@@ -322,7 +341,7 @@ class _RoundCheckState extends State<RoundCheck> {
     return Semantics(
       checked: on,
       button: true,
-      label: on ? 'Marquer comme à faire' : 'Marquer comme faite',
+      label: on ? tr('Marquer comme à faire') : tr('Marquer comme faite'),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),

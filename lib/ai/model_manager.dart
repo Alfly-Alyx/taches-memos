@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -133,6 +136,13 @@ class ModelManager extends ChangeNotifier {
     if (await File(path).exists()) {
       status = ModelStatus.ready;
       received = total = await File(path).length();
+      // Restes d'une version précédente ou des mesures de modèles (dossier
+      // « banc ») : jusqu'à plusieurs Go (3,1 Go de trop vus sur un Pixel 8).
+      await _removeOtherModels();
+      try {
+        final banc = Directory(p.join(directory.path, 'banc'));
+        if (await banc.exists()) await banc.delete(recursive: true);
+      } catch (_) {}
     } else if (await File(_partPath).exists()) {
       status = ModelStatus.paused;
       final st = await _readState();
@@ -261,9 +271,10 @@ class ModelManager extends ChangeNotifier {
         await part.delete();
         await File(_statePath).delete();
         received = 0;
-        throw const _Failure(
-          'Fichier reçu altéré (empreinte différente) : il a été supprimé. '
-          'Réessayez.',
+        throw _Failure(
+          tr(
+            'Fichier reçu altéré (empreinte différente) : il a été supprimé. Réessayez.',
+          ),
         );
       }
       await part.rename(path);
@@ -399,8 +410,8 @@ class ModelManager extends ChangeNotifier {
       if (res.statusCode != HttpStatus.partialContent ||
           !cr.startsWith('bytes $start-')) {
         await res.drain<void>();
-        throw const _Failure(
-          'Le serveur ne permet pas le téléchargement par morceaux.',
+        throw _Failure(
+          tr('Le serveur ne permet pas le téléchargement par morceaux.'),
         );
       }
     }
@@ -412,17 +423,19 @@ class ModelManager extends ChangeNotifier {
     await for (final chunk in res.timeout(idleTimeout)) {
       if (_stop) throw const _Stopped();
       if (tooSlow(n, sw.elapsed)) {
-        throw TimeoutException('Morceau trop lent.');
+        throw TimeoutException(tr('Morceau trop lent.'));
       }
       if (n + chunk.length > end - start) {
-        throw const _Failure('Réponse plus longue que prévu.');
+        throw _Failure(tr('Réponse plus longue que prévu.'));
       }
       await raf.writeFrom(chunk);
       n += chunk.length;
       onProgress(n);
     }
     if (n != end - start) {
-      throw TimeoutException('Morceau incomplet ($n sur ${end - start}).');
+      throw TimeoutException(
+        tr('Morceau incomplet ({n} sur {v}).', {'n': n, 'v': end - start}),
+      );
     }
     await raf.flush();
   }
@@ -437,17 +450,20 @@ class ModelManager extends ChangeNotifier {
 
   static String _explain(Object e) {
     if (e is SocketException || e is HandshakeException) {
-      return 'Pas de connexion à Internet : le téléchargement reprendra.';
+      return tr('Pas de connexion à Internet : le téléchargement reprendra.');
     }
     if (e is HttpException) {
-      return 'Connexion interrompue : le téléchargement reprendra.';
+      return tr('Connexion interrompue : le téléchargement reprendra.');
     }
     if (e is TimeoutException) {
-      return 'Connexion trop lente ou coupée : le téléchargement reprendra.';
+      return tr(
+        'Connexion trop lente ou coupée : le téléchargement reprendra.',
+      );
     }
     if (e is FileSystemException) {
-      return 'Écriture impossible (espace disque insuffisant ?) : '
-          '${e.osError?.message ?? e.message}';
+      return tr('Écriture impossible (espace disque insuffisant ?) : {v}', {
+        'v': e.osError?.message ?? e.message,
+      });
     }
     return '$e';
   }
@@ -491,7 +507,7 @@ class ModelManager extends ChangeNotifier {
         return (size, lfs?['oid'] as String?);
       }
     }
-    throw const _Failure('Modèle introuvable sur Hugging Face.');
+    throw _Failure(tr('Modèle introuvable sur Hugging Face.'));
   }
 
   /// GET qui suit les redirections (le fichier est servi par un réseau de
@@ -523,16 +539,24 @@ class ModelManager extends ChangeNotifier {
           res.statusCode >= 500) {
         await res.drain<void>();
         // Passager : le morceau sera recommencé.
-        throw HttpException('Serveur indisponible (code ${res.statusCode}).');
+        throw HttpException(
+          tr('Serveur indisponible (code {statusCode}).', {
+            'statusCode': res.statusCode,
+          }),
+        );
       }
       if (res.statusCode != HttpStatus.ok &&
           res.statusCode != HttpStatus.partialContent) {
         await res.drain<void>();
-        throw _Failure('Téléchargement refusé (code ${res.statusCode}).');
+        throw _Failure(
+          tr('Téléchargement refusé (code {statusCode}).', {
+            'statusCode': res.statusCode,
+          }),
+        );
       }
       return res;
     }
-    throw const _Failure('Trop de redirections.');
+    throw _Failure(tr('Trop de redirections.'));
   }
 }
 

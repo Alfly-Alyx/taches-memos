@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Vrai sur Windows, Linux et macOS : densité d'une appli de bureau.
@@ -30,7 +31,7 @@ enum AccentChoice {
   );
 
   const AccentChoice(
-    this.label, {
+    this._label, {
     required this.light,
     required this.lightSoft,
     required this.dark,
@@ -39,7 +40,8 @@ enum AccentChoice {
     required this.markBottom,
   });
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
   final Color light;
   final Color lightSoft;
   final Color dark;
@@ -73,6 +75,8 @@ class Palette extends ThemeExtension<Palette> {
     required this.faint,
     required this.line,
     required this.hover,
+    required this.tile,
+    required this.tileHover,
     required this.selected,
     required this.accent,
     required this.accentSoft,
@@ -93,6 +97,8 @@ class Palette extends ThemeExtension<Palette> {
           faint: const Color(0xFF66666E),
           line: const Color(0xFF2A2A2E),
           hover: const Color(0xFF232326),
+          tile: const Color(0xFF222225),
+          tileHover: const Color(0xFF2A2A2E),
           selected: const Color(0xFF2A2A2F),
           accent: a.dark,
           accentSoft: a.darkSoft,
@@ -110,6 +116,8 @@ class Palette extends ThemeExtension<Palette> {
           faint: const Color(0xFFA1A1A6),
           line: const Color(0xFFEAEAE7),
           hover: const Color(0xFFF2F2EF),
+          tile: const Color(0xFFF5F5F2),
+          tileHover: const Color(0xFFEDEDE9),
           selected: const Color(0xFFEBEBE7),
           accent: a.light,
           accentSoft: a.lightSoft,
@@ -134,6 +142,11 @@ class Palette extends ThemeExtension<Palette> {
   final Color faint;
   final Color line;
   final Color hover;
+
+  /// Carte d'une tâche ou d'un mémo dans une liste (fond légèrement
+  /// teinté) et la même au survol.
+  final Color tile;
+  final Color tileHover;
 
   /// Entrée sélectionnée du volet de navigation.
   final Color selected;

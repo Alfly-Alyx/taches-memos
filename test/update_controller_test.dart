@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:taches_memos/update/update_controller.dart';
 import 'package:taches_memos/update/version.dart';
 
@@ -160,7 +161,11 @@ void main() {
         // Windows : téléchargement automatique.
         expect(c.status, UpdateStatus.ready);
         final file = File(
-          '${dir.path}/maj/taches-memos-0.3.0-windows-installation.exe',
+          p.join(
+            dir.path,
+            'maj',
+            'taches-memos-0.3.0-windows-installation.exe',
+          ),
         );
         expect(await file.readAsBytes(), exe);
         await c.install();
