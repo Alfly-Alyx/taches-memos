@@ -289,10 +289,7 @@ class AiController extends ChangeNotifier {
     for (final t in state.openTasks) {
       if (_applying.contains(t.id)) continue;
       final s = suggestionFor(t.id);
-      if (s != null &&
-          (s.dueDate != null ||
-              s.importance != null ||
-              s.estimateMinutes != null)) {
+      if (s != null) {
         _applying.add(t.id);
         unawaited(
           autoApply(t.id, s).whenComplete(() => _applying.remove(t.id)),
@@ -414,8 +411,9 @@ class AiController extends ChangeNotifier {
   /// Suggestion de fond : l'IA remplit elle-même l'échéance, l'importance
   /// et la durée laissées vides (demande d'Alyx, 06/12/2026 : l'IA doit
   /// prioriser seule ; l'ordre « Priorité » en découle). Ce que
-  /// l'utilisateur a déjà rempli n'est jamais remplacé. Les dépendances,
-  /// qui lient deux tâches, restent une proposition à accepter.
+  /// l'utilisateur a déjà rempli n'est jamais remplacé. Les dépendances
+  /// proposées sont posées aussi (Alyx, 10/12/2026), sauf si elles créeraient
+  /// une boucle ; on peut les retirer dans le détail de la tâche.
   @visibleForTesting
   Future<void> autoApply(String taskId, TaskSuggestion s) async {
     final task = state.itemById(taskId);
@@ -430,9 +428,13 @@ class AiController extends ChangeNotifier {
         if (minutes != null) i.estimateMinutes = minutes;
       });
     }
+    for (final id in s.dependsOn) {
+      final other = state.itemById(id);
+      if (other != null && !other.done) await state.addDependency(task, other);
+    }
     await storeSuggestion(
       taskId,
-      TaskSuggestion(dependsOn: s.dependsOn, reason: s.reason, byAi: s.byAi),
+      TaskSuggestion(reason: s.reason, byAi: s.byAi),
     );
   }
 

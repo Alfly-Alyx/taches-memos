@@ -15,6 +15,7 @@ enum ItemAction {
   link,
   rephrase,
   split,
+  splitTasks,
   merge,
   delete,
 }
@@ -22,7 +23,7 @@ enum ItemAction {
 /// Actions proposées pour un élément (« Scinder » : tâches seulement).
 List<ItemAction> actionsFor(Item item) => [
   for (final a in ItemAction.values)
-    if (a != ItemAction.split || item.isTask) a,
+    if ((a != ItemAction.split && a != ItemAction.splitTasks) || item.isTask) a,
 ];
 
 String actionLabel(ItemAction action, Item item) {
@@ -35,6 +36,7 @@ String actionLabel(ItemAction action, Item item) {
     ItemAction.link => isMemo ? tr('Lier à une tâche…') : tr('Lier à un mémo…'),
     ItemAction.rephrase => tr('Reformuler (IA)'),
     ItemAction.split => tr('Proposer des étapes (IA)'),
+    ItemAction.splitTasks => tr('Scinder en plusieurs tâches (IA)'),
     ItemAction.merge =>
       isMemo
           ? tr('Fusionner avec un mémo… (IA)')
@@ -48,7 +50,8 @@ IconData actionIcon(ItemAction action) => switch (action) {
   ItemAction.createLinked => Icons.add_link,
   ItemAction.link => Icons.link,
   ItemAction.rephrase => Icons.edit_note,
-  ItemAction.split => Icons.call_split,
+  ItemAction.split => Icons.checklist,
+  ItemAction.splitTasks => Icons.call_split,
   ItemAction.merge => Icons.call_merge,
   ItemAction.delete => Icons.delete_outline,
 };
@@ -137,6 +140,43 @@ Future<bool> runItemAction(
         say(tr('{length} étapes ajoutées', {'length': steps.length}));
       }
       return false;
+    case ItemAction.splitTasks:
+      final ai = AiScope.read(context);
+      final titles = await _guardAi(
+        context,
+        () => ai.run((a) => a.split(item)),
+      );
+      if (titles == null || !context.mounted) return false;
+      final ok = await _confirm(
+        context,
+        title: tr('Tâches proposées'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < titles.length; i++)
+              Text('${i + 1}. ${titles[i]}'),
+            const SizedBox(height: 12),
+            Text(
+              tr(
+                '« {title} » est remplacée par ces tâches séparées, dans la même liste.',
+                {'title': item.title},
+              ),
+            ),
+          ],
+        ),
+        action: tr('Créer {length} tâches', {'length': titles.length}),
+      );
+      if (!ok) return false;
+      final (created, batch) = await state.splitIntoTasks(item, titles);
+      showUndoDelete(
+        messenger,
+        state,
+        batch,
+        tr('Tâche scindée en {length} tâches', {'length': titles.length}),
+        alsoRemove: created,
+      );
+      return true;
     case ItemAction.merge:
       final other = await showItemPicker(
         context,
@@ -303,8 +343,9 @@ void showUndoDelete(
   ScaffoldMessengerState? messenger,
   AppState state,
   DeletedBatch batch,
-  String text,
-) {
+  String text, {
+  List<Item> alsoRemove = const [],
+}) {
   messenger
     ?..hideCurrentSnackBar()
     ..showSnackBar(
@@ -313,7 +354,10 @@ void showUndoDelete(
         duration: const Duration(seconds: 8),
         action: SnackBarAction(
           label: tr('Annuler'),
-          onPressed: () => state.undoDelete(batch),
+          onPressed: () async {
+            await state.undoDelete(batch);
+            if (alsoRemove.isNotEmpty) await state.deleteItems(alsoRemove);
+          },
         ),
       ),
     );

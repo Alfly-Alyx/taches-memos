@@ -9,6 +9,11 @@ encore en développement. Gardez une copie de ce qui est important.
 
 - Paramètres › Mises à jour : bouton « Mettre à jour » quand une version
   attend.
+- L'IA travaille aussi sur batterie (au premier plan, à partir de 20 %).
+- L'IA propose elle-même l'échéance, même sans date dans le texte, et
+  pose elle-même les dépendances.
+- « Scinder en plusieurs tâches (IA) » : une tâche devient plusieurs tâches
+  séparées (« Proposer des étapes » reste disponible).
 - Les suggestions laissées par la 0.1.0 (« Suggestion disponible ») sont
   appliquées automatiquement.
 
@@ -25,9 +30,8 @@ encore en développement. Gardez une copie de ce qui est important.
   et l'échéance (si le texte en donne une) des tâches, ce qui classe la
   liste. Les durées proposées varient selon la tâche.
 - **L'IA ne bloque plus le PC** : calcul en priorité basse.
-- **Batterie du téléphone** : sur batterie, l'IA ne travaille plus seule
-  (seulement en charge, ou quand on le lui demande). Les modèles d'IA
-  inutiles laissés par une ancienne version sont supprimés.
+- **Place libérée** : les modèles d'IA inutiles laissés par une ancienne
+  version sont supprimés.
 - **Tâches en cartes** : on voit où chaque tâche commence et finit.
 - **Sélection multiple** : Ctrl+A, Maj+clic, Ctrl+clic, puis terminer,
   changer l'importance, déplacer ou supprimer d'un coup.
@@ -72,6 +76,11 @@ Keep a copy of anything important.
 ## Fixes in 0.2.1
 
 - Settings › Updates: "Update" button when a new version is waiting.
+- The AI also works on battery (in the foreground, from 20%).
+- The AI picks the due date itself, even without a date in the text, and
+  sets dependencies itself.
+- "Split into several tasks (AI)": one task becomes several separate tasks
+  ("Suggest steps" is still available).
 - Suggestions left by 0.1.0 ("Suggestion available") are applied
   automatically.
 
@@ -88,9 +97,7 @@ Keep a copy of anything important.
   date (when the text gives one) of tasks itself, which sorts the list.
   Suggested durations vary with the task.
 - **The AI no longer slows the PC down**: it computes at low priority.
-- **Phone battery**: on battery, the AI no longer works on its own (only
-  while charging, or when asked). Unused AI models left by an older version
-  are deleted.
+- **Space freed**: unused AI models left by an older version are deleted.
 - **Tasks as cards**: you can see where each task starts and ends.
 - **Multiple selection**: Ctrl+A, Shift+click, Ctrl+click, then complete,
   change importance, move or delete at once.

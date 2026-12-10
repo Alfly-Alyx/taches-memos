@@ -100,6 +100,7 @@ void main() {
       'sans recalcul', () async {
     final pc = await Device.create(MemoryBackend());
     final t = await pc.state.addItem(ItemKind.task, 'Tester Androlink');
+    final before = await pc.state.addItem(ItemKind.task, 'Installer Androlink');
     final engine = FakeEngine([]);
     final ai = AiController(
       db: pc.db,
@@ -111,13 +112,18 @@ void main() {
     await ai.init();
     await ai.storeSuggestion(
       t.id,
-      TaskSuggestion(importance: Importance.normal, estimateMinutes: 45),
+      TaskSuggestion(
+        importance: Importance.normal,
+        estimateMinutes: 45,
+        dependsOn: [before.id],
+      ),
     );
     expect(ai.suggestionFor(t.id), isNotNull);
     await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(pc.state.itemById(t.id)!.importance, Importance.normal);
     expect(pc.state.itemById(t.id)!.estimateMinutes, 45);
+    expect(pc.state.wouldCreateCycle(before, t), isTrue, reason: 'posée');
     expect(ai.suggestionFor(t.id), isNull);
     expect(engine.prompts, isEmpty);
   });
