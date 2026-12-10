@@ -8,7 +8,7 @@ import 'package:taches_memos/energy/energy_policy.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/storage/memory_backend.dart';
 
-import 'ai_test.dart' show FakeEngine, plan;
+import 'ai_test.dart' show FakeEngine;
 import 'sync_test.dart' show Device;
 
 void main() {
@@ -20,13 +20,13 @@ void main() {
       final phone = await Device.create(backend);
 
       final engine = FakeEngine([
-        plan({
+        {
           'echeance': null,
           'importance': 'haute',
           'duree_minutes': 20,
           'depend_de': <int>[],
           'raison': 'Rendez-vous à caler vite.',
-        }),
+        },
       ]);
       final pcAi = AiController(
         db: pc.db,
@@ -73,13 +73,13 @@ void main() {
       final pc = await Device.create(MemoryBackend());
       final old = await pc.state.addItem(ItemKind.task, 'Ancienne tâche');
       final engine = FakeEngine([
-        plan({
+        {
           'echeance': null,
           'importance': 'basse',
           'duree_minutes': 15,
           'depend_de': <int>[],
           'raison': 'Rien ne presse.',
-        }),
+        },
       ]);
       final ai = AiController(
         db: pc.db,
@@ -139,13 +139,13 @@ void main() {
     expect(pc.state.hasSuggestionRecord(t.id), isTrue);
     expect(pc.state.analyzedByAi(t.id), isFalse);
     final engine = FakeEngine([
-      plan({
+      {
         'echeance': '2026-12-12',
         'importance': 'normale',
         'duree_minutes': 20,
         'depend_de': <int>[],
         'raison': 'x',
-      }),
+      },
     ]);
     final ai = AiController(
       db: pc.db,
@@ -166,13 +166,13 @@ void main() {
     final pc = await Device.create(MemoryBackend());
     final t = await pc.state.addItem(ItemKind.task, 'Secret santa');
     final engine = FakeEngine([
-      plan({
+      {
         'echeance': '2026-12-18',
         'importance': 'normale',
         'duree_minutes': 30,
         'depend_de': <int>[],
         'raison': 'x',
-      }),
+      },
     ])..gate = Completer<void>();
     final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 28));
     final ai = AiController(

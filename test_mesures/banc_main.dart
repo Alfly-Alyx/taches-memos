@@ -81,7 +81,7 @@ const _choix = String.fromEnvironment('BANC_MODELES');
 const _garder = bool.fromEnvironment('BANC_GARDER');
 const _refaire = bool.fromEnvironment('BANC_REFAIRE');
 
-/// Catégories à jouer, séparées par des virgules (ex. « Suggestion,Priorisation ») ;
+/// Catégories à jouer, séparées par des virgules (ex. « Suggestion,Étapes ») ;
 /// vide = toutes.
 const _categories = String.fromEnvironment('BANC_CATEGORIES');
 

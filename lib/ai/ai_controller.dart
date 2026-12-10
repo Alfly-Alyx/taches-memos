@@ -343,38 +343,27 @@ class AiController extends ChangeNotifier {
       while (_queue.isNotEmpty &&
           !busy &&
           energy.policy.backgroundAiAllowed(energy.state)) {
-        // Les tâches en attente sont planifiées ensemble : l'IA les compare
-        // entre elles et aux tâches déjà planifiées (une à une, elle donnait
-        // la même échéance à toutes, banc du 10/12/2026).
-        final batch = <Item>[];
-        for (final id in List.of(_queue)) {
-          if (batch.length >= Assistant.prioritizeBatch) break;
-          final task = state.itemById(id);
-          if (task == null ||
-              !task.isTask ||
-              task.done ||
-              state.analyzedByAi(id)) {
-            _queue.remove(id);
-            continue;
-          }
-          batch.add(task);
+        final id = _queue.first;
+        final task = state.itemById(id);
+        if (task == null ||
+            !task.isTask ||
+            task.done ||
+            state.analyzedByAi(id)) {
+          _queue.removeAt(0);
+          continue;
         }
-        if (batch.isEmpty) continue;
         try {
-          final list = await assistant.prioritize(
-            batch,
+          final s = await assistant.suggest(
+            task,
             state.openTasks,
             DateTime.now(),
           );
-          for (var i = 0; i < batch.length; i++) {
-            await autoApply(batch[i].id, list[i]);
-            _queue.remove(batch[i].id);
-          }
+          await autoApply(id, s);
+          _queue.remove(id);
         } catch (e) {
-          // Les tâches restent dans la file : nouvel essai au prochain
-          // créneau.
+          // La tâche reste dans la file : nouvel essai au prochain créneau.
           lastError = e is AiException ? e.message : '$e';
-          debugPrint('IA de fond : échec de la planification : $lastError');
+          debugPrint('IA de fond : échec pour une tâche : $lastError');
           notifyListeners();
           break;
         }
