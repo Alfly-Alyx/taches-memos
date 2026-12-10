@@ -492,7 +492,7 @@ const Map<String, String> enStrings = {
       'No task found in Microsoft To Do.',
   'Importer depuis Microsoft To Do': 'Import from Microsoft To Do',
   'Connexion à votre compte Microsoft (lecture seule) : listes, échéances, étapes et notes sont repris.': 'Signs in to your Microsoft account (read only): lists, due dates, steps and notes are imported.',
-  'Pas encore disponible dans cette version (identifiant d\'application Microsoft manquant).':
-      'Not available yet in this version (missing Microsoft app ID).',
+  'Dans To Do, ouvrez une liste, choisissez « Imprimer la liste » puis une imprimante PDF (« Microsoft Print to PDF » sur Windows), et ouvrez ce PDF ici. Une liste à la fois.': 'In To Do, open a list, choose “Print list”, then a PDF printer (“Microsoft Print to PDF” on Windows), and open that PDF here. One list at a time.',
+  'Ouvrir le PDF': 'Open the PDF',
   'Texte collé, PDF ou Microsoft To Do': 'Pasted text, PDF or Microsoft To Do',
 };

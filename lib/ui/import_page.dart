@@ -240,8 +240,10 @@ class _ImportPageState extends State<ImportPage> {
             padding: const EdgeInsets.all(16),
             children: [
               _TodoCard(
-                enabled: !_busy && OAuthProviders.microsoftTodo.isConfigured,
-                onPressed: _importTodo,
+                enabled: !_busy,
+                onPressed: OAuthProviders.microsoftTodo.isConfigured
+                    ? _importTodo
+                    : _openPdf,
               ),
               const SizedBox(height: 20),
               Text(
@@ -554,12 +556,12 @@ class _TodoCard extends StatelessWidget {
                   'Connexion à votre compte Microsoft (lecture seule) : listes, échéances, étapes et notes sont repris.',
                 )
               : tr(
-                  'Pas encore disponible dans cette version (identifiant d\'application Microsoft manquant).',
+                  'Dans To Do, ouvrez une liste, choisissez « Imprimer la liste » puis une imprimante PDF (« Microsoft Print to PDF » sur Windows), et ouvrez ce PDF ici. Une liste à la fois.',
                 ),
         ),
         trailing: FilledButton.tonal(
           onPressed: enabled ? onPressed : null,
-          child: Text(tr('Importer')),
+          child: Text(configured ? tr('Importer') : tr('Ouvrir le PDF')),
         ),
       ),
     );
