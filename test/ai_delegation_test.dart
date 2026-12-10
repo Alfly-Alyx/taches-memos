@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taches_memos/ai/ai_controller.dart';
 import 'package:taches_memos/ai/assistant.dart';
@@ -127,4 +129,69 @@ void main() {
     expect(ai.suggestionFor(t.id), isNull);
     expect(engine.prompts, isEmpty);
   });
+
+  test('tâches déjà vues par une ancienne version : analysées à nouveau, '
+      'une seule fois', () async {
+    final pc = await Device.create(MemoryBackend());
+    final t = await pc.state.addItem(ItemKind.task, 'Achat croquettes');
+    // 0.1.0 : analysée, rien retenu (enregistrement vide).
+    await pc.state.saveSuggestion(t.id, null);
+    expect(pc.state.hasSuggestionRecord(t.id), isTrue);
+    expect(pc.state.analyzedByAi(t.id), isFalse);
+    final engine = FakeEngine([
+      {
+        'echeance': '2026-12-12',
+        'importance': 'normale',
+        'duree_minutes': 20,
+        'depend_de': <int>[],
+        'raison': 'x',
+      },
+    ]);
+    final ai = AiController(
+      db: pc.db,
+      state: pc.state,
+      engineFactory: (_) => engine,
+    );
+    addTearDown(ai.dispose);
+    await ai.init();
+    await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+    await Future<void>.delayed(const Duration(seconds: 6));
+    expect(engine.prompts, hasLength(1));
+    expect(pc.state.itemById(t.id)!.estimateMinutes, 20);
+    expect(pc.state.analyzedByAi(t.id), isTrue);
+  }, timeout: const Timeout(Duration(seconds: 20)));
+
+  test('quitter l\'appli pendant une suggestion de fond : le calcul se '
+      'termine, puis le modèle est déchargé', () async {
+    final pc = await Device.create(MemoryBackend());
+    final t = await pc.state.addItem(ItemKind.task, 'Secret santa');
+    final engine = FakeEngine([
+      {
+        'echeance': '2026-12-18',
+        'importance': 'normale',
+        'duree_minutes': 30,
+        'depend_de': <int>[],
+        'raison': 'x',
+      },
+    ])..gate = Completer<void>();
+    final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 28));
+    final ai = AiController(
+      db: pc.db,
+      state: pc.state,
+      energy: energy,
+      engineFactory: (_) => engine,
+    );
+    addTearDown(ai.dispose);
+    await ai.init();
+    await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+    await Future<void>.delayed(const Duration(seconds: 6));
+    expect(engine.prompts, hasLength(1), reason: 'calcul lancé');
+    energy.debugSet(const EnergyState(foreground: false, batteryLevel: 28));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(engine.unloads, 0, reason: 'pas de déchargement en plein calcul');
+    engine.gate!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(pc.state.itemById(t.id)!.dueDate, '2026-12-18');
+    expect(engine.unloads, 1, reason: 'déchargé une fois fini');
+  }, timeout: const Timeout(Duration(seconds: 20)));
 }

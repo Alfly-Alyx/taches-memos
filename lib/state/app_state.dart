@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:taches_memos/l10n/tr.dart';
 import 'package:uuid/uuid.dart';
@@ -878,6 +880,53 @@ class AppState extends ChangeNotifier {
   /// Vrai si une suggestion a déjà été enregistrée pour cette tâche, même
   /// appliquée ou ignorée depuis.
   bool hasSuggestionRecord(String taskId) => _suggestions.containsKey(taskId);
+
+  /// Vrai si la tâche a été analysée par l'IA de fond depuis la 0.2.2
+  /// (marque « v » ≥ 2 dans la suggestion enregistrée). Les analyses plus
+  /// anciennes (0.1.0 à 0.2.1) ne remplissaient pas tous les champs : ces
+  /// tâches sont analysées à nouveau, une fois.
+  bool analyzedByAi(String taskId) {
+    final s = _suggestions[taskId];
+    if (s == null) return false;
+    try {
+      final j = jsonDecode(s.data);
+      return j is Map && j['v'] is int && (j['v'] as int) >= 2;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Marque la tâche comme analysée par l'IA de fond (voir [analyzedByAi]),
+  /// sans changer ce qui est proposé.
+  Future<void> markAiAnalyzed(String taskId) async {
+    final cur = _suggestions[taskId];
+    Map<String, dynamic> j = {};
+    if (cur != null) {
+      try {
+        final d = jsonDecode(cur.data);
+        if (d is Map<String, dynamic>) j = d;
+      } catch (_) {}
+    }
+    j['v'] = 2;
+    if (cur != null) {
+      cur.data = jsonEncode(j);
+      _touch(cur);
+      await _db.saveSuggestion(cur);
+    } else {
+      final now = _now();
+      final s = StoredSuggestion(
+        id: taskId,
+        data: jsonEncode(j),
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: deviceId,
+        deleted: true,
+      );
+      _suggestions[taskId] = s;
+      await _db.saveSuggestion(s);
+    }
+    notifyListeners();
+  }
 
   /// Enregistre une suggestion ([data] en JSON). Avec `data == null`, la
   /// tâche est seulement marquée comme analysée (rien à proposer).

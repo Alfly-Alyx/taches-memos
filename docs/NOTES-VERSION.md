@@ -5,6 +5,13 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Correctifs de la 0.2.2
+
+- Quitter l'appli pendant que l'IA analyse une tâche ne jette plus le
+  calcul : il se termine, puis l'IA libère la mémoire.
+- Les tâches déjà vues par une ancienne version sans être complétées sont
+  analysées à nouveau (une fois) : échéance, importance et durée.
+
 ## Correctifs de la 0.2.1
 
 - Paramètres › Mises à jour : bouton « Mettre à jour » quand une version
@@ -72,6 +79,13 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## Fixes in 0.2.2
+
+- Leaving the app while the AI analyzes a task no longer throws the work
+  away: it finishes, then the AI frees the memory.
+- Tasks already seen by an older version but left incomplete are analyzed
+  again (once): due date, importance and duration.
 
 ## Fixes in 0.2.1
 
