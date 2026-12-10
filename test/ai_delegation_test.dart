@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taches_memos/ai/ai_controller.dart';
+import 'package:taches_memos/ai/assistant.dart';
 import 'package:taches_memos/energy/energy_monitor.dart';
 import 'package:taches_memos/energy/energy_policy.dart';
 import 'package:taches_memos/model/models.dart';
@@ -94,4 +95,36 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
+  test('une suggestion en attente (version 0.1.0) est appliquée seule, '
+      'sans recalcul', () async {
+    final pc = await Device.create(MemoryBackend());
+    final t = await pc.state.addItem(ItemKind.task, 'Tester Androlink');
+    final before = await pc.state.addItem(ItemKind.task, 'Installer Androlink');
+    final engine = FakeEngine([]);
+    final ai = AiController(
+      db: pc.db,
+      state: pc.state,
+      energy: EnergyMonitor.fixed(const EnergyState(batteryLevel: 30)),
+      engineFactory: (_) => engine,
+    );
+    addTearDown(ai.dispose);
+    await ai.init();
+    await ai.storeSuggestion(
+      t.id,
+      TaskSuggestion(
+        importance: Importance.normal,
+        estimateMinutes: 45,
+        dependsOn: [before.id],
+      ),
+    );
+    expect(ai.suggestionFor(t.id), isNotNull);
+    await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(pc.state.itemById(t.id)!.importance, Importance.normal);
+    expect(pc.state.itemById(t.id)!.estimateMinutes, 45);
+    expect(pc.state.wouldCreateCycle(before, t), isTrue, reason: 'posée');
+    expect(ai.suggestionFor(t.id), isNull);
+    expect(engine.prompts, isEmpty);
+  });
 }

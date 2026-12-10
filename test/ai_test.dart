@@ -173,7 +173,7 @@ void main() {
       expect(r.estimateMinutes, 15);
     });
 
-    test('date sans repère dans le texte : écartée', () async {
+    test('date sans repère dans le texte : choisie par l\'IA', () async {
       final s = await newState();
       final t = await s.addItem(ItemKind.task, 'Trier les photos de vacances');
       Future<TaskSuggestion> run(String due, String imp) => Assistant(
@@ -187,8 +187,9 @@ void main() {
           },
         ]),
       ).suggest(t, [], today);
-      expect((await run('2026-12-20', 'normale')).dueDate, isNull);
-      // Aujourd'hui pour une tâche jugée urgente : gardé.
+      expect((await run('2026-12-20', 'normale')).dueDate, '2026-12-20');
+      // Trop lointaine pour prioriser : écartée.
+      expect((await run('2027-06-01', 'basse')).dueDate, isNull);
       expect((await run('2026-12-01', 'haute')).dueDate, '2026-12-01');
       expect(Assistant.hasDateCue('Rendre le dossier lundi'), isTrue);
       expect(Assistant.hasDateCue('Payer avant le 10'), isTrue);
@@ -302,7 +303,7 @@ void main() {
   group('contrôleur', () {
     test('suggestions de fond seulement si l\'énergie le permet', () async {
       final (state, _) = await newApp();
-      final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 25));
+      final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 15));
       final engine = FakeEngine([
         {
           'echeance': null,
@@ -324,7 +325,7 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 6));
       expect(engine.prompts, isEmpty, reason: 'batterie à 25 %');
 
-      energy.debugSet(const EnergyState(batteryLevel: 25, charging: true));
+      energy.debugSet(const EnergyState(batteryLevel: 15, charging: true));
       await Future<void>.delayed(const Duration(seconds: 6));
       expect(engine.prompts, hasLength(1), reason: 'en charge');
       // Champs vides remplis par l'IA elle-même.
@@ -335,7 +336,7 @@ void main() {
       expect(state.hasSuggestionRecord(t.id), isTrue);
 
       // Passage en arrière-plan sur batterie : modèle déchargé.
-      energy.debugSet(const EnergyState(foreground: false, batteryLevel: 25));
+      energy.debugSet(const EnergyState(foreground: false, batteryLevel: 15));
       expect(engine.unloads, greaterThan(0));
     }, timeout: const Timeout(Duration(seconds: 30)));
   });
