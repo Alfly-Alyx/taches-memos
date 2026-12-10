@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -80,11 +83,20 @@ class ApiClient {
       );
       return ApiResponse(res.statusCode, bytes.takeBytes(), res.headers);
     } on SocketException catch (e) {
-      throw StorageException('$service injoignable (pas de réseau ?).', e);
+      throw StorageException(
+        tr('{service} injoignable (pas de réseau ?).', {'service': service}),
+        e,
+      );
     } on HandshakeException catch (e) {
-      throw StorageException('Connexion sécurisée à $service refusée.', e);
+      throw StorageException(
+        tr('Connexion sécurisée à {service} refusée.', {'service': service}),
+        e,
+      );
     } on TimeoutException catch (e) {
-      throw StorageException('$service ne répond pas.', e);
+      throw StorageException(
+        tr('{service} ne répond pas.', {'service': service}),
+        e,
+      );
     }
   }
 
@@ -92,11 +104,23 @@ class ApiClient {
   void check(ApiResponse r, String what, {List<int> ok = const []}) {
     if (r.ok || ok.contains(r.status)) return;
     throw StorageException(switch (r.status) {
-      401 => 'Autorisation $service expirée : reconnectez le compte.',
-      403 => 'Accès refusé par $service ($what).',
-      404 => 'Introuvable sur $service ($what).',
-      507 || 413 => 'Espace $service plein.',
-      _ => 'Erreur $service (${r.status}) : $what.',
+      401 => tr('Autorisation {service} expirée : reconnectez le compte.', {
+        'service': service,
+      }),
+      403 => tr('Accès refusé par {service} ({what}).', {
+        'service': service,
+        'what': what,
+      }),
+      404 => tr('Introuvable sur {service} ({what}).', {
+        'service': service,
+        'what': what,
+      }),
+      507 || 413 => tr('Espace {service} plein.', {'service': service}),
+      _ => tr('Erreur {service} ({status}) : {what}.', {
+        'service': service,
+        'status': r.status,
+        'what': what,
+      }),
     });
   }
 

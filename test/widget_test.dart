@@ -45,7 +45,7 @@ void main() {
     await tester.tap(find.text('Créer un mémo lié'));
     await tester.pumpAndSettle();
     expect(find.text('Mémos (1)'), findsOneWidget);
-    expect(find.textContaining('1\u00a0lien'), findsOneWidget);
+    expect(find.textContaining('1 lien'), findsOneWidget);
 
     // Glissement horizontal vers l'onglet Mémos.
     await tester.fling(find.byType(TabBarView), const Offset(-300, 0), 1000);

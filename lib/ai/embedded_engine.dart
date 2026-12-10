@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
@@ -74,7 +77,7 @@ class EmbeddedEngine implements AiEngine {
 
   @override
   String get displayName =>
-      'IA intégrée (${modelPath.split(RegExp(r'[\\/]')).last})';
+      tr('IA intégrée ({v})', {'v': modelPath.split(RegExp(r'[\\/]')).last});
 
   /// Un fil par cœur physique (deux processeurs logiques par cœur sur les
   /// PC Intel) ; au-delà, le calcul ne va pas plus vite et chauffe
@@ -92,7 +95,9 @@ class EmbeddedEngine implements AiEngine {
 
   Future<_Worker> _start() async {
     if (!File(modelPath).existsSync()) {
-      throw AiException('Modèle introuvable : $modelPath');
+      throw AiException(
+        tr('Modèle introuvable : {modelPath}', {'modelPath': modelPath}),
+      );
     }
     final t =
         threads ??
@@ -111,7 +116,7 @@ class EmbeddedEngine implements AiEngine {
       });
     } catch (e) {
       w.dispose();
-      throw AiException('Le modèle ne se charge pas : $e', e);
+      throw AiException(tr('Le modèle ne se charge pas : {e}', {'e': e}), e);
     }
     lastLoadTime = sw.elapsed;
     _worker = w;
@@ -166,7 +171,7 @@ class EmbeddedEngine implements AiEngine {
       );
       return r['text'] as String;
     } on _WorkerGone {
-      throw AiException('Calcul interrompu (modèle déchargé).');
+      throw AiException(tr('Calcul interrompu (modèle déchargé).'));
     } catch (e) {
       throw AiException('$e', e);
     }
@@ -219,7 +224,7 @@ class _Worker {
       replies.sendPort,
       libraryPath,
       cancel.address,
-    ], debugName: 'IA intégrée');
+    ], debugName: tr('IA intégrée'));
     isolate.addOnExitListener(replies.sendPort, response: 'exit');
     final send = await first.future;
     worker = _Worker._(isolate, send, replies, cancel);

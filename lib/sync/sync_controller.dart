@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -114,7 +117,9 @@ class SyncController extends ChangeNotifier {
     final token = s.refreshToken;
     if (token == null || token.isEmpty) {
       throw StorageException(
-        'Connectez d\'abord le compte ${p.name} (bouton « Se connecter »).',
+        tr('Connectez d\'abord le compte {name} (bouton « Se connecter »).', {
+          'name': p.name,
+        }),
       );
     }
     return OAuthSession(
@@ -235,11 +240,13 @@ class SyncController extends ChangeNotifier {
   /// lisible en cas d'échec.
   Future<bool> connect(AccountConfig c, AccountSecrets s) async {
     if (!c.type.available) {
-      throw StorageException('${c.type.label} n\'est pas encore disponible.');
+      throw StorageException(
+        tr('{label} n\'est pas encore disponible.', {'label': c.type.label}),
+      );
     }
     if (c.pseudo.trim().isNotEmpty && pseudoFolderName(c.pseudo).isEmpty) {
       throw StorageException(
-        'Le pseudo doit contenir au moins une lettre ou un chiffre.',
+        tr('Le pseudo doit contenir au moins une lettre ou un chiffre.'),
       );
     }
     String? fingerprint;
@@ -307,7 +314,7 @@ class SyncController extends ChangeNotifier {
   /// reverrouillée avec le nouvel accès, sans perte de données.
   Future<void> updateSecrets(AccountSecrets s) async {
     final c = config;
-    if (c == null) throw StorageException('Aucun compte connecté.');
+    if (c == null) throw StorageException(tr('Aucun compte connecté.'));
     await connect(c, s);
   }
 
@@ -386,7 +393,7 @@ class SyncController extends ChangeNotifier {
     StorageException(:final message) => message,
     SpaceException(:final message) => message,
     DecryptionException(:final message) => message,
-    _ => 'Erreur inattendue : $e',
+    _ => tr('Erreur inattendue : {e}', {'e': e}),
   };
 
   @override

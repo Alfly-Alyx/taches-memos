@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'storage_backend.dart';
 
 /// Stockage en mémoire, pour les tests de la synchronisation.
@@ -7,7 +9,7 @@ class MemoryBackend extends StorageBackend {
   final Map<String, Uint8List> files = {};
 
   @override
-  String get displayName => 'Mémoire (test)';
+  String get displayName => tr('Mémoire (test)');
 
   @override
   Future<void> checkConnection() async {}

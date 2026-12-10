@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:taches_memos/l10n/tr.dart';
+
 /// Interface commune à tous les espaces de stockage distants.
 ///
 /// La synchronisation ne manipule que des fichiers par chemins relatifs
@@ -67,7 +69,7 @@ String normalizeRemotePath(String path) {
       .where((p) => p.isNotEmpty && p != '.')
       .toList();
   if (parts.any((p) => p == '..')) {
-    throw StorageException('Chemin non autorisé : $path');
+    throw StorageException(tr('Chemin non autorisé : {path}', {'path': path}));
   }
   return parts.join('/');
 }
