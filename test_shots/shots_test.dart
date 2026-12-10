@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/ai/ai_controller.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:taches_memos/ai/model_manager.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/ui/app.dart';
@@ -35,8 +36,10 @@ Future<void> loadFonts() async {
 }
 
 void main() {
-  for (final dark in [false, true]) {
-    testWidgets('captures ${dark ? 'sombre' : 'clair'}', (tester) async {
+  for (final (lang, dark) in [('fr', false), ('fr', true), ('en', false)]) {
+    testWidgets('captures $lang ${dark ? 'sombre' : 'clair'}', (tester) async {
+      AppLanguage.set(lang);
+      addTearDown(() => AppLanguage.set('fr'));
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       await tester.runAsync(loadFonts);
       tester.view.physicalSize = const Size(1440, 900);
@@ -45,6 +48,7 @@ void main() {
           ? Brightness.dark
           : Brightness.light;
       await initializeDateFormatting('fr_FR');
+      await initializeDateFormatting('en_US');
       final (state, sync) = (await tester.runAsync(newApp))!;
       await tester.runAsync(() async {
         final travail = await state.createList('Travail');
@@ -132,7 +136,7 @@ void main() {
       await tester.runAsync(ai.init);
       await tester.pumpWidget(TachesMemosApp(state: state, sync: sync, ai: ai));
       await tester.pumpAndSettle();
-      final suffix = dark ? '-sombre' : '';
+      final suffix = '${dark ? '-sombre' : ''}${lang == 'en' ? '-en' : ''}';
       Future<void> shot(String name) async {
         await tester.pumpAndSettle();
         await expectLater(
@@ -156,9 +160,9 @@ void main() {
       await tester.tap(find.text('Notes de la réunion'));
       await shot('pc-memos');
       if (!dark) {
-        await tester.tap(find.text('Paramètres'));
+        await tester.tap(find.text(tr('Paramètres')));
         await shot('pc-parametres');
-        await tester.tap(find.text('IA intégrée'));
+        await tester.tap(find.text(tr('IA intégrée')));
         await shot('pc-ia');
         final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
         nav

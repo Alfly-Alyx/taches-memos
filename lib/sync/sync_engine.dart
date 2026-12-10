@@ -1,4 +1,7 @@
 import '../data/database.dart';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import '../storage/storage_backend.dart';
 import 'crypto.dart';
 
@@ -102,7 +105,9 @@ class SyncEngine {
         final payload =
             await cipher.decryptJson(raw, path: path) as Map<String, dynamic>;
         if (payload['device'] != entry.key) {
-          throw FormatException('Journal incohérent : $path');
+          throw FormatException(
+            tr('Journal incohérent : {path}', {'path': path}),
+          );
         }
         final records = payload['records'] as Map<String, dynamic>;
         for (final table in AppDatabase.syncedTables) {

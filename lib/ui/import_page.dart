@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -82,7 +83,7 @@ class _ImportPageState extends State<ImportPage> {
     }
     setState(() {
       _candidates = result;
-      _error = result.isEmpty ? 'Aucune tâche ni aucun mémo trouvé.' : null;
+      _error = result.isEmpty ? tr('Aucune tâche ni aucun mémo trouvé.') : null;
     });
   }
 
@@ -114,7 +115,9 @@ class _ImportPageState extends State<ImportPage> {
       );
       setState(() {
         _candidates = result;
-        _error = result.isEmpty ? 'Aucune tâche ni aucun mémo trouvé.' : null;
+        _error = result.isEmpty
+            ? tr('Aucune tâche ni aucun mémo trouvé.')
+            : null;
       });
     } catch (e) {
       setState(() => _error = '$e');
@@ -140,7 +143,7 @@ class _ImportPageState extends State<ImportPage> {
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
-      dialogTitle: 'Choisir un PDF',
+      dialogTitle: tr('Choisir un PDF'),
     );
     final path = picked.isEmpty ? null : picked.first.path;
     if (path == null) return;
@@ -152,15 +155,16 @@ class _ImportPageState extends State<ImportPage> {
       final text = await extractPdfText(path);
       if (text.trim().isEmpty) {
         setState(
-          () => _error =
-              'Ce PDF ne contient pas de texte lisible (document scanné ?).',
+          () => _error = tr(
+            'Ce PDF ne contient pas de texte lisible (document scanné ?).',
+          ),
         );
         return;
       }
       _text.text = text;
       _analyze();
     } catch (e) {
-      setState(() => _error = 'Lecture du PDF impossible : $e');
+      setState(() => _error = tr('Lecture du PDF impossible : {e}', {'e': e}));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -177,9 +181,7 @@ class _ImportPageState extends State<ImportPage> {
     );
     messenger.showSnackBar(
       SnackBar(
-        content: Text(
-          '$n élément${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}',
-        ),
+        content: Text(plural(n, '{n} élément ajouté', '{n} éléments ajoutés')),
       ),
     );
     navigator.pop();
@@ -190,7 +192,7 @@ class _ImportPageState extends State<ImportPage> {
     final candidates = _candidates;
     final selected = candidates?.where((c) => c.include).length ?? 0;
     return Scaffold(
-      appBar: AppBar(title: const Text('Importer')),
+      appBar: AppBar(title: Text(tr('Importer'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -198,9 +200,9 @@ class _ImportPageState extends State<ImportPage> {
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                'Collez un texte (notes, e-mail, compte rendu…) ou ouvrez un '
-                'PDF : l\'appli y repère les tâches et les mémos. Vous '
-                'vérifiez la liste avant de l\'ajouter.',
+                tr(
+                  'Collez un texte (notes, e-mail, compte rendu…) ou ouvrez un PDF : l\'appli y repère les tâches et les mémos. Vous vérifiez la liste avant de l\'ajouter.',
+                ),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),
@@ -209,11 +211,11 @@ class _ImportPageState extends State<ImportPage> {
                 controller: _text,
                 minLines: 5,
                 maxLines: 12,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   border: OutlineInputBorder(),
-                  hintText:
-                      '- Envoyer le devis avant vendredi\n'
-                      '- Appeler le garage (urgent)',
+                  hintText: tr(
+                    '- Envoyer le devis avant vendredi\n- Appeler le garage (urgent)',
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -223,23 +225,23 @@ class _ImportPageState extends State<ImportPage> {
                 children: [
                   OutlinedButton.icon(
                     icon: const Icon(Icons.content_paste),
-                    label: const Text('Coller'),
+                    label: Text(tr('Coller')),
                     onPressed: _busy ? null : _paste,
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.picture_as_pdf_outlined),
-                    label: const Text('Ouvrir un PDF'),
+                    label: Text(tr('Ouvrir un PDF')),
                     onPressed: _busy ? null : _openPdf,
                   ),
                   FilledButton.icon(
                     icon: const Icon(Icons.manage_search),
-                    label: const Text('Analyser'),
+                    label: Text(tr('Analyser')),
                     onPressed: _busy ? null : _analyze,
                   ),
                   if (AiScope.of(context).hasModel)
                     FilledButton.tonalIcon(
                       icon: const Icon(Icons.auto_awesome_outlined),
-                      label: const Text('Analyser avec l\'IA'),
+                      label: Text(tr('Analyser avec l\'IA')),
                       onPressed: _busy ? null : _analyzeWithAi,
                     ),
                 ],
@@ -276,7 +278,11 @@ class _ImportPageState extends State<ImportPage> {
                   key: const ValueKey('import-confirm'),
                   onPressed: selected == 0 ? null : _import,
                   child: Text(
-                    'Ajouter $selected élément${selected > 1 ? 's' : ''}',
+                    plural(
+                      selected,
+                      'Ajouter {n} élément',
+                      'Ajouter {n} éléments',
+                    ),
                   ),
                 ),
               ],
@@ -301,9 +307,11 @@ class _ImportPageState extends State<ImportPage> {
           controlAffinity: ListTileControlAffinity.leading,
           value: _createLists,
           title: Text(
-            'Ranger dans les listes détectées : ${detected.join(', ')}',
+            tr('Ranger dans les listes détectées : {v}', {
+              'v': detected.join(', '),
+            }),
           ),
-          subtitle: const Text('Créées si elles n\'existent pas.'),
+          subtitle: Text(tr('Créées si elles n\'existent pas.')),
           onChanged: (v) => setState(() => _createLists = v ?? true),
         ),
       if (doneCount > 0)
@@ -311,7 +319,11 @@ class _ImportPageState extends State<ImportPage> {
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
           value: _skipDone,
-          title: Text('Ignorer les tâches déjà terminées ($doneCount)'),
+          title: Text(
+            tr('Ignorer les tâches déjà terminées ({doneCount})', {
+              'doneCount': doneCount,
+            }),
+          ),
           onChanged: (v) => setState(() {
             _skipDone = v ?? true;
             for (final c in candidates.where((c) => c.done)) {
@@ -323,14 +335,14 @@ class _ImportPageState extends State<ImportPage> {
         contentPadding: EdgeInsets.zero,
         title: Text(
           detected.isEmpty || !_createLists
-              ? 'Ajouter dans la liste'
-              : 'Éléments sans liste détectée',
+              ? tr('Ajouter dans la liste')
+              : tr('Éléments sans liste détectée'),
         ),
         trailing: DropdownButton<String?>(
           value: state.listById(_targetListId)?.id,
           underline: const SizedBox.shrink(),
           items: [
-            const DropdownMenuItem(value: null, child: Text('Aucune')),
+            DropdownMenuItem(value: null, child: Text(tr('Aucune'))),
             for (final l in state.lists)
               DropdownMenuItem(value: l.id, child: Text(l.name)),
           ],
@@ -348,8 +360,8 @@ class _ImportPageState extends State<ImportPage> {
             : candidates.any((c) => c.include)
             ? null
             : false,
-        title: const Text('Tout cocher'),
-        subtitle: const Text('Maj+clic sur une case : coche toute une plage.'),
+        title: Text(tr('Tout cocher')),
+        subtitle: Text(tr('Maj+clic sur une case : coche toute une plage.')),
         onChanged: (_) => _setAll(!candidates.every((c) => c.include)),
       ),
     ];
@@ -371,11 +383,11 @@ class _CandidateTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = candidate;
     final meta = <String>[
-      if (c.kind == ItemKind.task && c.done) 'Terminée',
+      if (c.kind == ItemKind.task && c.done) tr('Terminée'),
       if (c.kind == ItemKind.task && c.dueDate != null)
         formatDue(c.dueDate!, DateTime.now()),
       if (c.kind == ItemKind.task && c.importance != Importance.none)
-        'Importance ${c.importance.label.toLowerCase()}',
+        tr('Importance {v}', {'v': c.importance.label.toLowerCase()}),
       if (c.kind == ItemKind.task && c.estimateMinutes != null)
         formatDuration(c.estimateMinutes!),
       if (c.listName != null) c.listName!,
@@ -404,12 +416,12 @@ class _CandidateTile extends StatelessWidget {
         final v = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Modifier le titre'),
+            title: Text(tr('Modifier le titre')),
             content: TextField(controller: controller, autofocus: true),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Annuler'),
+                child: Text(tr('Annuler')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, controller.text),
@@ -445,11 +457,13 @@ class _AiProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = cancelling
-        ? 'Arrêt après la partie en cours…'
+        ? tr('Arrêt après la partie en cours…')
         : total == 0
-        ? 'L\'IA lit le texte…'
-        : 'L\'IA lit le texte : partie ${done + 1 > total ? total : done + 1} '
-              'sur $total';
+        ? tr('L\'IA lit le texte…')
+        : tr('L\'IA lit le texte : partie {v} sur {total}', {
+            'v': done + 1 > total ? total : done + 1,
+            'total': total,
+          });
     return Padding(
       key: const ValueKey('import-ai-progress'),
       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -461,14 +475,12 @@ class _AiProgress extends StatelessWidget {
               Expanded(child: Text(label)),
               TextButton(
                 onPressed: cancelling ? null : onCancel,
-                child: const Text('Arrêter'),
+                child: Text(tr('Arrêter')),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: total == 0 ? null : done / total,
-          ),
+          LinearProgressIndicator(value: total == 0 ? null : done / total),
         ],
       ),
     );

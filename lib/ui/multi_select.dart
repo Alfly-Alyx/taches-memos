@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
@@ -194,9 +195,7 @@ Future<void> deleteSelection(
 ) async {
   final state = AppScope.read(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final items = [
-    for (final id in selection.ids) ?state.itemById(id),
-  ];
+  final items = [for (final id in selection.ids) ?state.itemById(id)];
   selection.clear();
   if (items.isEmpty) return;
   final batch = await state.deleteItems(items);
@@ -205,8 +204,8 @@ Future<void> deleteSelection(
     state,
     batch,
     items.length == 1
-        ? '1 élément supprimé'
-        : '${items.length} éléments supprimés',
+        ? tr('1 élément supprimé')
+        : tr('{length} éléments supprimés', {'length': items.length}),
   );
 }
 
@@ -240,20 +239,20 @@ class SelectionBar extends StatelessWidget {
         spacing: 2,
         children: [
           IconButton(
-            tooltip: 'Annuler la sélection (Échap)',
+            tooltip: tr('Annuler la sélection (Échap)'),
             icon: const Icon(Icons.close_rounded, size: 20),
             onPressed: sel.clear,
           ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Text(
-              n == 1 ? '1 sélectionné' : '$n sélectionnés',
+              n == 1 ? tr('1 sélectionné') : tr('{n} sélectionnés', {'n': n}),
               style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
             ),
           ),
           TextButton(
             onPressed: n == sel.order.length ? null : sel.selectAll,
-            child: const Text('Tout sélectionner'),
+            child: Text(tr('Tout sélectionner')),
           ),
           if (isTask)
             TextButton.icon(
@@ -261,7 +260,7 @@ class SelectionBar extends StatelessWidget {
                 allDone ? Icons.undo_rounded : Icons.check_circle_outline,
                 size: 18,
               ),
-              label: Text(allDone ? 'À faire' : 'Terminer'),
+              label: Text(allDone ? tr('À faire') : tr('Terminer')),
               onPressed: () async {
                 await state.setDone(items, !allDone);
                 sel.clear();
@@ -269,7 +268,7 @@ class SelectionBar extends StatelessWidget {
             ),
           if (isTask)
             PopupMenuButton<Importance>(
-              tooltip: 'Importance',
+              tooltip: tr('Importance'),
               onSelected: (imp) async {
                 await state.updateItems(items, (i) => i.importance = imp);
               },
@@ -277,13 +276,15 @@ class SelectionBar extends StatelessWidget {
                 for (final imp in Importance.values.reversed)
                   PopupMenuItem(
                     value: imp,
-                    child: Text(imp == Importance.none ? 'Sans' : imp.label),
+                    child: Text(
+                      imp == Importance.none ? tr('Sans') : imp.label,
+                    ),
                   ),
               ],
-              child: const _BarLabel(Icons.flag_outlined, 'Importance'),
+              child: _BarLabel(Icons.flag_outlined, tr('Importance')),
             ),
           PopupMenuButton<String>(
-            tooltip: 'Déplacer',
+            tooltip: tr('Déplacer'),
             onSelected: (id) async {
               await state.updateItems(
                 items,
@@ -292,16 +293,16 @@ class SelectionBar extends StatelessWidget {
               sel.clear();
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: '', child: Text('Aucune liste')),
+              PopupMenuItem(value: '', child: Text(tr('Aucune liste'))),
               for (final l in state.lists)
                 PopupMenuItem(value: l.id, child: Text(l.name)),
             ],
-            child: const _BarLabel(Icons.drive_file_move_outline, 'Déplacer'),
+            child: _BarLabel(Icons.drive_file_move_outline, tr('Déplacer')),
           ),
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: p.danger),
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
-            label: const Text('Supprimer'),
+            label: Text(tr('Supprimer')),
             onPressed: () => deleteSelection(context, sel),
           ),
         ],

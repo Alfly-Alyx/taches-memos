@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'storage_backend.dart';
 
 /// Stockage limité à un sous-dossier d'un autre : sert à ranger l'espace
@@ -11,7 +13,7 @@ class SubfolderBackend extends StorageBackend {
   SubfolderBackend(this.inner, String folder)
     : folder = normalizeRemotePath(folder) {
     if (this.folder.isEmpty) {
-      throw StorageException('Sous-dossier vide.');
+      throw StorageException(tr('Sous-dossier vide.'));
     }
   }
 

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:taches_memos/l10n/tr.dart';
 
 import '../model/models.dart';
 import 'app_scope.dart';
@@ -72,7 +73,7 @@ class ListSidebar extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Tâches et mémos',
+                      tr('Tâches et mémos'),
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -87,7 +88,7 @@ class ListSidebar extends StatelessWidget {
                     SidebarItem(
                       key: const ValueKey('nav-task'),
                       icon: Icons.check_circle_outline_rounded,
-                      label: 'Tâches',
+                      label: tr('Tâches'),
                       count: state.openTasks.length,
                       selected: kind == ItemKind.task,
                       onTap: () => onKindChanged?.call(ItemKind.task),
@@ -95,16 +96,16 @@ class ListSidebar extends StatelessWidget {
                     SidebarItem(
                       key: const ValueKey('nav-memo'),
                       icon: Icons.sticky_note_2_outlined,
-                      label: 'Mémos',
+                      label: tr('Mémos'),
                       count: state.memos.length,
                       selected: kind == ItemKind.memo,
                       onTap: () => onKindChanged?.call(ItemKind.memo),
                     ),
                   ],
-                  header('LISTES'),
+                  header(tr('LISTES')),
                   SidebarItem(
                     icon: Icons.all_inbox_outlined,
-                    label: 'Toutes les listes',
+                    label: tr('Toutes les listes'),
                     count: countFor(null),
                     selected: state.selectedListId == null,
                     subtle: kind != null,
@@ -123,12 +124,12 @@ class ListSidebar extends StatelessWidget {
                     ),
                   SidebarItem(
                     icon: Icons.add_rounded,
-                    label: 'Nouvelle liste',
+                    label: tr('Nouvelle liste'),
                     muted: true,
                     onTap: () async {
                       final name = await askName(
                         context,
-                        title: 'Nouvelle liste',
+                        title: tr('Nouvelle liste'),
                       );
                       if (name != null) {
                         await state.createList(name);
@@ -147,7 +148,7 @@ class ListSidebar extends StatelessWidget {
                   if (kind != null) const _SyncRow(),
                   SidebarItem(
                     icon: Icons.settings_outlined,
-                    label: 'Paramètres',
+                    label: tr('Paramètres'),
                     onTap: () {
                       onSelected?.call();
                       openSettings(context);
@@ -447,7 +448,7 @@ class _ListMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.read(context);
     return PopupMenuButton<String>(
-      tooltip: 'Options de la liste',
+      tooltip: tr('Options de la liste'),
       padding: EdgeInsets.zero,
       iconSize: 18,
       icon: const Icon(Icons.more_horiz_rounded),
@@ -456,7 +457,7 @@ class _ListMenu extends StatelessWidget {
         if (v == 'rename') {
           final name = await askName(
             context,
-            title: 'Renommer la liste',
+            title: tr('Renommer la liste'),
             initial: list.name,
           );
           if (name != null) await state.renameList(list.id, name);
@@ -464,18 +465,20 @@ class _ListMenu extends StatelessWidget {
           final ok = await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
-              title: Text('Supprimer la liste « ${list.name} » ?'),
-              content: const Text(
-                'Ses tâches et ses mémos seront supprimés aussi.',
+              title: Text(
+                tr('Supprimer la liste « {name} » ?', {'name': list.name}),
+              ),
+              content: Text(
+                tr('Ses tâches et ses mémos seront supprimés aussi.'),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Annuler'),
+                  child: Text(tr('Annuler')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Supprimer'),
+                  child: Text(tr('Supprimer')),
                 ),
               ],
             ),
@@ -483,9 +486,9 @@ class _ListMenu extends StatelessWidget {
           if (ok == true) await state.deleteList(list.id);
         }
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'rename', child: Text('Renommer')),
-        PopupMenuItem(value: 'delete', child: Text('Supprimer')),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'rename', child: Text(tr('Renommer'))),
+        PopupMenuItem(value: 'delete', child: Text(tr('Supprimer'))),
       ],
     );
   }
@@ -511,13 +514,13 @@ Future<String?> askName(
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Nom'),
+          decoration: InputDecoration(hintText: tr('Nom')),
           onSubmitted: (_) => submit(),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(onPressed: submit, child: const Text('OK')),
         ],

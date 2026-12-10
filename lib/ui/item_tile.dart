@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
@@ -77,7 +78,7 @@ class _ItemTileState extends State<ItemTile> {
                   style: TextStyle(color: p.text, fontWeight: FontWeight.w500),
                 ),
                 const TextSpan(text: '   '),
-                TextSpan(text: preview.isEmpty ? 'Pas de texte' : preview),
+                TextSpan(text: preview.isEmpty ? tr('Pas de texte') : preview),
               ],
             ),
             maxLines: 2,
@@ -169,11 +170,11 @@ class _ItemTileState extends State<ItemTile> {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
     final now = DateTime.now();
     if (d.year == now.year && d.month == now.month && d.day == now.day) {
-      return DateFormat.Hm('fr_FR').format(d);
+      return DateFormat.Hm(AppLanguage.intlLocale).format(d);
     }
     return DateFormat(
       d.year == now.year ? 'd MMM' : 'd MMM y',
-      'fr_FR',
+      AppLanguage.intlLocale,
     ).format(d);
   }
 
@@ -212,7 +213,7 @@ class _ItemTileState extends State<ItemTile> {
             item.importance == Importance.high
                 ? Icons.flag_rounded
                 : Icons.outlined_flag_rounded,
-            'Importance ${item.importance.label.toLowerCase()}',
+            tr('Importance {v}', {'v': item.importance.label.toLowerCase()}),
             strong: item.importance == Importance.high,
           ),
         );
@@ -231,7 +232,9 @@ class _ItemTileState extends State<ItemTile> {
           parts.add(
             _MetaData(
               Icons.hourglass_empty_rounded,
-              'Attend : ${blockers.map((t) => t.title).join(', ')}',
+              tr('Attend : {v}', {
+                'v': blockers.map((t) => t.title).join(', '),
+              }),
             ),
           );
         }
@@ -244,14 +247,14 @@ class _ItemTileState extends State<ItemTile> {
     final links = state.linkCount(item);
     if (links > 0) {
       parts.add(
-        _MetaData(Icons.link_rounded, links == 1 ? '1 lien' : '$links liens'),
+        _MetaData(Icons.link_rounded, plural(links, '{n} lien', '{n} liens')),
       );
     }
     if (hasSuggestion) {
       parts.add(
         _MetaData(
           Icons.auto_awesome_outlined,
-          'Suggestion disponible',
+          tr('Suggestion disponible'),
           accent: true,
         ),
       );
@@ -338,7 +341,7 @@ class _RoundCheckState extends State<RoundCheck> {
     return Semantics(
       checked: on,
       button: true,
-      label: on ? 'Marquer comme à faire' : 'Marquer comme faite',
+      label: on ? tr('Marquer comme à faire') : tr('Marquer comme faite'),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),

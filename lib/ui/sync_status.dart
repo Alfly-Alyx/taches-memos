@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../sync/sync_controller.dart';
@@ -7,13 +8,15 @@ import 'sync_scope.dart';
 
 /// Texte d'état de la synchronisation, par exemple « Synchronisé à 14:05 ».
 String syncStatusText(SyncController c) => switch (c.status) {
-  SyncStatus.notConfigured => 'Non synchronisé',
-  SyncStatus.syncing => 'Synchronisation…',
-  SyncStatus.error => 'Erreur de synchronisation',
+  SyncStatus.notConfigured => tr('Non synchronisé'),
+  SyncStatus.syncing => tr('Synchronisation…'),
+  SyncStatus.error => tr('Erreur de synchronisation'),
   SyncStatus.idle =>
     c.lastSync == null
-        ? 'En attente'
-        : 'Synchronisé à ${DateFormat.Hm('fr_FR').format(c.lastSync!)}',
+        ? tr('En attente')
+        : tr('Synchronisé à {v}', {
+            'v': DateFormat.Hm(AppLanguage.intlLocale).format(c.lastSync!),
+          }),
 };
 
 IconData syncStatusIcon(SyncController c) => switch (c.status) {
@@ -38,8 +41,8 @@ class SyncButton extends StatelessWidget {
     final c = SyncScope.of(context);
     return IconButton(
       tooltip: c.isConfigured
-          ? '${syncStatusText(c)} · Synchroniser'
-          : 'Configurer la synchronisation',
+          ? tr('{status} · Synchroniser', {'status': syncStatusText(c)})
+          : tr('Configurer la synchronisation'),
       icon: Icon(syncStatusIcon(c)),
       onPressed: c.status == SyncStatus.syncing
           ? null

@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
@@ -134,20 +137,24 @@ Future<OpenedSpace> openOrCreateSpace(
     json = jsonDecode(utf8.decode(raw)) as Map<String, dynamic>;
   } catch (_) {
     throw SpaceException(
-      'Le fichier ${SpaceDescriptor.path} du dossier distant est illisible.',
+      tr('Le fichier {path} du dossier distant est illisible.', {
+        'path': SpaceDescriptor.path,
+      }),
     );
   }
   final format = json['format'];
   if (format is int && format > SpaceDescriptor.currentFormat) {
     throw SpaceException(
-      'Cet espace a été créé par une version plus récente de l\'application. '
-      'Mettez l\'application à jour.',
+      tr(
+        'Cet espace a été créé par une version plus récente de l\'application. Mettez l\'application à jour.',
+      ),
     );
   }
   if (format == 1) {
     throw SpaceException(
-      'Ce dossier contient un espace d\'une version d\'essai, protégé par une '
-      'phrase secrète. Choisissez un autre dossier, ou videz celui-ci.',
+      tr(
+        'Ce dossier contient un espace d\'une version d\'essai, protégé par une phrase secrète. Choisissez un autre dossier, ou videz celui-ci.',
+      ),
     );
   }
   final SpaceDescriptor d;
@@ -155,7 +162,9 @@ Future<OpenedSpace> openOrCreateSpace(
     d = SpaceDescriptor.fromJson(json);
   } catch (_) {
     throw SpaceException(
-      'Le fichier ${SpaceDescriptor.path} du dossier distant est illisible.',
+      tr('Le fichier {path} du dossier distant est illisible.', {
+        'path': SpaceDescriptor.path,
+      }),
     );
   }
   final kek = await SpaceCipher.derive(access, d.kdf);
@@ -185,9 +194,8 @@ Future<OpenedSpace> openOrCreateSpace(
     );
   }
   throw SpaceException(
-    'Les données de ce dossier ont été verrouillées avec un autre mot de '
-    'passe (ou une autre clé). Si le mot de passe du serveur a changé, '
-    'utilisez « Modifier le mot de passe » sur un appareil déjà connecté, '
-    'puis réessayez ici.',
+    tr(
+      'Les données de ce dossier ont été verrouillées avec un autre mot de passe (ou une autre clé). Si le mot de passe du serveur a changé, utilisez « Modifier le mot de passe » sur un appareil déjà connecté, puis réessayez ici.',
+    ),
   );
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -137,12 +139,12 @@ class _ItemDetailState extends State<ItemDetail> {
                   decoration: item.done ? TextDecoration.lineThrough : null,
                   color: item.done ? p.muted : p.text,
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   filled: false,
-                  hintText: 'Titre',
+                  hintText: tr('Titre'),
                   contentPadding: EdgeInsets.symmetric(vertical: 6),
                 ),
                 maxLines: null,
@@ -154,7 +156,7 @@ class _ItemDetailState extends State<ItemDetail> {
         Padding(
           padding: EdgeInsets.only(left: isTask ? 36 : 0, top: 2),
           child: Text(
-            'Modifié ${_when(item.updatedAt)}',
+            tr('Modifié {v}', {'v': _when(item.updatedAt)}),
             style: theme.textTheme.bodySmall?.copyWith(color: p.faint),
           ),
         ),
@@ -162,7 +164,7 @@ class _ItemDetailState extends State<ItemDetail> {
         if (isTask) ..._taskFields(context),
         _PropertyRow(
           icon: Icons.tag_rounded,
-          label: 'Liste',
+          label: tr('Liste'),
           child: _ListField(item: item),
         ),
         if (isTask) ...[const SizedBox(height: 18), StepsSection(task: item)],
@@ -173,7 +175,7 @@ class _ItemDetailState extends State<ItemDetail> {
           controller: _body,
           style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
           decoration: InputDecoration(
-            hintText: isTask ? 'Ajouter une note…' : 'Écrivez ici…',
+            hintText: isTask ? tr('Ajouter une note…') : tr('Écrivez ici…'),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
@@ -221,7 +223,7 @@ class _ItemDetailState extends State<ItemDetail> {
                 const Spacer(),
                 ItemActionsButton(item: item, onDeleted: _close),
                 IconButton(
-                  tooltip: 'Fermer (Échap)',
+                  tooltip: tr('Fermer (Échap)'),
                   icon: const Icon(Icons.close_rounded, size: 20),
                   onPressed: _close,
                 ),
@@ -247,11 +249,14 @@ class _ItemDetailState extends State<ItemDetail> {
   static String _when(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
     final now = DateTime.now();
-    final time = DateFormat.Hm('fr_FR').format(d);
+    final time = DateFormat.Hm(AppLanguage.intlLocale).format(d);
     if (d.year == now.year && d.month == now.month && d.day == now.day) {
-      return 'aujourd\'hui à $time';
+      return tr('aujourd\'hui à {time}', {'time': time});
     }
-    return 'le ${DateFormat('d MMMM y', 'fr_FR').format(d)} à $time';
+    return tr('le {v} à {time}', {
+      'v': DateFormat('d MMMM y', AppLanguage.intlLocale).format(d),
+      'time': time,
+    });
   }
 
   List<Widget> _taskFields(BuildContext context) {
@@ -266,13 +271,13 @@ class _ItemDetailState extends State<ItemDetail> {
     return [
       _PropertyRow(
         icon: Icons.calendar_today_outlined,
-        label: 'Échéance',
+        label: tr('Échéance'),
         child: Row(
           children: [
             Flexible(
               child: _PropButton(
                 text: item.dueDate == null
-                    ? 'Ajouter une échéance'
+                    ? tr('Ajouter une échéance')
                     : formatDue(item.dueDate!, today),
                 placeholder: item.dueDate == null,
                 color: overdue ? p.danger : null,
@@ -296,7 +301,7 @@ class _ItemDetailState extends State<ItemDetail> {
             ),
             if (item.dueDate != null)
               IconButton(
-                tooltip: 'Retirer l\'échéance',
+                tooltip: tr('Retirer l\'échéance'),
                 iconSize: 16,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close_rounded),
@@ -308,14 +313,14 @@ class _ItemDetailState extends State<ItemDetail> {
       ),
       _PropertyRow(
         icon: Icons.flag_outlined,
-        label: 'Importance',
+        label: tr('Importance'),
         child: Wrap(
           spacing: 4,
           runSpacing: 4,
           children: [
             for (final imp in Importance.values)
               _Pill(
-                text: imp == Importance.none ? 'Aucune' : imp.label,
+                text: imp == Importance.none ? tr('Aucune') : imp.label,
                 selected: item.importance == imp,
                 onTap: () => state.updateItem(item, (i) => i.importance = imp),
               ),
@@ -324,14 +329,14 @@ class _ItemDetailState extends State<ItemDetail> {
       ),
       _PropertyRow(
         icon: Icons.schedule_rounded,
-        label: 'Durée',
+        label: tr('Durée'),
         child: PopupMenuButton<int?>(
-          tooltip: 'Durée estimée',
+          tooltip: tr('Durée estimée'),
           position: PopupMenuPosition.under,
           onSelected: (v) =>
               state.updateItem(item, (i) => i.estimateMinutes = v),
           itemBuilder: (_) => [
-            const PopupMenuItem(value: null, height: 36, child: Text('Aucune')),
+            PopupMenuItem(value: null, height: 36, child: Text(tr('Aucune'))),
             for (final m in {...durationChoices, ?item.estimateMinutes})
               CheckedPopupMenuItem(
                 value: m,
@@ -342,7 +347,7 @@ class _ItemDetailState extends State<ItemDetail> {
           ],
           child: _PropButton(
             text: item.estimateMinutes == null
-                ? 'Estimer la durée'
+                ? tr('Estimer la durée')
                 : formatDuration(item.estimateMinutes!),
             placeholder: item.estimateMinutes == null,
           ),
@@ -516,7 +521,7 @@ class _ListField extends StatelessWidget {
     final state = AppScope.of(context);
     final current = state.listById(item.listId);
     return PopupMenuButton<String>(
-      tooltip: 'Changer de liste',
+      tooltip: tr('Changer de liste'),
       position: PopupMenuPosition.under,
       onSelected: (v) =>
           state.updateItem(item, (i) => i.listId = v.isEmpty ? null : v),
@@ -525,7 +530,7 @@ class _ListField extends StatelessWidget {
           value: '',
           height: 36,
           checked: current == null,
-          child: const Text('Aucune'),
+          child: Text(tr('Aucune')),
         ),
         for (final l in state.lists)
           CheckedPopupMenuItem(
@@ -536,7 +541,7 @@ class _ListField extends StatelessWidget {
           ),
       ],
       child: _PropButton(
-        text: current?.name ?? 'Aucune',
+        text: current?.name ?? tr('Aucune'),
         placeholder: current == null,
       ),
     );
@@ -554,13 +559,13 @@ class _LinkedSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    final title = item.isTask ? 'Mémos liés' : 'Tâches liées';
+    final title = item.isTask ? tr('Mémos liés') : tr('Tâches liées');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHeader(
           title: '$title (${linked.length})',
-          actionLabel: 'Lier',
+          actionLabel: tr('Lier'),
           actionIcon: Icons.link_rounded,
           onAction: () => runItemAction(context, ItemAction.link, item),
         ),
@@ -568,8 +573,9 @@ class _LinkedSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'Aucun lien. Utilisez « Lier » ou le menu ⋮ pour créer un '
-              'élément lié.',
+              tr(
+                'Aucun lien. Utilisez « Lier » ou le menu ⋮ pour créer un élément lié.',
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -595,7 +601,7 @@ class _LinkedSection extends StatelessWidget {
             subtitle: Text(other.kind.label),
             onTap: () => openItem(context, other),
             trailing: IconButton(
-              tooltip: 'Retirer le lien',
+              tooltip: tr('Retirer le lien'),
               iconSize: 18,
               icon: const Icon(Icons.link_off_rounded),
               onPressed: () => state.unlink(item, other),
@@ -622,14 +628,14 @@ class _DependencySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHeader(
-          title: 'Dépend de (${deps.length})',
-          actionLabel: 'Ajouter',
+          title: tr('Dépend de ({length})', {'length': deps.length}),
+          actionLabel: tr('Ajouter'),
           actionIcon: Icons.account_tree_outlined,
           onAction: () async {
             final other = await showItemPicker(
               context,
-              title: 'Cette tâche dépend de…',
-              emptyText: 'Aucune tâche disponible',
+              title: tr('Cette tâche dépend de…'),
+              emptyText: tr('Aucune tâche disponible'),
               candidates: (q) => state.dependencyCandidates(task, q),
             );
             if (other != null) await state.addDependency(task, other);
@@ -639,8 +645,9 @@ class _DependencySection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'Aucune. Une tâche qui dépend d\'une autre non terminée passe '
-              'après les autres dans le tri par priorité.',
+              tr(
+                'Aucune. Une tâche qui dépend d\'une autre non terminée passe après les autres dans le tri par priorité.',
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -663,7 +670,7 @@ class _DependencySection extends StatelessWidget {
             ),
             onTap: () => openItem(context, d),
             trailing: IconButton(
-              tooltip: 'Retirer la dépendance',
+              tooltip: tr('Retirer la dépendance'),
               iconSize: 18,
               icon: const Icon(Icons.close_rounded),
               onPressed: () => state.removeDependency(task, d),
@@ -673,7 +680,9 @@ class _DependencySection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Bloque : ${dependents.map((t) => t.title).join(', ')}',
+              tr('Bloque : {v}', {
+                'v': dependents.map((t) => t.title).join(', '),
+              }),
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -709,7 +718,7 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
         (a) => a.suggest(widget.task, state.openTasks, DateTime.now()),
       );
       await ai.storeSuggestion(widget.task.id, s);
-      if (s.isEmpty) _error = 'Aucune suggestion.';
+      if (s.isEmpty) _error = tr('Aucune suggestion.');
     } catch (e) {
       _error = '$e';
     } finally {
@@ -730,7 +739,11 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
         chips.add(
           ActionChip(
             avatar: const Icon(Icons.event_outlined),
-            label: Text('Échéance : ${formatDue(s.dueDate!, DateTime.now())}'),
+            label: Text(
+              tr('Échéance : {v}', {
+                'v': formatDue(s.dueDate!, DateTime.now()),
+              }),
+            ),
             onPressed: () => ai.applySuggestion(
               task,
               s,
@@ -745,7 +758,9 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
         chips.add(
           ActionChip(
             avatar: const Icon(Icons.flag_outlined),
-            label: Text('Importance ${s.importance!.label.toLowerCase()}'),
+            label: Text(
+              tr('Importance {v}', {'v': s.importance!.label.toLowerCase()}),
+            ),
             onPressed: () => ai.applySuggestion(
               task,
               s,
@@ -777,7 +792,7 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
         chips.add(
           ActionChip(
             avatar: const Icon(Icons.account_tree_outlined),
-            label: Text('Après : ${other.title}'),
+            label: Text(tr('Après : {title}', {'title': other.title})),
             onPressed: () => state.addDependency(task, other),
           ),
         );
@@ -800,7 +815,9 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    ai.hasModel ? 'Suggestions de l\'IA' : 'Suggestions',
+                    ai.hasModel
+                        ? tr('Suggestions de l\'IA')
+                        : tr('Suggestions'),
                     style: theme.textTheme.titleSmall,
                   ),
                 ),
@@ -812,7 +829,7 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
                 else
                   TextButton(
                     onPressed: _ask,
-                    child: Text(s == null ? 'Proposer' : 'Recommencer'),
+                    child: Text(s == null ? tr('Proposer') : tr('Recommencer')),
                   ),
               ],
             ),
@@ -830,11 +847,11 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
                 children: [
                   FilledButton.tonal(
                     onPressed: () => ai.applySuggestion(task, s!),
-                    child: const Text('Tout appliquer'),
+                    child: Text(tr('Tout appliquer')),
                   ),
                   TextButton(
                     onPressed: () => ai.dismissSuggestion(task.id),
-                    child: const Text('Ignorer'),
+                    child: Text(tr('Ignorer')),
                   ),
                 ],
               ),
@@ -848,8 +865,9 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Sans modèle d\'IA, seules les indications écrites dans le '
-                  'titre sont reconnues. Voir « IA locale ».',
+                  tr(
+                    'Sans modèle d\'IA, seules les indications écrites dans le titre sont reconnues. Voir « IA locale ».',
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -880,13 +898,16 @@ class StepsSection extends StatelessWidget {
         Row(
           children: [
             Text(
-              'Étapes',
+              tr('Étapes'),
               style: theme.textTheme.titleSmall?.copyWith(color: p.muted),
             ),
             if (steps.isNotEmpty) ...[
               const SizedBox(width: 8),
               Text(
-                '${task.stepsDone} sur ${steps.length}',
+                tr('{done} sur {total}', {
+                  'done': task.stepsDone,
+                  'total': steps.length,
+                }),
                 style: theme.textTheme.bodySmall?.copyWith(color: p.faint),
               ),
               const SizedBox(width: 10),
@@ -1037,7 +1058,7 @@ class _StepRowState extends State<_StepRow> {
               ),
             ),
             IconButton(
-              tooltip: 'Supprimer l\'étape',
+              tooltip: tr('Supprimer l\'étape'),
               iconSize: 16,
               visualDensity: VisualDensity.compact,
               color: _hover || !isDesktopPlatform
@@ -1097,7 +1118,7 @@ class _AddStepFieldState extends State<_AddStepField> {
             style: Theme.of(context).textTheme.bodyMedium,
             decoration: InputDecoration(
               isDense: true,
-              hintText: 'Ajouter une étape',
+              hintText: tr('Ajouter une étape'),
               hintStyle: TextStyle(color: p.accent),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,

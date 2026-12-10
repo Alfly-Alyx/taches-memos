@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:taches_memos/l10n/tr.dart';
 
 import '../update/update_controller.dart';
 import '../update/version.dart';
@@ -59,43 +60,49 @@ class UpdateCard extends StatelessWidget {
     final size = formatBytes(up.size);
     final (String title, String detail) = switch (c.status) {
       UpdateStatus.downloading => (
-        'Nouvelle version ${up.version}',
-        'Téléchargement : ${formatBytes(c.received)} sur $size '
-            '(${(c.progress * 100).floor()} %)',
+        tr('Nouvelle version {version}', {'version': up.version}),
+        tr('Téléchargement : {v} sur {size} ({v2} %)', {
+          'v': formatBytes(c.received),
+          'size': size,
+          'v2': (c.progress * 100).floor(),
+        }),
       ),
       UpdateStatus.ready => (
-        'Nouvelle version ${up.version} prête',
+        tr('Nouvelle version {version} prête', {'version': up.version}),
         windows
-            ? 'L\'application va se fermer, s\'installer et se relancer.'
-            : 'Android va demander de confirmer l\'installation.',
+            ? tr('L\'application va se fermer, s\'installer et se relancer.')
+            : tr('Android va demander de confirmer l\'installation.'),
       ),
       UpdateStatus.installing => (
-        'Installation de la version ${up.version}…',
+        tr('Installation de la version {version}…', {'version': up.version}),
         '',
       ),
       UpdateStatus.failed => (
-        'Mise à jour ${up.version} impossible',
+        tr('Mise à jour {version} impossible', {'version': up.version}),
         c.error ?? '',
       ),
       _ => (
-        'Nouvelle version ${up.version} disponible',
-        'Version actuelle : $appVersion · $size',
+        tr('Nouvelle version {version} disponible', {'version': up.version}),
+        tr('Version actuelle : {appVersion} · {size}', {
+          'appVersion': appVersion,
+          'size': size,
+        }),
       ),
     };
     final action = switch (c.status) {
       UpdateStatus.ready => FilledButton(
         key: const ValueKey('update-install'),
         onPressed: c.install,
-        child: Text(windows ? 'Redémarrer et installer' : 'Installer'),
+        child: Text(windows ? tr('Redémarrer et installer') : tr('Installer')),
       ),
       UpdateStatus.available => FilledButton(
         key: const ValueKey('update-install'),
         onPressed: c.install,
-        child: const Text('Mettre à jour'),
+        child: Text(tr('Mettre à jour')),
       ),
       UpdateStatus.failed => TextButton(
         onPressed: c.download,
-        child: const Text('Réessayer'),
+        child: Text(tr('Réessayer')),
       ),
       _ => null,
     };
@@ -166,31 +173,43 @@ class UpdateSettingsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = UpdateScope.maybeOf(context);
     final subtitle = switch (c?.status) {
-      null => 'Version $appVersion',
-      UpdateStatus.checking => 'Version $appVersion · recherche…',
-      UpdateStatus.upToDate => 'Version $appVersion · à jour',
+      null => tr('Version {appVersion}', {'appVersion': appVersion}),
+      UpdateStatus.checking => tr('Version {appVersion} · recherche…', {
+        'appVersion': appVersion,
+      }),
+      UpdateStatus.upToDate => tr('Version {appVersion} · à jour', {
+        'appVersion': appVersion,
+      }),
       UpdateStatus.available ||
       UpdateStatus.downloading ||
       UpdateStatus.ready ||
-      UpdateStatus.installing =>
-        'Version $appVersion · version ${c!.update?.version} disponible',
-      UpdateStatus.failed => 'Version $appVersion · ${c!.error ?? ''}',
+      UpdateStatus.installing => tr(
+        'Version {appVersion} · version {v} disponible',
+        {'appVersion': appVersion, 'v': c!.update?.version},
+      ),
+      UpdateStatus.failed => tr('Version {appVersion} · {v}', {
+        'appVersion': appVersion,
+        'v': c!.error ?? '',
+      }),
       UpdateStatus.idle =>
         c!.error == null
-            ? 'Version $appVersion'
-            : 'Version $appVersion · ${c.error}',
+            ? tr('Version {appVersion}', {'appVersion': appVersion})
+            : tr('Version {appVersion} · {error}', {
+                'appVersion': appVersion,
+                'error': c.error,
+              }),
     };
     return ListTile(
       key: const ValueKey('update-tile'),
       leading: leading,
-      title: const Text('Mises à jour'),
+      title: Text(tr('Mises à jour')),
       subtitle: Text(subtitle),
       trailing: c == null || !c.supported
           ? null
           : TextButton(
               key: const ValueKey('update-check'),
               onPressed: c.status == UpdateStatus.checking ? null : c.check,
-              child: const Text('Rechercher'),
+              child: Text(tr('Rechercher')),
             ),
     );
   }

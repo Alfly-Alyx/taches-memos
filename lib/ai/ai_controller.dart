@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,8 +21,9 @@ enum AiMode {
   none('Désactivée (règles simples)'),
   embedded('IA intégrée à l\'application');
 
-  const AiMode(this.label);
-  final String label;
+  const AiMode(this._label);
+  final String _label;
+  String get label => tr(_label);
 
   /// Anciennes valeurs (moteur externe, retiré) : l'IA intégrée les remplace.
   static AiMode parse(String? name) => switch (name) {
@@ -351,7 +355,7 @@ class AiController extends ChangeNotifier {
   Future<AiBenchmark> benchmark() => run((a) async {
     final engine = _engine;
     if (engine == null) {
-      throw AiException('IA désactivée ou modèle absent.');
+      throw AiException(tr('IA désactivée ou modèle absent.'));
     }
     final wasLoaded = engine is EmbeddedEngine && engine.isLoaded;
     final sw = Stopwatch()..start();
@@ -365,8 +369,8 @@ class AiController extends ChangeNotifier {
       id: 'test-ia',
       kind: ItemKind.task,
       title:
-          'Préparer la réunion de lundi avec le fournisseur : relire le '
-          'devis, lister les questions, réserver la salle',
+          'Préparer la réunion de lundi avec le fournisseur : relire le devis, '
+          'lister les questions, réserver la salle',
       createdAt: now,
       updatedAt: now,
       updatedBy: 'test',

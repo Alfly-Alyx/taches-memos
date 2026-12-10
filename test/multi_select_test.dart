@@ -47,9 +47,7 @@ void main() {
     expect(state.shownOpenTasks, isEmpty);
 
     // Supprimer puis annuler.
-    await tester.runAsync(
-      () => state.setDone(state.completedTasks, false),
-    );
+    await tester.runAsync(() => state.setDone(state.completedTasks, false));
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.tap(find.text('Un'));

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/database.dart';
@@ -11,8 +12,9 @@ enum TaskSort {
   priority('Priorité'),
   manual('Ordre de création');
 
-  const TaskSort(this.label);
-  final String label;
+  const TaskSort(this._label);
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// État de l'application, chargé en mémoire et écrit en base à chaque
@@ -95,7 +97,7 @@ class AppState extends ChangeNotifier {
     return (l == null || l.deleted) ? null : l;
   }
 
-  String get selectedListName => listById(selectedListId)?.name ?? 'Tout';
+  String get selectedListName => listById(selectedListId)?.name ?? tr('Tout');
 
   void selectList(String? id) {
     selectedListId = listById(id)?.id;
@@ -385,15 +387,17 @@ class AppState extends ChangeNotifier {
     _touch(item);
     await _db.saveItem(item);
     batch?.items.add(item);
-    for (final link in _activeLinks.where((l) => l.involves(item.id)).toList()) {
+    for (final link
+        in _activeLinks.where((l) => l.involves(item.id)).toList()) {
       link.deleted = true;
       _touch(link);
       await _db.saveLink(link);
       batch?.links.add(link);
     }
-    for (final d in _activeDeps
-        .where((d) => d.taskId == item.id || d.dependsOnId == item.id)
-        .toList()) {
+    for (final d
+        in _activeDeps
+            .where((d) => d.taskId == item.id || d.dependsOnId == item.id)
+            .toList()) {
       d.deleted = true;
       _touch(d);
       await _db.saveDep(d);
@@ -423,14 +427,12 @@ class AppState extends ChangeNotifier {
 
   /// Marque plusieurs tâches terminées (ou toutes à faire si elles le sont
   /// déjà toutes).
-  Future<void> setDone(Iterable<Item> items, bool done) => updateItems(
-    items.where((i) => i.isTask),
-    (i) {
-      if (i.done == done) return;
-      i.done = done;
-      i.completedAt = done ? _now() : null;
-    },
-  );
+  Future<void> setDone(Iterable<Item> items, bool done) =>
+      updateItems(items.where((i) => i.isTask), (i) {
+        if (i.done == done) return;
+        i.done = done;
+        i.completedAt = done ? _now() : null;
+      });
 
   /// « Transformer » : l'élément change de nature (mémo → tâche ou
   /// l'inverse). Il garde son identifiant, son texte et ses liens.

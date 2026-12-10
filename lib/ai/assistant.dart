@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../import/text_import.dart';
+import '../l10n/tr.dart';
 import '../model/models.dart';
 import '../ui/format.dart' show toIsoDate;
 import 'ai_engine.dart';
@@ -113,10 +114,14 @@ String calendarText(DateTime today) {
   return b.toString();
 }
 
-const _system =
+/// Consigne générale. Les titres restent dans la langue du texte de
+/// l'utilisateur ; les explications suivent la langue de l'interface.
+String get _system =>
     'Tu es l\'assistant d\'une application de tâches et de mémos. Tu réponds '
-    'en français, brièvement, uniquement au format JSON demandé. Tu ne '
-    'inventes pas d\'information absente du texte.';
+    'brièvement, uniquement au format JSON demandé. Tu ne '
+    'inventes pas d\'information absente du texte. Les titres, textes et '
+    'étapes sont écrits dans la langue du texte de l\'utilisateur ; la '
+    'raison est écrite en ${AppLanguage.isEnglish ? 'anglais' : 'français'}.';
 
 /// Fonctions d'IA de l'application. Sans moteur ([engine] `null`), elles
 /// se replient sur les règles quand c'est possible.

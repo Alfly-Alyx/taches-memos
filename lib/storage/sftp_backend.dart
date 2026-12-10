@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -73,8 +76,10 @@ class SftpBackend extends StorageBackend {
       );
     } catch (e) {
       throw StorageException(
-        'Impossible de joindre ${s.host}:${s.port}. Vérifiez l\'adresse, '
-        'le port et la connexion Internet.',
+        tr(
+          'Impossible de joindre {host}:{port}. Vérifiez l\'adresse, le port et la connexion Internet.',
+          {'host': s.host, 'port': s.port},
+        ),
         e,
       );
     }
@@ -88,8 +93,7 @@ class SftpBackend extends StorageBackend {
       } catch (e) {
         socket.destroy();
         throw StorageException(
-          'Clé privée illisible ou mot de passe de clé '
-          'incorrect.',
+          tr('Clé privée illisible ou mot de passe de clé incorrect.'),
           e,
         );
       }
@@ -122,19 +126,22 @@ class SftpBackend extends StorageBackend {
       client.close();
       if (hostKeyRejected) {
         throw StorageException(
-          'L\'identité du serveur a changé depuis la première connexion. '
-          'Connexion bloquée par sécurité. Si le changement est normal '
-          '(changement d\'hébergement), reconfigurez le compte.',
+          tr(
+            'L\'identité du serveur a changé depuis la première connexion. Connexion bloquée par sécurité. Si le changement est normal (changement d\'hébergement), reconfigurez le compte.',
+          ),
           e,
         );
       }
       if (e is SSHAuthError || e is SSHAuthFailError) {
         throw StorageException(
-          'Identifiant, mot de passe ou clé refusés par le serveur.',
+          tr('Identifiant, mot de passe ou clé refusés par le serveur.'),
           e,
         );
       }
-      throw StorageException('Connexion SFTP impossible : $e', e);
+      throw StorageException(
+        tr('Connexion SFTP impossible : {e}', {'e': e}),
+        e,
+      );
     }
   }
 
@@ -165,11 +172,17 @@ class SftpBackend extends StorageBackend {
     } on StorageException {
       rethrow;
     } on SftpStatusError catch (e) {
-      throw StorageException('Erreur SFTP : ${e.message}', e);
+      throw StorageException(
+        tr('Erreur SFTP : {message}', {'message': e.message}),
+        e,
+      );
     } catch (e) {
       // Connexion probablement perdue : on la rouvrira la prochaine fois.
       await close();
-      throw StorageException('Erreur pendant l\'échange SFTP : $e', e);
+      throw StorageException(
+        tr('Erreur pendant l\'échange SFTP : {e}', {'e': e}),
+        e,
+      );
     }
   }
 

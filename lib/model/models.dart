@@ -9,13 +9,15 @@ library;
 
 import 'dart:convert';
 
+import 'package:taches_memos/l10n/tr.dart';
+
 enum ItemKind {
   task,
   memo;
 
   ItemKind get other => this == task ? memo : task;
 
-  String get label => this == task ? 'Tâche' : 'Mémo';
+  String get label => this == task ? tr('Tâche') : tr('Mémo');
 }
 
 /// Importance d'une tâche. Affichée par du texte, jamais par une couleur.
@@ -25,9 +27,10 @@ enum Importance {
   normal(2, 'Normale'),
   high(3, 'Haute');
 
-  const Importance(this.value, this.label);
+  const Importance(this.value, this._label);
   final int value;
-  final String label;
+  final String _label;
+  String get label => _label.isEmpty ? '' : tr(_label);
 
   static Importance fromValue(int? v) =>
       Importance.values.firstWhere((e) => e.value == v, orElse: () => none);

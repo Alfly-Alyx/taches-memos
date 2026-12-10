@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Vrai sur Windows, Linux et macOS : densité d'une appli de bureau.
@@ -30,7 +31,7 @@ enum AccentChoice {
   );
 
   const AccentChoice(
-    this.label, {
+    this._label, {
     required this.light,
     required this.lightSoft,
     required this.dark,
@@ -39,7 +40,8 @@ enum AccentChoice {
     required this.markBottom,
   });
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
   final Color light;
   final Color lightSoft;
   final Color dark;

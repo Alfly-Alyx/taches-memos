@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:taches_memos/l10n/tr.dart';
 
 import '../model/models.dart';
 import 'ai_scope.dart';
@@ -28,17 +29,17 @@ String actionLabel(ItemAction action, Item item) {
   final isMemo = item.kind == ItemKind.memo;
   return switch (action) {
     ItemAction.transform =>
-      isMemo ? 'Transformer en tâche' : 'Transformer en mémo',
+      isMemo ? tr('Transformer en tâche') : tr('Transformer en mémo'),
     ItemAction.createLinked =>
-      isMemo ? 'Créer une tâche liée' : 'Créer un mémo lié',
-    ItemAction.link => isMemo ? 'Lier à une tâche…' : 'Lier à un mémo…',
-    ItemAction.rephrase => 'Reformuler (IA)',
-    ItemAction.split => 'Proposer des étapes (IA)',
+      isMemo ? tr('Créer une tâche liée') : tr('Créer un mémo lié'),
+    ItemAction.link => isMemo ? tr('Lier à une tâche…') : tr('Lier à un mémo…'),
+    ItemAction.rephrase => tr('Reformuler (IA)'),
+    ItemAction.split => tr('Proposer des étapes (IA)'),
     ItemAction.merge =>
       isMemo
-          ? 'Fusionner avec un mémo… (IA)'
-          : 'Fusionner avec une tâche… (IA)',
-    ItemAction.delete => 'Supprimer',
+          ? tr('Fusionner avec un mémo… (IA)')
+          : tr('Fusionner avec une tâche… (IA)'),
+    ItemAction.delete => tr('Supprimer'),
   };
 }
 
@@ -75,19 +76,19 @@ Future<bool> runItemAction(
       await state.transform(item);
       say(
         target == ItemKind.task
-            ? 'Mémo transformé en tâche'
-            : 'Tâche transformée en mémo',
+            ? tr('Mémo transformé en tâche')
+            : tr('Tâche transformée en mémo'),
       );
       return false;
     case ItemAction.createLinked:
       final created = await state.createLinked(item);
-      say(created.isTask ? 'Tâche liée créée' : 'Mémo lié créé');
+      say(created.isTask ? tr('Tâche liée créée') : tr('Mémo lié créé'));
       return false;
     case ItemAction.link:
       final other = await showLinkPicker(context, item);
       if (other != null) {
         await state.link(item, other);
-        say('Lien créé');
+        say(tr('Lien créé'));
       }
       return false;
     case ItemAction.rephrase:
@@ -99,13 +100,13 @@ Future<bool> runItemAction(
       if (proposal == null || !context.mounted) return false;
       final ok = await _confirm(
         context,
-        title: 'Nouveau titre proposé',
+        title: tr('Nouveau titre proposé'),
         content: Text(proposal),
-        action: 'Remplacer',
+        action: tr('Remplacer'),
       );
       if (ok) {
         await state.updateItem(item, (i) => i.title = proposal);
-        say('Titre remplacé');
+        say(tr('Titre remplacé'));
       }
       return false;
     case ItemAction.split:
@@ -114,7 +115,7 @@ Future<bool> runItemAction(
       if (steps == null || !context.mounted) return false;
       final ok = await _confirm(
         context,
-        title: 'Étapes proposées',
+        title: tr('Étapes proposées'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,24 +123,25 @@ Future<bool> runItemAction(
             for (var i = 0; i < steps.length; i++)
               Text('${i + 1}. ${steps[i]}'),
             const SizedBox(height: 12),
-            const Text(
-              'Elles s\'ajoutent aux étapes de la tâche, à cocher au fur et '
-              'à mesure.',
+            Text(
+              tr(
+                'Elles s\'ajoutent aux étapes de la tâche, à cocher au fur et à mesure.',
+              ),
             ),
           ],
         ),
-        action: 'Ajouter ${steps.length} étapes',
+        action: tr('Ajouter {length} étapes', {'length': steps.length}),
       );
       if (ok) {
         await state.addSteps(item, steps);
-        say('${steps.length} étapes ajoutées');
+        say(tr('{length} étapes ajoutées', {'length': steps.length}));
       }
       return false;
     case ItemAction.merge:
       final other = await showItemPicker(
         context,
-        title: 'Fusionner avec…',
-        emptyText: 'Aucun élément disponible',
+        title: tr('Fusionner avec…'),
+        emptyText: tr('Aucun élément disponible'),
         candidates: (q) => state.mergeCandidates(item, q),
       );
       if (other == null || !context.mounted) return false;
@@ -151,12 +153,14 @@ Future<bool> runItemAction(
       if (merged == null || !context.mounted) return false;
       final ok = await _confirm(
         context,
-        title: 'Fusion proposée',
+        title: tr('Fusion proposée'),
         content: Text(
-          '${merged.title}\n\n${merged.body}\n\n« ${other.title} » sera '
-          'supprimé ; ses liens et dépendances sont repris.',
+          tr(
+            '{title}\n\n{body}\n\n« {title2} » sera supprimé ; ses liens et dépendances sont repris.',
+            {'title': merged.title, 'body': merged.body, 'title2': other.title},
+          ),
         ),
-        action: 'Fusionner',
+        action: tr('Fusionner'),
       );
       if (ok) {
         await state.mergeItems(
@@ -165,7 +169,7 @@ Future<bool> runItemAction(
           title: merged.title,
           body: merged.body,
         );
-        say('Éléments fusionnés');
+        say(tr('Éléments fusionnés'));
       }
       return false;
     case ItemAction.delete:
@@ -174,7 +178,7 @@ Future<bool> runItemAction(
         messenger,
         state,
         batch,
-        '${item.kind.label} supprimé${item.isTask ? 'e' : ''}',
+        item.isTask ? tr('Tâche supprimée') : tr('Mémo supprimé'),
       );
       return true;
   }
@@ -185,8 +189,8 @@ Future<bool> runItemAction(
 Future<T?> _guardAi<T>(BuildContext context, Future<T> Function() f) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   messenger?.showSnackBar(
-    const SnackBar(
-      content: Text('L\'IA réfléchit…'),
+    SnackBar(
+      content: Text(tr('L\'IA réfléchit…')),
       duration: Duration(minutes: 2),
     ),
   );
@@ -216,7 +220,7 @@ Future<bool> _confirm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -245,7 +249,7 @@ class ItemActionsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<ItemAction>(
-      tooltip: 'Actions',
+      tooltip: tr('Actions'),
       icon: Icon(compact ? Icons.more_horiz_rounded : Icons.more_vert_rounded),
       iconSize: compact ? 18 : 20,
       padding: compact ? EdgeInsets.zero : const EdgeInsets.all(8),
@@ -308,7 +312,7 @@ void showUndoDelete(
         content: Text(text),
         duration: const Duration(seconds: 8),
         action: SnackBarAction(
-          label: 'Annuler',
+          label: tr('Annuler'),
           onPressed: () => state.undoDelete(batch),
         ),
       ),

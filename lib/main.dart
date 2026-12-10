@@ -21,6 +21,7 @@ import 'update/update_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr_FR');
+  await initializeDateFormatting('en_US');
 
   // Android utilise le SQLite du système ; Windows et Linux passent par FFI.
   final DatabaseFactory factory;

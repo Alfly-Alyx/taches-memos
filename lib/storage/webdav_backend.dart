@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -65,7 +68,7 @@ class WebDavBackend implements StorageBackend {
   final Set<String> _knownDirs = {};
 
   @override
-  String get displayName => 'Nextcloud (WebDAV)';
+  String get displayName => tr('Nextcloud (WebDAV)');
 
   @override
   bool get isExperimental => false;
@@ -105,17 +108,21 @@ class WebDavBackend implements StorageBackend {
       return _Response(res.statusCode, bytes.takeBytes());
     } on SocketException catch (e) {
       throw StorageException(
-        'Serveur injoignable (${url.host}). Vérifiez l\'adresse et la '
-        'connexion.',
+        tr(
+          'Serveur injoignable ({host}). Vérifiez l\'adresse et la connexion.',
+          {'host': url.host},
+        ),
         e,
       );
     } on HandshakeException catch (e) {
       throw StorageException(
-        'Connexion sécurisée refusée par ${url.host} (certificat ?).',
+        tr('Connexion sécurisée refusée par {host} (certificat ?).', {
+          'host': url.host,
+        }),
         e,
       );
     } on TimeoutException catch (e) {
-      throw StorageException('Le serveur ne répond pas.', e);
+      throw StorageException(tr('Le serveur ne répond pas.'), e);
     }
   }
 
@@ -123,13 +130,19 @@ class WebDavBackend implements StorageBackend {
     if (r.status >= 200 && r.status < 300) return;
     if (ok.contains(r.status)) return;
     throw StorageException(switch (r.status) {
-      401 =>
-        'Identifiant ou mot de passe refusé. Avec Nextcloud, utilisez '
-            'un mot de passe d\'application (Paramètres › Sécurité).',
-      403 => 'Accès refusé ($what).',
-      404 => 'Dossier introuvable ($what). Vérifiez l\'adresse du serveur.',
-      507 => 'Espace de stockage plein.',
-      _ => 'Erreur du serveur (${r.status}) : $what.',
+      401 => tr(
+        'Identifiant ou mot de passe refusé. Avec Nextcloud, utilisez un mot de passe d\'application (Paramètres › Sécurité).',
+      ),
+      403 => tr('Accès refusé ({what}).', {'what': what}),
+      404 => tr(
+        'Dossier introuvable ({what}). Vérifiez l\'adresse du serveur.',
+        {'what': what},
+      ),
+      507 => tr('Espace de stockage plein.'),
+      _ => tr('Erreur du serveur ({status}) : {what}.', {
+        'status': r.status,
+        'what': what,
+      }),
     });
   }
 
@@ -163,12 +176,12 @@ class WebDavBackend implements StorageBackend {
         base = base.resolve('${Uri.encodeComponent(p)}/');
         final r = await _send('MKCOL', base);
         // 405 : existe déjà.
-        _check(r, 'création du dossier', ok: [405]);
+        _check(r, tr('création du dossier'), ok: [405]);
       }
       return;
     }
     final r = await _send('MKCOL', url);
-    _check(r, 'création du dossier $dir', ok: [405]);
+    _check(r, tr('création du dossier {dir}', {'dir': dir}), ok: [405]);
   }
 
   @override
@@ -201,7 +214,7 @@ class WebDavBackend implements StorageBackend {
       ),
     );
     if (r.status == 404) return;
-    _check(r, 'liste de $dir');
+    _check(r, tr('liste de {dir}', {'dir': dir}));
     final doc = XmlDocument.parse(utf8.decode(r.body));
     final selfPath = Uri.decodeFull(url.path);
     final subdirs = <String>[];
@@ -256,7 +269,7 @@ class WebDavBackend implements StorageBackend {
   Future<Uint8List?> read(String path) async {
     final r = await _send('GET', _url(path));
     if (r.status == 404) return null;
-    _check(r, 'lecture de $path');
+    _check(r, tr('lecture de {path}', {'path': path}));
     return r.body;
   }
 
@@ -276,7 +289,7 @@ class WebDavBackend implements StorageBackend {
       headers: {'Content-Type': 'application/octet-stream'},
       body: data,
     );
-    _check(put, 'écriture de $p');
+    _check(put, tr('écriture de {p}', {'p': p}));
     final move = await _send(
       'MOVE',
       _url(tmp),
@@ -285,13 +298,13 @@ class WebDavBackend implements StorageBackend {
     if (move.status >= 300) {
       await _send('DELETE', _url(tmp));
     }
-    _check(move, 'écriture de $p');
+    _check(move, tr('écriture de {p}', {'p': p}));
   }
 
   @override
   Future<void> delete(String path) async {
     final r = await _send('DELETE', _url(path));
-    _check(r, 'suppression de $path', ok: [404]);
+    _check(r, tr('suppression de {path}', {'path': path}), ok: [404]);
   }
 
   void close() => _http.close(force: true);

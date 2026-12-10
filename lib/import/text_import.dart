@@ -336,7 +336,6 @@ String _capitalize(String s) =>
 ImportCandidate parseTaskHints(String title, DateTime today) =>
     _taskFrom(title, today, null);
 
-
 // ----------------------------------------------- Copie de Microsoft To Do
 
 /// Caractères invisibles ou illisibles d'une copie depuis To Do : icônes
@@ -357,12 +356,37 @@ final _trailingIcon = RegExp(
 
 /// Noms des vues et des détails affichés par To Do (pas des tâches).
 const _todoViewWords = {
-  'ma journée', 'important', 'planifié', 'planifiés', 'toutes', 'tout',
-  'terminé', 'terminées', 'terminés', 'attribuées à moi', 'attribué à moi',
-  'aujourd\'hui', 'demain', 'hier', 'en retard', 'cette semaine',
-  'semaine prochaine', 'plus tard', 'plus tôt', 'tâches', 'flagged email',
-  'courrier marqué d\'un indicateur', 'my day', 'planned', 'all', 'tasks',
-  'completed', 'assigned to me', 'today', 'tomorrow', 'overdue',
+  'ma journée',
+  'important',
+  'planifié',
+  'planifiés',
+  'toutes',
+  'tout',
+  'terminé',
+  'terminées',
+  'terminés',
+  'attribuées à moi',
+  'attribué à moi',
+  'aujourd\'hui',
+  'demain',
+  'hier',
+  'en retard',
+  'cette semaine',
+  'semaine prochaine',
+  'plus tard',
+  'plus tôt',
+  'tâches',
+  'flagged email',
+  'courrier marqué d\'un indicateur',
+  'my day',
+  'planned',
+  'all',
+  'tasks',
+  'completed',
+  'assigned to me',
+  'today',
+  'tomorrow',
+  'overdue',
 };
 
 const _todoDefaultLists = {'tâches', 'tasks'};
@@ -431,7 +455,8 @@ List<ImportCandidate>? parseTodoCopy(String text, DateTime today) {
         null,
         (a, e) => a == null || e.value > a.value ? e : a,
       );
-  final viewHeader = lines.isNotEmpty &&
+  final viewHeader =
+      lines.isNotEmpty &&
       RegExp(
         r'^(?:toutes|ma journée|important|planifiés?|tâches|my day|all|planned)\b',
         caseSensitive: false,

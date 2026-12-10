@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:taches_memos/l10n/tr.dart';
 
 import '../ai/ai_controller.dart';
 import '../state/app_state.dart';
@@ -35,7 +36,8 @@ class TachesMemosApp extends StatefulWidget {
   State<TachesMemosApp> createState() => _TachesMemosAppState();
 }
 
-class _TachesMemosAppState extends State<TachesMemosApp> {
+class _TachesMemosAppState extends State<TachesMemosApp>
+    with WidgetsBindingObserver {
   Widget _withUpdates(Widget child) {
     final u = widget.updates;
     return u == null ? child : UpdateScope(controller: u, child: child);
@@ -55,11 +57,19 @@ class _TachesMemosAppState extends State<TachesMemosApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _appearance.load();
+  }
+
+  /// La langue du système a changé : l'interface suit.
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (AppLanguage.refresh()) setState(() {});
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _appearance.dispose();
     super.dispose();
   }
@@ -78,7 +88,7 @@ class _TachesMemosAppState extends State<TachesMemosApp> {
               ListenableBuilder(
                 listenable: _appearance,
                 builder: (context, _) => MaterialApp(
-                  title: 'Tâches et mémos',
+                  title: tr('Tâches et mémos'),
                   debugShowCheckedModeBanner: false,
                   theme: buildTheme(
                     Brightness.light,
@@ -88,8 +98,14 @@ class _TachesMemosAppState extends State<TachesMemosApp> {
                     Brightness.dark,
                     accent: _appearance.accent,
                   ),
-                  locale: const Locale('fr', 'FR'),
-                  supportedLocales: const [Locale('fr', 'FR')],
+                  // Langue du système : français, sinon anglais.
+                  locale: AppLanguage.isEnglish
+                      ? const Locale('en', 'US')
+                      : const Locale('fr', 'FR'),
+                  supportedLocales: const [
+                    Locale('fr', 'FR'),
+                    Locale('en', 'US'),
+                  ],
                   localizationsDelegates: GlobalMaterialLocalizations.delegates,
                   home: const HomePage(),
                 ),
