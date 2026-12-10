@@ -74,7 +74,7 @@ connecteur.
 | Dossier local | 1 (fait) | Tests automatiques seulement (non proposé dans l'appli : la synchro se fait vers un stockage distant). |
 | SFTP | 2 (fait) | Connecteur principal (hébergement OVH). |
 | Nextcloud / WebDAV | 6 (fait) | `webdav_backend.dart` : PROPFIND (profondeur 1), PUT dans un `.tmp` puis MOVE, MKCOL. Testé sur un vrai serveur WebDAV (wsgidav, en CI aussi). |
-| Google Drive | 6 (fait ; masqué dans l'interface depuis 0.2.0) | `google_drive_backend.dart`, API Drive v3, droit `drive.file`. Les chemins sont résolus par nom puis mis en cache. Testé sur un simulateur. |
+| Google Drive | 6 (fait, « test ») | `google_drive_backend.dart`, API Drive v3, droit `drive.file`. Les chemins sont résolus par nom puis mis en cache. Testé sur un simulateur. |
 | OneDrive | 6 (fait, « test ») | `onedrive_backend.dart`, Microsoft Graph, dossier d'application (`special/approot`, droit `Files.ReadWrite.AppFolder`). Testé sur un simulateur. |
 
 Connexion Google / Microsoft (`oauth.dart`) : OAuth 2.0 pour application
