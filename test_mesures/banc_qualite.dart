@@ -79,11 +79,21 @@ bool _contient(String texte, List<String> mots) {
 
 final _t0 = DateTime(2026, 12, 7).millisecondsSinceEpoch;
 
-Item _tache(String id, String titre, {String note = ''}) => Item(
+Item _tache(
+  String id,
+  String titre, {
+  String note = '',
+  String? echeance,
+  Importance importance = Importance.none,
+  int? minutes,
+}) => Item(
   id: id,
   kind: ItemKind.task,
   title: titre,
   body: note,
+  dueDate: echeance,
+  importance: importance,
+  estimateMinutes: minutes,
   createdAt: _t0,
   updatedAt: _t0,
   updatedBy: 'banc',

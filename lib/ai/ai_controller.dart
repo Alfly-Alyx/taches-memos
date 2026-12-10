@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/database.dart';
 import '../energy/energy_monitor.dart';
+import '../energy/foreground_work.dart';
 import '../energy/energy_policy.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
@@ -151,6 +152,7 @@ class AiController extends ChangeNotifier {
   final Set<String> _applying = {};
   final List<String> _queue = [];
   bool _draining = false;
+  bool _holding = false;
   Timer? _idle;
   Timer? _queueTimer;
 
@@ -282,7 +284,10 @@ class AiController extends ChangeNotifier {
   // ------------------------------------------------- Suggestions de fond
 
   void _onState() {
-    if (!backgroundEnabled || !config.autoSuggest) return;
+    if (!backgroundEnabled || !config.autoSuggest) {
+      _syncHold();
+      return;
+    }
     // Suggestions déjà calculées mais pas encore appliquées (version 0.1.0,
     // ou reçues d'un autre appareil) : appliquées sans recalcul, ce qui ne
     // coûte rien en énergie.
@@ -310,6 +315,7 @@ class AiController extends ChangeNotifier {
         _queue.add(t.id);
       }
     }
+    _syncHold();
     _scheduleQueue();
   }
 
@@ -325,7 +331,32 @@ class AiController extends ChangeNotifier {
       final queued = _queue.isNotEmpty && energy.policy.backgroundAiAllowed(s);
       if (!busy && !_draining && !queued) _engine?.unload();
     }
+    _syncHold();
     _scheduleQueue();
+  }
+
+  /// Sur Android, le service au premier plan est lancé dès que des tâches
+  /// attendent l'IA, tant que l'appli est visible, et gardé jusqu'à ce que
+  /// la file soit vide. Android refuse de le démarrer une fois l'appli
+  /// quittée ; sans lui, le calcul de fond écran éteint est ralenti, puis
+  /// l'appli est fermée pour « usage excessif du processeur » (Pixel 8,
+  /// 10/12/2026). Après un échec, la garde est rendue ([failed]) : la file
+  /// reprendra au prochain créneau, sans garder le téléphone éveillé.
+  void _syncHold({bool failed = false}) {
+    final want =
+        !failed &&
+        backgroundEnabled &&
+        config.autoSuggest &&
+        _engine != null &&
+        _queue.isNotEmpty &&
+        energy.policy.backgroundAiAllowed(energy.state);
+    if (want && !_holding && energy.state.foreground) {
+      _holding = true;
+      ForegroundWork.begin(ForegroundWork.ai);
+    } else if (!want && _holding) {
+      _holding = false;
+      ForegroundWork.end(ForegroundWork.ai);
+    }
   }
 
   void _scheduleQueue() {
@@ -339,6 +370,7 @@ class AiController extends ChangeNotifier {
   Future<void> _drain() async {
     if (_draining) return;
     _draining = true;
+    var failed = false;
     try {
       while (_queue.isNotEmpty &&
           !busy &&
@@ -364,12 +396,14 @@ class AiController extends ChangeNotifier {
           // La tâche reste dans la file : nouvel essai au prochain créneau.
           lastError = e is AiException ? e.message : '$e';
           debugPrint('IA de fond : échec pour une tâche : $lastError');
+          failed = true;
           notifyListeners();
           break;
         }
       }
     } finally {
       _draining = false;
+      _syncHold(failed: failed);
       final st = energy.state;
       if (!st.foreground && !st.charging && !busy) {
         _idle?.cancel();
@@ -498,6 +532,10 @@ class AiController extends ChangeNotifier {
     models?.removeListener(_onModels);
     _idle?.cancel();
     _queueTimer?.cancel();
+    if (_holding) {
+      _holding = false;
+      ForegroundWork.end(ForegroundWork.ai);
+    }
     unawaited(_engine?.unload());
     super.dispose();
   }
