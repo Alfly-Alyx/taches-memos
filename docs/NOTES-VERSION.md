@@ -1,18 +1,38 @@
 # Tâches et mémos — version de test
 
+*English below.*
+
 **Ceci est une version de test.** L'application fonctionne, mais elle est
-encore en développement : des fonctions peuvent changer, et il peut rester
-des erreurs. Gardez une copie de ce qui est important.
+encore en développement. Gardez une copie de ce qui est important.
+
+## Nouveautés
+
+- **Français et anglais** : l'application suit la langue du système.
+- **Import Microsoft To Do par le compte Microsoft** (lecture seule) :
+  listes, échéances, étapes et notes repris tels quels. La copie de la
+  fenêtre To Do est aussi mieux reconnue (plus de « Ma journée » ou
+  « Toutes » pris pour des tâches, plus de « K » devant les titres).
+- **Analyse par l'IA des longues listes** : plus aucune tâche perdue (21 sur
+  91 avant), avancement affiché et bouton « Arrêter ».
+- **Priorisation par l'IA** : l'IA remplit elle-même l'importance, la durée
+  et l'échéance (si le texte en donne une) des tâches, ce qui classe la
+  liste. Les durées proposées varient selon la tâche.
+- **L'IA ne bloque plus le PC** : calcul en priorité basse.
+- **Tâches en cartes** : on voit où chaque tâche commence et finit.
+- **Sélection multiple** : Ctrl+A, Maj+clic, Ctrl+clic, puis terminer,
+  changer l'importance, déplacer ou supprimer d'un coup.
+- **Suppression annulable** pendant 8 secondes.
+- **Windows : installation dans Program Files** pour tous les
+  utilisateurs. Windows demande l'autorisation à l'installation et à chaque
+  mise à jour. L'ancienne installation est retirée automatiquement, les
+  données sont gardées.
 
 ## Fichiers
 
 - `taches-memos-…-windows-installation.exe` : installateur Windows 10/11
-  (64 bits), sans droits d'administrateur. **Recommandé.**
-- `taches-memos-windows.zip` : la même application, sans installation
-  (décompresser puis lancer `taches_memos.exe`).
-- `taches-memos-android.apk` : Android 7 ou plus récent (processeur
-  64 bits). Android demandera d'autoriser l'installation depuis cette
-  source.
+  (64 bits). **Recommandé.**
+- `taches-memos-windows.zip` : la même application, sans installation.
+- `taches-memos-android.apk` : Android 7 ou plus récent (64 bits).
 - `SHA256SUMS.txt` : empreintes des fichiers.
 
 Windows peut afficher « Windows a protégé votre ordinateur » (fichier non
@@ -24,30 +44,63 @@ L'application télécharge le modèle d'IA (Qwen3.5 4B, environ 2,7 Go,
 depuis Hugging Face, sans compte). Prévoir une connexion Wi-Fi. Ensuite,
 tout fonctionne hors ligne : les textes ne quittent jamais l'appareil.
 
-Configuration conseillée : PC avec 8 Go de mémoire (l'IA en utilise
-jusqu'à 4,6 Go pendant un calcul) ; téléphone avec 8 Go.
-
-## Mises à jour
-
-L'application vérifie elle-même les nouvelles versions (au lancement, puis
-toutes les 12 heures). Sous Windows, la mise à jour se télécharge seule et
-un bandeau propose « Redémarrer et installer ». Sous Android, un bandeau
-propose « Mettre à jour », puis Android demande la confirmation.
-
-## Ce qui est prêt
-
-- Tâches et mémos, listes, étapes, liens entre tâches et mémos.
-- IA locale : échéance, importance, durée et dépendances proposées ;
-  tâches repérées dans un texte ; reformuler, scinder, fusionner.
-- Import de texte, de PDF et de Microsoft To Do (copier-coller ou PDF).
-- Synchronisation chiffrée par SFTP (serveur personnel) ou Nextcloud, avec
-  un pseudo par personne.
-
 ## Encore en test
 
-- Google Drive et OneDrive (désactivés sans identifiants d'application).
-- Durées de l'IA sur les appareils les plus modestes (environ 20 s pour
-  une suggestion sur un PC portable i5 de 2018, environ 1 min sur un
-  téléphone).
+- Google Drive, OneDrive et l'import Microsoft To Do : disponibles quand
+  les identifiants d'application sont fournis à la compilation (sinon
+  grisés, avec une explication).
 
 Signaler un problème : onglet « Issues » du dépôt.
+
+---
+
+# Tasks and memos — test version
+
+**This is a test version.** The app works, but it is still in development.
+Keep a copy of anything important.
+
+## What's new
+
+- **French and English**: the app follows the system language.
+- **Microsoft To Do import through the Microsoft account** (read only):
+  lists, due dates, steps and notes imported as they are. A copy of the To
+  Do window is also better recognized (no more "My Day" or "All" taken as
+  tasks, no more "K" before titles).
+- **AI analysis of long lists**: no task lost any more (21 of 91 before),
+  progress shown and a "Stop" button.
+- **AI prioritization**: the AI fills in the importance, duration and due
+  date (when the text gives one) of tasks itself, which sorts the list.
+  Suggested durations vary with the task.
+- **The AI no longer slows the PC down**: it computes at low priority.
+- **Tasks as cards**: you can see where each task starts and ends.
+- **Multiple selection**: Ctrl+A, Shift+click, Ctrl+click, then complete,
+  change importance, move or delete at once.
+- **Undoable delete** for 8 seconds.
+- **Windows: installed in Program Files** for all users. Windows asks for
+  permission at install and at each update. The previous install is
+  removed automatically; data is kept.
+
+## Files
+
+- `taches-memos-…-windows-installation.exe`: Windows 10/11 installer
+  (64-bit). **Recommended.**
+- `taches-memos-windows.zip`: the same app, without installation.
+- `taches-memos-android.apk`: Android 7 or newer (64-bit).
+- `SHA256SUMS.txt`: file checksums.
+
+Windows may show "Windows protected your PC" (unsigned file): "More info",
+then "Run anyway".
+
+## First launch
+
+The app downloads the AI model (Qwen3.5 4B, about 2.7 GB, from Hugging
+Face, no account). Use Wi-Fi. After that, everything works offline: your
+texts never leave the device.
+
+## Still in testing
+
+- Google Drive, OneDrive and the Microsoft To Do import: available when the
+  app IDs are provided at build time (otherwise grayed out, with an
+  explanation).
+
+Report a problem: the repository's "Issues" tab.
