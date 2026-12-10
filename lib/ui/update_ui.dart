@@ -70,7 +70,9 @@ class UpdateCard extends StatelessWidget {
       UpdateStatus.ready => (
         tr('Nouvelle version {version} prête', {'version': up.version}),
         windows
-            ? tr('L\'application va se fermer, s\'installer et se relancer.')
+            ? tr(
+                "L'application va se fermer, s'installer et se relancer. Windows demandera l'autorisation d'installer.",
+              )
             : tr('Android va demander de confirmer l\'installation.'),
       ),
       UpdateStatus.installing => (
