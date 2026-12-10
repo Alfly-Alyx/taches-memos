@@ -328,7 +328,7 @@ void main() {
       await c.configure(const AiConfig(mode: AiMode.embedded), check: false);
       final t = await state.addItem(ItemKind.task, 'Nouvelle tâche');
       await Future<void>.delayed(const Duration(seconds: 6));
-      expect(engine.prompts, isEmpty, reason: 'batterie à 25 %');
+      expect(engine.prompts, isEmpty, reason: 'batterie à 15 %');
 
       energy.debugSet(const EnergyState(batteryLevel: 15, charging: true));
       await Future<void>.delayed(const Duration(seconds: 6));

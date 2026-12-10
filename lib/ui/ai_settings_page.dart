@@ -150,7 +150,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                     title: Text(tr('Priorisation automatique')),
                     subtitle: Text(
                       tr(
-                        'L\'IA remplit l\'échéance, l\'importance et la durée laissées vides, ce qui classe la liste. En charge, ou au premier plan avec au moins 20 % de batterie.',
+                        'L\'IA remplit l\'échéance, l\'importance et la durée laissées vides, ce qui classe la liste. En charge, ou sur batterie à partir de 20 %, même écran verrouillé.',
                       ),
                     ),
                     onChanged: (v) => _set(ai.config.copyWith(autoSuggest: v)),

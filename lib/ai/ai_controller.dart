@@ -322,7 +322,8 @@ class AiController extends ChangeNotifier {
       // 0.2.2, une suggestion de fond en cours était jetée (Pixel 8,
       // 10/12/2026 : 4 min de processeur perdues).
       _idle?.cancel();
-      if (!busy && !_draining) _engine?.unload();
+      final queued = _queue.isNotEmpty && energy.policy.backgroundAiAllowed(s);
+      if (!busy && !_draining && !queued) _engine?.unload();
     }
     _scheduleQueue();
   }
