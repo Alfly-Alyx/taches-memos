@@ -59,6 +59,21 @@ class OAuthProviders {
     extraAuthParams: const {'prompt': 'select_account'},
   );
 
+  /// Import de Microsoft To Do : même application Microsoft que OneDrive,
+  /// lecture seule des tâches.
+  static final microsoftTodo = OAuthProvider(
+    name: tr('Microsoft'),
+    authorizationEndpoint: Uri.parse(
+      'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    ),
+    tokenEndpoint: Uri.parse(
+      'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    ),
+    clientId: _msClientId,
+    scopes: const ['Tasks.Read', 'offline_access'],
+    extraAuthParams: const {'prompt': 'select_account'},
+  );
+
   static final googleDrive = OAuthProvider(
     name: tr('Google'),
     authorizationEndpoint: Uri.parse(

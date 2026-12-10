@@ -84,8 +84,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
       final b = await ai.benchmark();
       if (mounted) setState(() => _bench = b);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _message = tr('Échec du test : {e}', {'e': e}));
+      }
     } finally {
       if (mounted) setState(() => _testing = false);
     }

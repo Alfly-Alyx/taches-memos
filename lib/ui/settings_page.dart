@@ -59,9 +59,7 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     leading: _Badge(Icons.download_outlined),
                     title: Text(tr('Importer')),
-                    subtitle: Text(
-                      tr('Texte collé, PDF ou export Microsoft To Do'),
-                    ),
+                    subtitle: Text(tr('Texte collé, PDF ou Microsoft To Do')),
                     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                     onTap: () => openImportPage(context),
                   ),

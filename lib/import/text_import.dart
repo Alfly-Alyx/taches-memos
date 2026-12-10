@@ -14,7 +14,8 @@ class ImportCandidate {
     this.estimateMinutes,
     this.listName,
     this.include = true,
-  });
+    List<({String title, bool done})>? steps,
+  }) : steps = steps ?? [];
 
   String title;
   ItemKind kind;
@@ -31,6 +32,9 @@ class ImportCandidate {
 
   /// Coché dans l'aperçu : sera ajouté.
   bool include;
+
+  /// Étapes (import Microsoft To Do).
+  final List<({String title, bool done})> steps;
 
   @override
   String toString() =>

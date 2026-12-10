@@ -5,6 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../import/pdf_text.dart';
 import '../import/text_import.dart';
+import '../import/todo_graph.dart';
+import '../storage/oauth.dart';
+import '../storage/storage_backend.dart' show StorageException;
+
+import 'package:url_launcher/url_launcher.dart';
+
 import '../model/models.dart';
 import 'ai_scope.dart';
 import 'app_scope.dart';
@@ -131,6 +137,40 @@ class _ImportPageState extends State<ImportPage> {
     }
   }
 
+  /// Import direct depuis Microsoft To Do (compte Microsoft, lecture
+  /// seule) : listes, échéances, étapes et notes repris tels quels.
+  Future<void> _importTodo() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final tokens = await authorizeInBrowser(
+        OAuthProviders.microsoftTodo,
+        openBrowser: (url) async {
+          final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+          if (!ok) {
+            throw StorageException(tr('Impossible d\'ouvrir le navigateur.'));
+          }
+        },
+      );
+      final result = await fetchMicrosoftTodo(FixedToken(tokens.accessToken));
+      for (final c in result) {
+        if (_skipDone && c.done) c.include = false;
+      }
+      setState(() {
+        _candidates = result;
+        _error = result.isEmpty
+            ? tr('Aucune tâche trouvée dans Microsoft To Do.')
+            : null;
+      });
+    } catch (e) {
+      setState(() => _error = e is StorageException ? e.message : '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final t = data?.text ?? '';
@@ -199,6 +239,11 @@ class _ImportPageState extends State<ImportPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              _TodoCard(
+                enabled: !_busy && OAuthProviders.microsoftTodo.isConfigured,
+                onPressed: _importTodo,
+              ),
+              const SizedBox(height: 20),
               Text(
                 tr(
                   'Collez un texte (notes, e-mail, compte rendu…) ou ouvrez un PDF : l\'appli y repère les tâches et les mémos. Vous vérifiez la liste avant de l\'ajouter.',
@@ -482,6 +527,40 @@ class _AiProgress extends StatelessWidget {
           const SizedBox(height: 8),
           LinearProgressIndicator(value: total == 0 ? null : done / total),
         ],
+      ),
+    );
+  }
+}
+
+/// Import direct depuis Microsoft To Do, au-dessus du texte collé.
+class _TodoCard extends StatelessWidget {
+  const _TodoCard({required this.enabled, required this.onPressed});
+
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final configured = OAuthProviders.microsoftTodo.isConfigured;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        key: const ValueKey('import-todo'),
+        leading: const Icon(Icons.checklist_rounded),
+        title: Text(tr('Importer depuis Microsoft To Do')),
+        subtitle: Text(
+          configured
+              ? tr(
+                  'Connexion à votre compte Microsoft (lecture seule) : listes, échéances, étapes et notes sont repris.',
+                )
+              : tr(
+                  'Pas encore disponible dans cette version (identifiant d\'application Microsoft manquant).',
+                ),
+        ),
+        trailing: FilledButton.tonal(
+          onPressed: enabled ? onPressed : null,
+          child: Text(tr('Importer')),
+        ),
       ),
     );
   }

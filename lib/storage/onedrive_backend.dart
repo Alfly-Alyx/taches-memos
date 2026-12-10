@@ -112,8 +112,9 @@ class OneDriveBackend implements StorageBackend {
     if (r.status == 302 || r.status == 301 || r.status == 307) {
       // Adresse de téléchargement pré-autorisée : sans jeton.
       final loc = r.headers.value(HttpHeaders.locationHeader);
-      if (loc == null)
+      if (loc == null) {
         throw StorageException(tr('Réponse OneDrive incomplète.'));
+      }
       final http = HttpClient();
       try {
         final req = await http.getUrl(Uri.parse(loc));

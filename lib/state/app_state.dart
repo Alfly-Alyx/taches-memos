@@ -499,6 +499,12 @@ class AppState extends ChangeNotifier {
         dueDate: c.kind == ItemKind.task ? c.dueDate : null,
         importance: c.kind == ItemKind.task ? c.importance : Importance.none,
         estimateMinutes: c.kind == ItemKind.task ? c.estimateMinutes : null,
+        steps: c.kind == ItemKind.task
+            ? [
+                for (final s in c.steps)
+                  TaskStep(id: _uuid.v4(), title: s.title, done: s.done),
+              ]
+            : null,
         createdAt: now + count,
         updatedAt: now,
         updatedBy: deviceId,
