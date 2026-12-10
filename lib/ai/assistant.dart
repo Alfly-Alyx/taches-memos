@@ -145,6 +145,17 @@ class Assistant {
         'type': ['string', 'null'],
         'pattern': r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
       },
+      'delai': {
+        'type': 'string',
+        'enum': [
+          'aujourdhui',
+          'demain',
+          'cette_semaine',
+          'semaine_prochaine',
+          'dans_le_mois',
+          'plus_tard',
+        ],
+      },
       'importance': {
         'type': 'string',
         'enum': ['aucune', 'basse', 'normale', 'haute'],
@@ -163,12 +174,34 @@ class Assistant {
     },
     'required': [
       'echeance',
+      'delai',
       'importance',
       'duree_minutes',
       'depend_de',
       'raison',
     ],
   };
+
+  /// Date correspondant à un délai choisi par le modèle quand le texte ne
+  /// donne pas de date. Un petit modèle choisit mieux une catégorie qu'il
+  /// ne calcule une date : avec une date libre, il répondait « aujourd'hui »
+  /// pour toutes les tâches (Pixel 8, 10/12/2026).
+  static String? dateForDelay(Object? delay, DateTime today) {
+    final t = DateTime(today.year, today.month, today.day);
+    DateTime plus(int days) => DateTime(t.year, t.month, t.day + days);
+    final d = switch (delay) {
+      'aujourdhui' => t,
+      'demain' => plus(1),
+      // Dimanche de cette semaine, au moins 2 jours plus tard.
+      'cette_semaine' => plus(t.weekday >= 5 ? 2 : 7 - t.weekday),
+      // Vendredi de la semaine prochaine.
+      'semaine_prochaine' => plus(7 - t.weekday + 5),
+      'dans_le_mois' => plus(21),
+      'plus_tard' => plus(45),
+      _ => null,
+    };
+    return d == null ? null : toIsoDate(d);
+  }
 
   /// Propose échéance, importance, durée et dépendances pour [task], parmi
   /// les tâches ouvertes [others].
@@ -209,8 +242,15 @@ ${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}
 Autres tâches en cours :
 ${list.isEmpty ? '(aucune)' : list}
 Propose :
-- echeance : AAAA-MM-JJ, toujours. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi). Sinon, choisis la date à laquelle il est raisonnable de l'avoir faite : aujourd'hui ou demain si c'est très urgent ; dans la semaine si c'est important ou rapide ; dans 2 à 4 semaines si rien ne presse. Jamais une date passée ;
-- importance : haute si urgent (fuite, panne, pénalité, obligation avec date proche), basse si rien ne presse (loisir, « un jour »), sinon normale ;
+- echeance : AAAA-MM-JJ seulement si le titre ou la note donne une date ou un jour (convertis-le avec les dates ci-dessus ; « avant jeudi » = ce jeudi ; un événement connu compte, ex. Noël = 25/12, et l'échéance est alors quelques jours avant) ; sinon null. Jamais une date passée ;
+- delai : quand il est raisonnable de l'avoir faite, en pensant à CETTE tâche (les tâches n'ont presque jamais toutes le même délai) :
+  aujourdhui = vraie urgence (fuite, panne, sécurité, pénalité aujourd'hui) ;
+  demain = urgent sans être immédiat (rappeler quelqu'un qui attend) ;
+  cette_semaine = quotidien qui va manquer ou petite démarche à ne pas laisser traîner (racheter de la nourriture pour l'animal, du lait ; payer une facture) ;
+  semaine_prochaine = achat ou démarche sans urgence, préparatif d'un événement dans 2 à 3 semaines (cadeau, inscription) ;
+  dans_le_mois = entretien, mises à jour, rangement utile, tâche de fond ;
+  plus_tard = loisir, « un jour », confort ;
+- importance : haute = conséquence grave ou coûteuse si oubliée (santé, argent, sécurité, obligation datée proche) ; normale = vie courante qu'il faut faire ; basse = confort, loisir, « un jour », mises à jour non critiques ;
 - duree_minutes : temps de travail réel estimé pour CETTE tâche, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; comparer et acheter un objet en ligne 30 à 45 ; faire les courses 60 ; un rendez-vous avec trajet 90 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
 - depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci (ex. commander les pièces avant de réparer) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune ;
 - raison : une phrase courte.''';
@@ -222,20 +262,16 @@ Propose :
     );
     final j = _decode(raw);
     String? due = _validDate(j['echeance'], today);
+    // Date donnée sans repère dans le texte : on lui préfère le délai,
+    // choisi plus finement par le modèle.
+    if (due != null && !hasDateCue('${task.title} ${task.body}')) due = null;
+    due ??= dateForDelay(j['delai'], today);
     final imp = switch (j['importance']) {
       'basse' => Importance.low,
       'normale' => Importance.normal,
       'haute' => Importance.high,
       _ => null,
     };
-    // Sans repère dans le texte, l'IA choisit elle-même l'échéance
-    // (demande d'Alyx, 10/12/2026 : elle propose seule l'échéance) ; une
-    // date à plus de 90 jours n'est pas une priorisation utile.
-    if (due != null &&
-        !hasDateCue('${task.title} ${task.body}') &&
-        DateTime.parse(due).difference(today).inDays > 90) {
-      due = null;
-    }
     var minutes = j['duree_minutes'] is int ? j['duree_minutes'] as int : null;
     if (minutes != null && (minutes < 5 || minutes > 480)) minutes = null;
     final deps = <String>{};
@@ -530,7 +566,7 @@ $text
     r"mercredi|jeudi|vendredi|samedi|dimanche|janvier|f[eé]vrier|mars|avril|"
     r"mai\b|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre|"
     r"no[eë]l|r[eé]veillon|urgent|vite|d[eè]s que|avant|apr[eè]s|fin |"
-    r"prochain|rentr[eé]e",
+    r"prochain|rentr[eé]e|santa|christmas|nouvel an|anniversaire|today|tomorrow",
     caseSensitive: false,
   );
 

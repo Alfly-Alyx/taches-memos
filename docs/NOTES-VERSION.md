@@ -7,6 +7,9 @@ encore en développement. Gardez une copie de ce qui est important.
 
 ## Correctifs de la 0.2.3
 
+- L'IA différencie les tâches : elle choisit un délai (aujourd'hui, demain,
+  cette semaine, semaine prochaine, dans le mois, plus tard) au lieu de
+  mettre « aujourd'hui » partout.
 - Sur batterie, l'IA continue d'analyser les tâches appli quittée ou écran
   verrouillé (à partir de 20 %, hors mode économie).
 
@@ -87,6 +90,8 @@ Keep a copy of anything important.
 
 ## Fixes in 0.2.3
 
+- The AI tells tasks apart: it picks a delay (today, tomorrow, this week,
+  next week, this month, later) instead of "today" everywhere.
 - On battery, the AI keeps analyzing tasks after leaving the app or with the
   screen locked (from 20%, not in battery saver).
 
