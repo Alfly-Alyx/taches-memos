@@ -138,9 +138,14 @@ class Assistant {
 
   // ------------------------------------------------------------ Suggestions
 
+  /// L'analyse vient en premier : le modèle dit pourquoi la tâche presse
+  /// ou non avant de choisir la date et l'importance. Écrite en dernier,
+  /// la raison ne faisait que justifier après coup (banc du 10/12/2026 :
+  /// tâche sans urgence prévue « lundi prochain, normale »).
   static const _suggestSchema = {
     'type': 'object',
     'properties': {
+      'analyse': {'type': 'string', 'maxLength': 220},
       'echeance': {
         'type': ['string', 'null'],
         'pattern': r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
@@ -159,14 +164,13 @@ class Assistant {
         'items': {'type': 'integer', 'minimum': 1, 'maximum': 99},
         'maxItems': 5,
       },
-      'raison': {'type': 'string', 'maxLength': 160},
     },
     'required': [
+      'analyse',
       'echeance',
       'importance',
       'duree_minutes',
       'depend_de',
-      'raison',
     ],
   };
 
@@ -208,12 +212,12 @@ Tâche : « ${task.title} »
 ${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}
 Autres tâches en cours :
 ${list.isEmpty ? '(aucune)' : list}
-Propose :
-- echeance : AAAA-MM-JJ, toujours. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi). Sinon, choisis la date à laquelle il est raisonnable de l'avoir faite : aujourd'hui ou demain si c'est très urgent ; dans la semaine si c'est important ou rapide ; dans 2 à 4 semaines si rien ne presse. Jamais une date passée ;
-- importance : haute si urgent (fuite, panne, pénalité, obligation avec date proche), basse si rien ne presse (loisir, « un jour »), sinon normale ;
-- duree_minutes : temps de travail réel estimé pour CETTE tâche, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; comparer et acheter un objet en ligne 30 à 45 ; faire les courses 60 ; un rendez-vous avec trajet 90 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
-- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci (ex. commander les pièces avant de réparer) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune ;
-- raison : une phrase courte.''';
+Réponds dans cet ordre :
+- analyse : une ou deux phrases : ce qu'est la tâche, ce qui se passe si elle attend, et donc pour quand il faut raisonnablement l'avoir faite ;
+- echeance : AAAA-MM-JJ, toujours, d'après ton analyse. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; Noël = le 25 décembre). Sinon, repères : urgence (fuite, panne, sécurité, date limite très proche) aujourd'hui ou demain ; courses et besoins du quotidien (nourriture, animal, produits) dans les 2 à 5 jours ; démarche, achat ou cadeau sans date dans 1 à 2 semaines ; entretien, mises à jour, petites réparations dans 1 à 3 semaines ; rangement, tri, loisir, projet personnel, « un jour » dans 3 à 6 semaines. Jamais une date passée ;
+- importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, loisir, « un jour ») ; sinon normale ;
+- duree_minutes : temps de travail réel estimé pour CETTE tâche, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; acheter un ou deux articles en magasin 15 à 20 ; comparer et acheter un objet en ligne 30 à 45 ; faire toutes les courses de la semaine 60 ; un rendez-vous avec trajet 90 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
+- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune.''';
     final raw = await e.complete(
       system: _system,
       user: prompt,
@@ -253,7 +257,7 @@ Propose :
           ? (rules.estimateMinutes ?? minutes)
           : null,
       dependsOn: deps.toList(),
-      reason: (j['raison'] as String? ?? '').trim(),
+      reason: (j['analyse'] as String? ?? '').trim(),
       byAi: true,
     );
   }
