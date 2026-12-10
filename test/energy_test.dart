@@ -69,6 +69,13 @@ void main() {
         ),
         isFalse,
       );
+      // Appli quittée ou écran verrouillé, sur batterie : continue.
+      expect(
+        p.backgroundAiAllowed(
+          const EnergyState(foreground: false, batteryLevel: 50),
+        ),
+        isTrue,
+      );
       // PC fixe (niveau inconnu, pas de batterie) au premier plan.
       expect(p.backgroundAiAllowed(const EnergyState()), isTrue);
       expect(
