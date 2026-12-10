@@ -8,6 +8,7 @@ import 'ai_scope.dart';
 import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
 import 'item_tile.dart';
+import 'multi_select.dart';
 import 'theme.dart';
 import 'update_ui.dart';
 
@@ -35,11 +36,23 @@ class ItemColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final p = Palette.of(context);
-    final theme = Theme.of(context);
     final isTask = kind == ItemKind.task;
     final items = isTask ? state.shownOpenTasks : state.shownMemos;
     final completed = isTask ? state.shownCompletedTasks : const <Item>[];
+    return _SelectionHost(
+      order: [
+        for (final i in items) i.id,
+        if (state.showCompleted) for (final i in completed) i.id,
+      ],
+      child: Builder(builder: (context) => _build(context, items, completed)),
+    );
+  }
+
+  Widget _build(BuildContext context, List<Item> items, List<Item> completed) {
+    final state = AppScope.of(context);
+    final p = Palette.of(context);
+    final theme = Theme.of(context);
+    final isTask = kind == ItemKind.task;
     final filtered = state.filterActive;
 
     final rows = <Widget>[
@@ -86,6 +99,10 @@ class ItemColumn extends StatelessWidget {
             ),
           const UpdateBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: SelectionBar(kind: kind),
+          ),
           Expanded(
             child: empty
                 ? _EmptyHint(kind: kind, filtered: filtered)
@@ -222,6 +239,12 @@ class ItemColumn extends StatelessWidget {
           child: centered(
             padding: const EdgeInsets.fromLTRB(38, 12, 40, 10),
             _AddField(kind: kind, desktop: true),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: centered(
+            padding: const EdgeInsets.fromLTRB(38, 0, 40, 0),
+            SelectionBar(kind: kind),
           ),
         ),
         if (empty)
@@ -728,6 +751,39 @@ class _LevelChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Porte la sélection multiple d'une liste et ses raccourcis clavier.
+class _SelectionHost extends StatefulWidget {
+  const _SelectionHost({required this.order, required this.child});
+
+  final List<String> order;
+  final Widget child;
+
+  @override
+  State<_SelectionHost> createState() => _SelectionHostState();
+}
+
+class _SelectionHostState extends State<_SelectionHost> {
+  final _selection = MultiSelection();
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _selection.order = widget.order;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _selection.retainVisible();
+    });
+    return MultiSelectScope(
+      selection: _selection,
+      child: SelectionShortcuts(selection: _selection, child: widget.child),
     );
   }
 }

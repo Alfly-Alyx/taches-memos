@@ -38,6 +38,31 @@ class _ImportPageState extends State<ImportPage> {
   bool _aiRunning = false;
   bool _cancel = false;
 
+  /// Dernière case cliquée dans l'aperçu (pour Maj+clic).
+  int? _anchor;
+
+  void _toggleCandidate(List<ImportCandidate> all, int index, bool value) {
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    if (shift && _anchor != null && _anchor! < all.length) {
+      final lo = _anchor! < index ? _anchor! : index;
+      final hi = _anchor! < index ? index : _anchor!;
+      for (var i = lo; i <= hi; i++) {
+        all[i].include = value;
+      }
+    } else {
+      all[index].include = value;
+    }
+    _anchor = index;
+    setState(() {});
+  }
+
+  void _setAll(bool value) {
+    for (final c in _candidates ?? const <ImportCandidate>[]) {
+      c.include = value;
+    }
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -240,10 +265,11 @@ class _ImportPageState extends State<ImportPage> {
                 const SizedBox(height: 16),
                 const Divider(),
                 ..._options(candidates),
-                for (final c in candidates)
+                for (var i = 0; i < candidates.length; i++)
                   _CandidateTile(
-                    candidate: c,
+                    candidate: candidates[i],
                     onChanged: () => setState(() {}),
+                    onToggle: (v) => _toggleCandidate(candidates, i, v),
                   ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -312,15 +338,34 @@ class _ImportPageState extends State<ImportPage> {
         ),
       ),
       const Divider(),
+      CheckboxListTile(
+        key: const ValueKey('import-all'),
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        tristate: true,
+        value: candidates.every((c) => c.include)
+            ? true
+            : candidates.any((c) => c.include)
+            ? null
+            : false,
+        title: const Text('Tout cocher'),
+        subtitle: const Text('Maj+clic sur une case : coche toute une plage.'),
+        onChanged: (_) => _setAll(!candidates.every((c) => c.include)),
+      ),
     ];
   }
 }
 
 class _CandidateTile extends StatelessWidget {
-  const _CandidateTile({required this.candidate, required this.onChanged});
+  const _CandidateTile({
+    required this.candidate,
+    required this.onChanged,
+    required this.onToggle,
+  });
 
   final ImportCandidate candidate;
   final VoidCallback onChanged;
+  final void Function(bool value) onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -340,10 +385,7 @@ class _CandidateTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: Checkbox(
         value: c.include,
-        onChanged: (v) {
-          c.include = v ?? false;
-          onChanged();
-        },
+        onChanged: (v) => onToggle(v ?? false),
       ),
       title: Text(c.title),
       subtitle: meta.isEmpty ? null : Text(meta.join(' · ')),

@@ -340,34 +340,97 @@ class AppState extends ChangeNotifier {
     i.completedAt = i.done ? _now() : null;
   });
 
-  Future<void> deleteItem(Item item) async {
-    await _deleteItem(item);
+  /// Supprime un élément. Le résultat permet d'annuler ([undoDelete]).
+  Future<DeletedBatch> deleteItem(Item item) => deleteItems([item]);
+
+  /// Supprime plusieurs éléments d'un coup (sélection multiple).
+  Future<DeletedBatch> deleteItems(Iterable<Item> items) async {
+    final batch = DeletedBatch._();
+    for (final item in items.toList()) {
+      if (item.deleted) continue;
+      await _deleteItem(item, batch);
+    }
     notifyListeners();
+    return batch;
   }
 
-  Future<void> _deleteItem(Item item) async {
-    item.deleted = true;
-    _touch(item);
-    await _db.saveItem(item);
-    for (final link in _activeLinks.where((l) => l.involves(item.id))) {
-      link.deleted = true;
+  /// Annule une suppression : éléments, liens, dépendances et suggestions
+  /// supprimés avec eux reviennent.
+  Future<void> undoDelete(DeletedBatch batch) async {
+    for (final item in batch.items) {
+      item.deleted = false;
+      _touch(item);
+      await _db.saveItem(item);
+    }
+    for (final link in batch.links) {
+      link.deleted = false;
       _touch(link);
       await _db.saveLink(link);
     }
-    for (final d in _activeDeps.where(
-      (d) => d.taskId == item.id || d.dependsOnId == item.id,
-    )) {
+    for (final d in batch.deps) {
+      d.deleted = false;
+      _touch(d);
+      await _db.saveDep(d);
+    }
+    for (final sug in batch.suggestions) {
+      sug.deleted = false;
+      _touch(sug);
+      await _db.saveSuggestion(sug);
+    }
+    notifyListeners();
+  }
+
+  Future<void> _deleteItem(Item item, [DeletedBatch? batch]) async {
+    item.deleted = true;
+    _touch(item);
+    await _db.saveItem(item);
+    batch?.items.add(item);
+    for (final link in _activeLinks.where((l) => l.involves(item.id)).toList()) {
+      link.deleted = true;
+      _touch(link);
+      await _db.saveLink(link);
+      batch?.links.add(link);
+    }
+    for (final d in _activeDeps
+        .where((d) => d.taskId == item.id || d.dependsOnId == item.id)
+        .toList()) {
       d.deleted = true;
       _touch(d);
       await _db.saveDep(d);
+      batch?.deps.add(d);
     }
     final sug = _suggestions[item.id];
     if (sug != null && !sug.deleted) {
       sug.deleted = true;
       _touch(sug);
       await _db.saveSuggestion(sug);
+      batch?.suggestions.add(sug);
     }
   }
+
+  /// Modifie plusieurs éléments d'un coup (sélection multiple).
+  Future<void> updateItems(
+    Iterable<Item> items,
+    void Function(Item) change,
+  ) async {
+    for (final item in items.toList()) {
+      change(item);
+      _touch(item);
+      await _db.saveItem(item);
+    }
+    notifyListeners();
+  }
+
+  /// Marque plusieurs tâches terminées (ou toutes à faire si elles le sont
+  /// déjà toutes).
+  Future<void> setDone(Iterable<Item> items, bool done) => updateItems(
+    items.where((i) => i.isTask),
+    (i) {
+      if (i.done == done) return;
+      i.done = done;
+      i.completedAt = done ? _now() : null;
+    },
+  );
 
   /// « Transformer » : l'élément change de nature (mémo → tâche ou
   /// l'inverse). Il garde son identifiant, son texte et ses liens.
@@ -839,4 +902,16 @@ class AppState extends ChangeNotifier {
   }
 
   static int _max(int a, int b) => a > b ? a : b;
+}
+
+/// Ce qu'une suppression a retiré, pour pouvoir l'annuler.
+class DeletedBatch {
+  DeletedBatch._();
+
+  final List<Item> items = [];
+  final List<Link> links = [];
+  final List<Dependency> deps = [];
+  final List<StoredSuggestion> suggestions = [];
+
+  bool get isEmpty => items.isEmpty;
 }

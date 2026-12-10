@@ -8,6 +8,7 @@ import 'app_scope.dart';
 import 'format.dart';
 import 'item_actions.dart';
 import 'item_detail.dart';
+import 'multi_select.dart';
 import 'selection.dart';
 import 'theme.dart';
 
@@ -38,6 +39,8 @@ class _ItemTileState extends State<ItemTile> {
     final theme = Theme.of(context);
     final p = Palette.of(context);
     final open = DetailHost.maybeOf(context)?.value == item.id;
+    final selection = MultiSelectScope.maybeOf(context);
+    final selected = selection?.contains(item.id) ?? false;
     final meta = _metadata(
       item,
       state,
@@ -88,16 +91,27 @@ class _ItemTileState extends State<ItemTile> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Material(
-          color: open
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: selected
+                ? BorderSide(color: p.accent, width: 1.5)
+                : BorderSide.none,
+          ),
+          color: open || selected
               ? p.accentSoft
               : _hover
               ? p.tileHover
               : p.tile,
-          borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             hoverColor: Colors.transparent,
-            onTap: () => openItem(context, item),
+            onTap: () {
+              Focus.maybeOf(context)?.requestFocus();
+              if (!handleSelectionTap(context, item)) openItem(context, item);
+            },
+            onLongPress: selection == null
+                ? null
+                : () => selection.toggle(item.id),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
               child: Row(

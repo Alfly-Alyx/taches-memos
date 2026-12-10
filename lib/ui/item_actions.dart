@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import 'ai_scope.dart';
+import '../state/app_state.dart';
 import 'app_scope.dart';
 import 'link_picker.dart';
 import 'theme.dart';
@@ -168,29 +169,13 @@ Future<bool> runItemAction(
       }
       return false;
     case ItemAction.delete:
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Supprimer « ${item.title} » ?'),
-          content: const Text(
-            'Les éléments liés ne sont pas supprimés, seuls les liens '
-            'disparaissent.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Supprimer'),
-            ),
-          ],
-        ),
+      final batch = await state.deleteItem(item);
+      showUndoDelete(
+        messenger,
+        state,
+        batch,
+        '${item.kind.label} supprimé${item.isTask ? 'e' : ''}',
       );
-      if (ok != true) return false;
-      await state.deleteItem(item);
-      say('${item.kind.label} supprimé${item.isTask ? 'e' : ''}');
       return true;
   }
 }
@@ -307,4 +292,25 @@ class ItemActionsButton extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Message « … supprimé » avec un bouton Annuler (pendant 8 secondes).
+void showUndoDelete(
+  ScaffoldMessengerState? messenger,
+  AppState state,
+  DeletedBatch batch,
+  String text,
+) {
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: 'Annuler',
+          onPressed: () => state.undoDelete(batch),
+        ),
+      ),
+    );
 }
