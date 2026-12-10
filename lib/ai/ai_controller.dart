@@ -275,7 +275,7 @@ class AiController extends ChangeNotifier {
     _idle?.cancel();
     if (_engine == null) return;
     _idle = Timer(energy.policy.aiUnloadAfter(energy.state), () {
-      if (!busy) _engine?.unload();
+      if (!busy && !_draining) _engine?.unload();
     });
   }
 
@@ -292,14 +292,18 @@ class AiController extends ChangeNotifier {
       if (s != null) {
         _applying.add(t.id);
         unawaited(
-          autoApply(t.id, s).whenComplete(() => _applying.remove(t.id)),
+          autoApply(
+            t.id,
+            s,
+            analyzed: false,
+          ).whenComplete(() => _applying.remove(t.id)),
         );
       }
     }
     if (_engine == null) return;
     for (final t in state.openTasks) {
       if (_seen.add(t.id) &&
-          !state.hasSuggestionRecord(t.id) &&
+          !state.analyzedByAi(t.id) &&
           (t.dueDate == null ||
               t.importance == Importance.none ||
               t.estimateMinutes == null)) {
@@ -312,9 +316,13 @@ class AiController extends ChangeNotifier {
   void _onEnergy() {
     final s = energy.state;
     if (!s.foreground && !s.charging) {
-      // En arrière-plan sur batterie : on libère tout de suite la mémoire.
+      // En arrière-plan sur batterie : on libère tout de suite la mémoire,
+      // sauf pendant un calcul (demandé ou de fond) : il se termine, sous
+      // le service au premier plan, puis le modèle est déchargé. Avant la
+      // 0.2.2, une suggestion de fond en cours était jetée (Pixel 8,
+      // 10/12/2026 : 4 min de processeur perdues).
       _idle?.cancel();
-      if (!busy) _engine?.unload();
+      if (!busy && !_draining) _engine?.unload();
     }
     _scheduleQueue();
   }
@@ -339,7 +347,7 @@ class AiController extends ChangeNotifier {
         if (task == null ||
             !task.isTask ||
             task.done ||
-            state.hasSuggestionRecord(id)) {
+            state.analyzedByAi(id)) {
           _queue.removeAt(0);
           continue;
         }
@@ -354,13 +362,20 @@ class AiController extends ChangeNotifier {
         } catch (e) {
           // La tâche reste dans la file : nouvel essai au prochain créneau.
           lastError = e is AiException ? e.message : '$e';
+          debugPrint('IA de fond : échec pour une tâche : $lastError');
           notifyListeners();
           break;
         }
       }
     } finally {
       _draining = false;
-      _armIdle();
+      final st = energy.state;
+      if (!st.foreground && !st.charging && !busy) {
+        _idle?.cancel();
+        _engine?.unload();
+      } else {
+        _armIdle();
+      }
     }
   }
 
@@ -415,7 +430,11 @@ class AiController extends ChangeNotifier {
   /// proposées sont posées aussi (Alyx, 10/12/2026), sauf si elles créeraient
   /// une boucle ; on peut les retirer dans le détail de la tâche.
   @visibleForTesting
-  Future<void> autoApply(String taskId, TaskSuggestion s) async {
+  Future<void> autoApply(
+    String taskId,
+    TaskSuggestion s, {
+    bool analyzed = true,
+  }) async {
     final task = state.itemById(taskId);
     if (task == null || task.done) return;
     final due = task.dueDate == null ? s.dueDate : null;
@@ -436,6 +455,7 @@ class AiController extends ChangeNotifier {
       taskId,
       TaskSuggestion(reason: s.reason, byAi: s.byAi),
     );
+    if (analyzed) await state.markAiAnalyzed(taskId);
   }
 
   /// Applique une suggestion à une tâche (champs choisis par l'utilisateur).

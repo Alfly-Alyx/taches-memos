@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +21,9 @@ class FakeEngine implements AiEngine {
   final prompts = <String>[];
   int unloads = 0;
 
+  /// Si défini, chaque réponse attend ce signal (calcul « en cours »).
+  Completer<void>? gate;
+
   @override
   String get displayName => 'factice';
 
@@ -35,6 +39,7 @@ class FakeEngine implements AiEngine {
     double temperature = 0.2,
   }) async {
     prompts.add(user);
+    if (gate != null) await gate!.future;
     final r = responses.removeAt(0);
     return r is String ? r : jsonEncode(r);
   }
