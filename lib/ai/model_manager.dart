@@ -136,6 +136,13 @@ class ModelManager extends ChangeNotifier {
     if (await File(path).exists()) {
       status = ModelStatus.ready;
       received = total = await File(path).length();
+      // Restes d'une version précédente ou des mesures de modèles (dossier
+      // « banc ») : jusqu'à plusieurs Go (3,1 Go de trop vus sur un Pixel 8).
+      await _removeOtherModels();
+      try {
+        final banc = Directory(p.join(directory.path, 'banc'));
+        if (await banc.exists()) await banc.delete(recursive: true);
+      } catch (_) {}
     } else if (await File(_partPath).exists()) {
       status = ModelStatus.paused;
       final st = await _readState();

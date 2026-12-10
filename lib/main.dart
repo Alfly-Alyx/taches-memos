@@ -12,6 +12,7 @@ import 'ai/ai_controller.dart';
 import 'ai/model_manager.dart';
 import 'data/database.dart';
 import 'energy/energy_monitor.dart';
+import 'energy/energy_policy.dart';
 import 'state/app_state.dart';
 import 'sync/account.dart';
 import 'sync/sync_controller.dart';
@@ -38,7 +39,11 @@ Future<void> main() async {
   final state = AppState(db);
   await state.load();
 
-  final energy = EnergyMonitor();
+  final energy = EnergyMonitor(
+    policy: Platform.isAndroid || Platform.isIOS
+        ? const EnergyPolicy.phone()
+        : const EnergyPolicy(),
+  );
   await energy.start();
   final sync = SyncController(
     db: db,

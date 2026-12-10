@@ -208,7 +208,7 @@ const Map<String, String> enStrings = {
   'Elle se mettra en marche quand le modèle sera téléchargé.':
       'It will start once the model is downloaded.',
   'Priorisation automatique': 'Automatic prioritization',
-  'L\'IA remplit l\'échéance, l\'importance et la durée laissées vides, ce qui classe la liste. En charge, ou au premier plan avec au moins 40 % de batterie.': 'The AI fills in the empty due date, importance and duration, which sorts the list. While charging, or in the foreground with at least 40% battery.',
+  'L\'IA remplit l\'échéance, l\'importance et la durée laissées vides, ce qui classe la liste. Quand l\'appareil est en charge ; sur PC, aussi au premier plan avec au moins 40 % de batterie.': 'The AI fills in the empty due date, importance and duration, which sorts the list. While the device is charging; on a PC, also in the foreground with at least 40% battery.',
   'Fils de calcul (vide : automatique)': 'Compute threads (empty: automatic)',
   'Automatique : un par cœur physique du processeur.':
       'Automatic: one per physical processor core.',

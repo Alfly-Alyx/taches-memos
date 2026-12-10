@@ -18,6 +18,9 @@ encore en développement. Gardez une copie de ce qui est important.
   et l'échéance (si le texte en donne une) des tâches, ce qui classe la
   liste. Les durées proposées varient selon la tâche.
 - **L'IA ne bloque plus le PC** : calcul en priorité basse.
+- **Batterie du téléphone** : sur batterie, l'IA ne travaille plus seule
+  (seulement en charge, ou quand on le lui demande). Les modèles d'IA
+  inutiles laissés par une ancienne version sont supprimés.
 - **Tâches en cartes** : on voit où chaque tâche commence et finit.
 - **Sélection multiple** : Ctrl+A, Maj+clic, Ctrl+clic, puis terminer,
   changer l'importance, déplacer ou supprimer d'un coup.
@@ -72,6 +75,9 @@ Keep a copy of anything important.
   date (when the text gives one) of tasks itself, which sorts the list.
   Suggested durations vary with the task.
 - **The AI no longer slows the PC down**: it computes at low priority.
+- **Phone battery**: on battery, the AI no longer works on its own (only
+  while charging, or when asked). Unused AI models left by an older version
+  are deleted.
 - **Tasks as cards**: you can see where each task starts and ends.
 - **Multiple selection**: Ctrl+A, Shift+click, Ctrl+click, then complete,
   change importance, move or delete at once.
