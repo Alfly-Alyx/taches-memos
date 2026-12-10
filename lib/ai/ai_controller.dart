@@ -148,6 +148,7 @@ class AiController extends ChangeNotifier {
   String? lastError;
 
   final Set<String> _seen = {};
+  final Set<String> _applying = {};
   final List<String> _queue = [];
   bool _draining = false;
   Timer? _idle;
@@ -281,7 +282,24 @@ class AiController extends ChangeNotifier {
   // ------------------------------------------------- Suggestions de fond
 
   void _onState() {
-    if (!backgroundEnabled || !config.autoSuggest || _engine == null) return;
+    if (!backgroundEnabled || !config.autoSuggest) return;
+    // Suggestions déjà calculées mais pas encore appliquées (version 0.1.0,
+    // ou reçues d'un autre appareil) : appliquées sans recalcul, ce qui ne
+    // coûte rien en énergie.
+    for (final t in state.openTasks) {
+      if (_applying.contains(t.id)) continue;
+      final s = suggestionFor(t.id);
+      if (s != null &&
+          (s.dueDate != null ||
+              s.importance != null ||
+              s.estimateMinutes != null)) {
+        _applying.add(t.id);
+        unawaited(
+          autoApply(t.id, s).whenComplete(() => _applying.remove(t.id)),
+        );
+      }
+    }
+    if (_engine == null) return;
     for (final t in state.openTasks) {
       if (_seen.add(t.id) &&
           !state.hasSuggestionRecord(t.id) &&
