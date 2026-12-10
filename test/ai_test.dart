@@ -125,7 +125,7 @@ void main() {
           'importance': 'haute',
           'duree_minutes': 90,
           'depend_de': [1, 7],
-          'raison': 'Il faut les pièces avant.',
+          'analyse': 'Il faut les pièces avant.',
         },
       ]);
       final r = await Assistant(engine).suggest(b, s.openTasks, today);
@@ -148,7 +148,7 @@ void main() {
             'importance': 'inconnue',
             'duree_minutes': 100000,
             'depend_de': [],
-            'raison': '',
+            'analyse': '',
           },
         ]),
       ).suggest(t, [], today);
@@ -170,7 +170,7 @@ void main() {
             'importance': 'normale',
             'duree_minutes': 60,
             'depend_de': [],
-            'raison': 'x',
+            'analyse': 'x',
           },
         ]),
       ).suggest(t, [], today);
@@ -188,7 +188,7 @@ void main() {
             'importance': imp,
             'duree_minutes': 60,
             'depend_de': [],
-            'raison': 'x',
+            'analyse': 'x',
           },
         ]),
       ).suggest(t, [], today);
@@ -315,7 +315,7 @@ void main() {
           'importance': 'haute',
           'duree_minutes': 30,
           'depend_de': [],
-          'raison': 'ok',
+          'analyse': 'ok',
         },
       ]);
       final c = AiController(

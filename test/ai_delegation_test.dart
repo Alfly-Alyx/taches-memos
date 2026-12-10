@@ -25,7 +25,7 @@ void main() {
           'importance': 'haute',
           'duree_minutes': 20,
           'depend_de': <int>[],
-          'raison': 'Rendez-vous à caler vite.',
+          'analyse': 'Rendez-vous à caler vite.',
         },
       ]);
       final pcAi = AiController(
@@ -78,7 +78,7 @@ void main() {
           'importance': 'basse',
           'duree_minutes': 15,
           'depend_de': <int>[],
-          'raison': 'Rien ne presse.',
+          'analyse': 'Rien ne presse.',
         },
       ]);
       final ai = AiController(
@@ -144,7 +144,7 @@ void main() {
         'importance': 'normale',
         'duree_minutes': 20,
         'depend_de': <int>[],
-        'raison': 'x',
+        'analyse': 'x',
       },
     ]);
     final ai = AiController(
@@ -171,7 +171,7 @@ void main() {
         'importance': 'normale',
         'duree_minutes': 30,
         'depend_de': <int>[],
-        'raison': 'x',
+        'analyse': 'x',
       },
     ])..gate = Completer<void>();
     final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 28));
