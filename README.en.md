@@ -98,7 +98,7 @@ plugged in).
 - The interval adapts: 5 minutes after a change, then 10, 20 and 30 minutes
   while nothing changes (10 to 60 minutes on low battery).
 - Background AI work (automatic prioritization) runs while charging, or in
-  the foreground with at least 40% battery. On-demand AI is always
+  the foreground with at least 20% battery. On-demand AI is always
   available.
 
 ## Sync

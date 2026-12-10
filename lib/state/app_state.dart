@@ -345,6 +345,40 @@ class AppState extends ChangeNotifier {
   /// Supprime un élément. Le résultat permet d'annuler ([undoDelete]).
   Future<DeletedBatch> deleteItem(Item item) => deleteItems([item]);
 
+  /// Scinde [task] en tâches séparées ([titles]) : même liste, même
+  /// échéance et importance, liens repris ; l'original est supprimé (le
+  /// résultat permet d'annuler). Les nouvelles tâches sont ensuite
+  /// analysées par l'IA comme toute nouvelle tâche.
+  Future<(List<Item>, DeletedBatch)> splitIntoTasks(
+    Item task,
+    List<String> titles,
+  ) async {
+    final created = <Item>[];
+    for (final t in titles) {
+      final now = _now();
+      final item =
+          Item(
+              id: _uuid.v4(),
+              kind: ItemKind.task,
+              listId: task.listId,
+              title: t.trim(),
+              createdAt: now,
+              updatedAt: now,
+              updatedBy: deviceId,
+            )
+            ..dueDate = task.dueDate
+            ..importance = task.importance;
+      _items[item.id] = item;
+      await _db.saveItem(item);
+      created.add(item);
+      for (final other in linkedItems(task)) {
+        await link(item, other);
+      }
+    }
+    final batch = await deleteItems([task]);
+    return (created, batch);
+  }
+
   /// Supprime plusieurs éléments d'un coup (sélection multiple).
   Future<DeletedBatch> deleteItems(Iterable<Item> items) async {
     final batch = DeletedBatch._();

@@ -208,11 +208,25 @@ class UpdateSettingsTile extends StatelessWidget {
       subtitle: Text(subtitle),
       trailing: c == null || !c.supported
           ? null
-          : TextButton(
-              key: const ValueKey('update-check'),
-              onPressed: c.status == UpdateStatus.checking ? null : c.check,
-              child: Text(tr('Rechercher')),
-            ),
+          : switch (c.status) {
+              // Une version attend : le bouton installe, comme la carte en
+              // haut de la liste (avant, seul « Rechercher » était proposé).
+              UpdateStatus.available || UpdateStatus.ready => FilledButton(
+                key: const ValueKey('update-settings-install'),
+                onPressed: c.install,
+                child: Text(
+                  c.status == UpdateStatus.ready && c.platform == 'windows'
+                      ? tr('Redémarrer et installer')
+                      : tr('Mettre à jour'),
+                ),
+              ),
+              UpdateStatus.downloading || UpdateStatus.installing => null,
+              _ => TextButton(
+                key: const ValueKey('update-check'),
+                onPressed: c.status == UpdateStatus.checking ? null : c.check,
+                child: Text(tr('Rechercher')),
+              ),
+            },
     );
   }
 }
