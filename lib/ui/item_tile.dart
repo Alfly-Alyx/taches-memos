@@ -13,8 +13,10 @@ import 'theme.dart';
 
 /// Une tâche ou un mémo dans une liste.
 ///
-/// Ligne sans bordure, fond au survol, fond teinté quand l'élément est
-/// ouvert dans le panneau de détail. Sur PC ([hoverActions] à `true`), le
+/// Carte à fond légèrement teinté et coins arrondis, pour voir où chaque
+/// élément commence et finit (demande d'Alyx, 06/12/2026) ; plus foncée au
+/// survol, teintée d'accent quand l'élément est ouvert dans le panneau de
+/// détail. Sur PC ([hoverActions] à `true`), le
 /// menu ⋮ n'apparaît qu'au survol.
 class ItemTile extends StatefulWidget {
   const ItemTile({super.key, required this.item, this.hoverActions = false});
@@ -84,20 +86,20 @@ class _ItemTileState extends State<ItemTile> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 1),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Material(
           color: open
               ? p.accentSoft
               : _hover
-              ? p.hover
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+              ? p.tileHover
+              : p.tile,
+          borderRadius: BorderRadius.circular(10),
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             hoverColor: Colors.transparent,
             onTap: () => openItem(context, item),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 9, 4, 9),
+              padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
