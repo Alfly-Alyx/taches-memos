@@ -82,7 +82,13 @@ void main() {
       expect(c.length, lessThanOrEqualTo(Assistant.detectChunkChars));
     }
     expect(chunks.join('\n'), lines.join('\n'), reason: 'rien de perdu');
-    expect(Assistant.splitForModel('x' * 8000).length, 3);
+    expect(Assistant.splitForModel('x' * 8000).length, 6);
+    for (final c in chunks) {
+      expect(
+        c.split('\n').where((l) => l.trim().isNotEmpty).length,
+        lessThanOrEqualTo(Assistant.detectChunkLines),
+      );
+    }
 
     final engine = FakeEngine([
       for (final _ in chunks)
@@ -235,7 +241,9 @@ void main() {
       final found = await a.detect('blabla', today);
       expect(found.map((c) => c.kind), [ItemKind.task, ItemKind.memo]);
       expect(found.first.listName, 'Travail');
-      expect(found.first.importance, Importance.high);
+      // L'importance n'est plus devinée à l'import : l'IA la propose
+      // ensuite tâche par tâche.
+      expect(found.first.importance, Importance.none);
 
       final t = await s.addItem(ItemKind.task, 'devis paul');
       expect(await a.rephrase(t), 'Envoyer le devis à Paul');

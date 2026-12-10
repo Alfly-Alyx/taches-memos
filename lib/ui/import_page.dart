@@ -32,6 +32,12 @@ class _ImportPageState extends State<ImportPage> {
   bool _busy = false;
   String? _error;
 
+  /// Analyse par l'IA en cours : morceaux traités / total.
+  int _aiDone = 0;
+  int _aiTotal = 0;
+  bool _aiRunning = false;
+  bool _cancel = false;
+
   @override
   void initState() {
     super.initState();
@@ -59,10 +65,28 @@ class _ImportPageState extends State<ImportPage> {
     final ai = AiScope.read(context);
     setState(() {
       _busy = true;
+      _aiRunning = true;
+      _cancel = false;
+      _aiDone = 0;
+      _aiTotal = 0;
       _error = null;
     });
     try {
-      final result = await ai.run((a) => a.detect(_text.text, DateTime.now()));
+      final result = await ai.run(
+        (a) => a.detect(
+          _text.text,
+          DateTime.now(),
+          onProgress: (done, total) {
+            if (mounted) {
+              setState(() {
+                _aiDone = done;
+                _aiTotal = total;
+              });
+            }
+          },
+          cancelled: () => _cancel,
+        ),
+      );
       setState(() {
         _candidates = result;
         _error = result.isEmpty ? 'Aucune tâche ni aucun mémo trouvé.' : null;
@@ -70,7 +94,12 @@ class _ImportPageState extends State<ImportPage> {
     } catch (e) {
       setState(() => _error = '$e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _aiRunning = false;
+        });
+      }
     }
   }
 
@@ -144,9 +173,9 @@ class _ImportPageState extends State<ImportPage> {
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                'Collez des notes, une liste copiée depuis Microsoft To Do, '
-                'ou ouvrez un PDF. Le texte est analysé sur cet appareil ; '
-                'vous vérifiez le résultat avant l\'ajout.',
+                'Collez un texte (notes, e-mail, compte rendu…) ou ouvrez un '
+                'PDF : l\'appli y repère les tâches et les mémos. Vous '
+                'vérifiez la liste avant de l\'ajouter.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),
@@ -190,7 +219,14 @@ class _ImportPageState extends State<ImportPage> {
                     ),
                 ],
               ),
-              if (_busy)
+              if (_busy && _aiRunning)
+                _AiProgress(
+                  done: _aiDone,
+                  total: _aiTotal,
+                  cancelling: _cancel,
+                  onCancel: () => setState(() => _cancel = true),
+                )
+              else if (_busy)
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Center(child: CircularProgressIndicator()),
@@ -346,6 +382,53 @@ class _CandidateTile extends StatelessWidget {
           onChanged();
         }
       },
+    );
+  }
+}
+
+/// Avancement de l'analyse par l'IA, avec un bouton pour l'arrêter.
+class _AiProgress extends StatelessWidget {
+  const _AiProgress({
+    required this.done,
+    required this.total,
+    required this.cancelling,
+    required this.onCancel,
+  });
+
+  final int done;
+  final int total;
+  final bool cancelling;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = cancelling
+        ? 'Arrêt après la partie en cours…'
+        : total == 0
+        ? 'L\'IA lit le texte…'
+        : 'L\'IA lit le texte : partie ${done + 1 > total ? total : done + 1} '
+              'sur $total';
+    return Padding(
+      key: const ValueKey('import-ai-progress'),
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(label)),
+              TextButton(
+                onPressed: cancelling ? null : onCancel,
+                child: const Text('Arrêter'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            value: total == 0 ? null : done / total,
+          ),
+        ],
+      ),
     );
   }
 }

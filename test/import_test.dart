@@ -154,4 +154,70 @@ Le code de la porte est 1234.
       expect(parseImportText('  \n\n ', today), isEmpty);
     });
   });
+
+  group('copie de la fenêtre Microsoft To Do', () {
+    // Texte réel collé par Alyx le 06/12 (vue « Toutes »), avec l'icône
+    // de case copiée comme « K » et les icônes de détails illisibles.
+    const copy =
+        'Toutes dimanche 6 décembre 2026\n'
+        'Tâches\n'
+        'K\n'
+        'Email dprg openia\n'
+        '▯Ma journée · ▯Aujourd\'hui\n'
+        'K Supprimer messages hpp\n'
+        'Achats en ligne\n'
+        'K Acheter objectif FD50mm et 80/85mm\n'
+        'K Acheter chargeur pour bananapi r3\n'
+        'K Trouver sac boulot ‫ט\n'
+        'K peak design v2\n'
+        'K Boitier de conversion signal ethernet a analogique avec 2 prises rj11\n'
+        'Toutes · Aujourd\'hui\n'
+        'CR\n'
+        'K Continuer interface partage\n'
+        'Terminées 2\n'
+        'K Payer la cantine\n';
+
+    test('vues ignorées, case retirée, listes gardées', () {
+      final r = parseImportText(copy, today);
+      expect(r.map((c) => c.title).toList(), [
+        'Email dprg openia',
+        'Supprimer messages hpp',
+        'Acheter objectif FD50mm et 80/85mm',
+        'Acheter chargeur pour bananapi r3',
+        'Trouver sac boulot',
+        'Peak design v2',
+        'Boitier de conversion signal ethernet a analogique avec 2 prises rj11',
+        'Continuer interface partage',
+        'Payer la cantine',
+      ]);
+      expect(r.every((c) => c.kind == ItemKind.task), isTrue);
+      expect(r[0].listName, isNull);
+      expect(r[1].listName, isNull);
+      expect(r[2].listName, 'Achats en ligne');
+      expect(r[6].listName, 'Achats en ligne');
+      expect(r[7].listName, 'CR');
+      expect(r.take(8).every((c) => !c.done), isTrue);
+      expect(r[8].done, isTrue);
+      // « Ma journée · Aujourd'hui » n'est pas une échéance.
+      expect(r.every((c) => c.dueDate == null), isTrue);
+      expect(r.every((c) => c.importance == Importance.none), isTrue);
+      expect(r.every((c) => c.body.isEmpty), isTrue);
+    });
+
+    test('91 tâches : toutes reconnues', () {
+      final b = StringBuffer('Toutes\nTâches\n');
+      for (var i = 1; i <= 91; i++) {
+        b.writeln('K Tâche numéro $i');
+      }
+      expect(parseImportText(b.toString(), today), hasLength(91));
+    });
+
+    test('une liste ordinaire n\'est pas prise pour To Do', () {
+      expect(parseTodoCopy('- Acheter du pain\n- Appeler Paul', today), isNull);
+      expect(
+        parseTodoCopy('A faire\nAppeler Paul\nB12 vitamine', today),
+        isNull,
+      );
+    });
+  });
 }
