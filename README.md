@@ -8,8 +8,8 @@ simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA intégrée*
 externe) et une synchronisation par fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
 > État : étapes 1 à 6 terminées (base, synchronisation SFTP chiffrée,
-> import, IA intégrée sur PC et Android, connecteurs Nextcloud, Google
-> Drive et OneDrive), avec économie d'énergie. Compilé et lancé sur un PC
+> import, IA intégrée sur PC et Android, connecteurs Nextcloud et
+> OneDrive), avec économie d'énergie. Compilé et lancé sur un PC
 > Windows ; IA intégrée pas encore mesurée sur un vrai appareil. Voir la
 > [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
 
@@ -41,8 +41,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
     « Créer une tâche liée / un mémo lié » (l'original reste, lié au nouveau).
   - « Lier à… » pour relier deux éléments existants.
 - **Synchronisation chiffrée** entre le PC et le téléphone, par un stockage
-  distant : SFTP (par exemple un hébergement OVH), Nextcloud, Google Drive
-  ou OneDrive.
+  distant : SFTP (par exemple un hébergement OVH), Nextcloud ou OneDrive.
   Voir [Synchroniser](#synchroniser).
 - **Interface** : inspirée des applis de tâches et de notes les plus
   soignées (Things, Linear, Apple Notes). Sur PC, trois zones : volet de
@@ -181,7 +180,7 @@ lire les données les unes des autres.
 Si le mot de passe du serveur change, utiliser **Modifier le mot de passe**
 sur chaque appareil : la clé est reverrouillée, sans perte de données. Pour
 Nextcloud, utiliser le même mot de passe d'application sur tous ses
-appareils. Google Drive et OneDrive n'ont pas de secret commun aux
+appareils. OneDrive n'a pas de secret commun aux
 appareils : le chiffrement n'y ajoute rien à la protection du compte.
 
 La synchronisation se fait ensuite seule : au démarrage, environ 10 secondes
@@ -203,7 +202,6 @@ change ensuite, la connexion est bloquée par sécurité.
 |---|---|---|
 | SFTP | serveur, utilisateur, mot de passe ou clé, dossier | principal |
 | Nextcloud | adresse (`https://cloud.exemple.fr`), utilisateur, **mot de passe d'application**, dossier | disponible |
-| Google Drive | bouton « Se connecter à Google », dossier | test |
 | OneDrive | bouton « Se connecter à Microsoft », dossier | test |
 
 Dans tous les cas, les données sont chiffrées sur l'appareil avec la phrase
@@ -212,19 +210,16 @@ secrète avant l'envoi.
 - **Nextcloud** : le mot de passe d'application se crée dans Nextcloud,
   Paramètres personnels › Sécurité. Toute adresse WebDAV complète
   (contenant `/remote.php/` ou `/dav`) est aussi acceptée.
-- **Google Drive** : accès limité aux fichiers créés par l'application
-  (dossier `taches-memos` visible dans le Drive).
 - **OneDrive** : accès limité au dossier de l'application
   (« Applications » dans OneDrive).
-- Google Drive, OneDrive et l'import Microsoft To Do demandent un
+- OneDrive et l'import par compte Microsoft To Do demandent un
   **identifiant d'application**, créé une fois par le mainteneur (pas à pas :
   [docs/IDENTIFIANTS-APPLICATION.md](docs/IDENTIFIANTS-APPLICATION.md)). Il
   est fourni à la compilation et n'est pas dans le dépôt :
-  `flutter build windows --dart-define=ONEDRIVE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_SECRET=…`.
-  Sur GitHub, les secrets du même nom sont utilisés par les builds. Sans
-  identifiant, ces deux choix sont grisés. En statut « test » chez Google,
-  seuls les comptes ajoutés comme testeurs peuvent se connecter, et la
-  connexion est à refaire tous les 7 jours.
+  `flutter build windows --dart-define=ONEDRIVE_CLIENT_ID=…`.
+  Sur GitHub, le secret du même nom est utilisé par les builds. Sans
+  identifiant, ces choix sont grisés ; l'import To Do reste possible par
+  copier-coller ou par « Imprimer la liste » en PDF.
 
 ## Installer une version de test
 

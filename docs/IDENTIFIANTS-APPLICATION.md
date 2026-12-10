@@ -1,10 +1,11 @@
-# Identifiants d'application Microsoft et Google
+# Identifiant d'application Microsoft
 
-Google Drive, OneDrive et l'import Microsoft To Do demandent un **identifiant
+OneDrive et l'import par compte Microsoft To Do demandent un **identifiant
 d'application**, créé une seule fois par le mainteneur. Il ne donne accès à
 aucune donnée : chaque utilisateur se connecte ensuite avec son propre compte.
-Ces identifiants ne sont jamais écrits dans le dépôt ; ils sont fournis à la
-compilation par des secrets GitHub.
+Cet identifiant n'est jamais écrit dans le dépôt ; il est fourni à la
+compilation par un secret GitHub. Sans lui, To Do s'importe par « Imprimer la
+liste » en PDF ou par copier-coller. (Google Drive n'est plus proposé.)
 
 ## 1. Microsoft (OneDrive et Microsoft To Do)
 
@@ -27,44 +28,29 @@ compilation par des secrets GitHub.
    déléguées** : `Files.ReadWrite.AppFolder`, `Tasks.Read`, `offline_access`.
 6. Copier l'**ID d'application (client)** (page Vue d'ensemble).
 
-## 2. Google (Google Drive)
-
-1. Ouvrir <https://console.cloud.google.com>, créer un projet
-   `Taches et memos`.
-2. **API et services › Bibliothèque** : activer **Google Drive API**.
-3. **Écran de consentement OAuth** (Google Auth Platform) : type
-   **Externe**, nom `Tâches et mémos`, adresse de contact ; champ d'accès
-   `.../auth/drive.file` (fichiers créés par l'appli seulement) ; puis
-   **Publier l'application** (sinon seuls les « utilisateurs test » peuvent
-   se connecter, et la connexion expire après 7 jours).
-4. **Identifiants › Créer des identifiants › ID client OAuth**, type
-   **Application de bureau**.
-5. Copier l'**ID client** et le **code secret du client** (Google le
-   demande pour les applications de bureau sans le considérer comme secret).
-
-## 3. Secrets GitHub
+## 2. Secret GitHub
 
 Dans <https://github.com/Alfly-Alyx/taches-memos/settings/secrets/actions>,
-**New repository secret** pour chacun :
+**New repository secret** :
 
 | Nom | Valeur |
 |---|---|
 | `ONEDRIVE_CLIENT_ID` | ID d'application Microsoft |
-| `GOOGLE_CLIENT_ID` | ID client Google |
-| `GOOGLE_CLIENT_SECRET` | code secret du client Google |
 
-La compilation des versions (`.github/workflows/build.yml`) les transmet à
-l'appli. Sans eux, les boutons Google Drive, OneDrive et « Importer depuis
-Microsoft To Do » restent grisés avec une explication.
+La compilation des versions (`.github/workflows/build.yml`) le transmet à
+l'appli. Sans lui, OneDrive et la connexion au compte Microsoft restent
+grisés.
 
 ---
 
-# Microsoft and Google app IDs (English)
+# Microsoft app ID (English)
 
-Google Drive, OneDrive and the Microsoft To Do import need an **app ID**,
+OneDrive and the Microsoft To Do account import need an **app ID**,
 created once by the maintainer. It gives no access to any data: each user
-then signs in with their own account. The IDs are never stored in the
-repository; they are passed at build time through GitHub secrets.
+then signs in with their own account. The ID is never stored in the
+repository; it is passed at build time through a GitHub secret. Without it,
+To Do can be imported with "Print list" to PDF or by copy-paste. (Google
+Drive is no longer offered.)
 
 1. **Microsoft** (<https://entra.microsoft.com>): new app registration,
    accounts in any organizational directory and personal Microsoft accounts,
@@ -73,9 +59,4 @@ repository; they are passed at build time through GitHub secrets.
    delegated Microsoft Graph permissions `Files.ReadWrite.AppFolder`,
    `Tasks.Read`, `offline_access`. Copy the Application (client) ID.
    A personal account may first need a free Azure account to get a directory.
-2. **Google** (<https://console.cloud.google.com>): new project, enable the
-   Google Drive API, external OAuth consent screen with the `drive.file`
-   scope, publish it, create an OAuth client ID of type *Desktop app*. Copy
-   the client ID and client secret.
-3. **GitHub secrets**: `ONEDRIVE_CLIENT_ID`, `GOOGLE_CLIENT_ID`,
-   `GOOGLE_CLIENT_SECRET`.
+2. **GitHub secret**: `ONEDRIVE_CLIENT_ID`.

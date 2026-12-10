@@ -69,8 +69,8 @@ void main() {
     expect(find.byKey(const ValueKey('change-password')), findsNothing);
   });
 
-  testWidgets('Nextcloud : champs dédiés ; Google Drive grisé sans '
-      'identifiant d\'application', (tester) async {
+  testWidgets('Nextcloud : champs dédiés ; OneDrive grisé sans '
+      'identifiant d\'application ; Google Drive masqué', (tester) async {
     tester.view.physicalSize = const Size(420, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -87,7 +87,7 @@ void main() {
 
     await tester.tap(find.text('SFTP').first);
     await tester.pumpAndSettle();
-    expect(find.text('Google Drive (non disponible)'), findsOneWidget);
+    expect(find.textContaining('Google Drive'), findsNothing);
     expect(find.text('OneDrive (non disponible)'), findsOneWidget);
     await tester.tap(find.text('Nextcloud (WebDAV)').last);
     await tester.pumpAndSettle();

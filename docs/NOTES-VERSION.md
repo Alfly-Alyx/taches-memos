@@ -46,9 +46,10 @@ tout fonctionne hors ligne : les textes ne quittent jamais l'appareil.
 
 ## Encore en test
 
-- Google Drive, OneDrive et l'import Microsoft To Do : disponibles quand
-  les identifiants d'application sont fournis à la compilation (sinon
-  grisés, avec une explication).
+- OneDrive et l'import par compte Microsoft : grisés tant qu'aucun
+  identifiant d'application Microsoft n'est fourni. To Do s'importe par
+  « Imprimer la liste » en PDF ou par copier-coller.
+- Google Drive n'est plus proposé.
 
 Signaler un problème : onglet « Issues » du dépôt.
 
@@ -99,8 +100,9 @@ texts never leave the device.
 
 ## Still in testing
 
-- Google Drive, OneDrive and the Microsoft To Do import: available when the
-  app IDs are provided at build time (otherwise grayed out, with an
-  explanation).
+- OneDrive and the Microsoft account import: grayed out until a Microsoft
+  app ID is provided. To Do can be imported with "Print list" to PDF or by
+  copy-paste.
+- Google Drive is no longer offered.
 
 Report a problem: the repository's "Issues" tab.

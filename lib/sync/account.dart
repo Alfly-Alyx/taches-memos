@@ -34,8 +34,9 @@ enum ConnectorType {
 
   /// Proposé dans l'écran Compte : seulement les stockages distants. Les
   /// données sont déjà enregistrées sur l'appareil ; le dossier local ne
-  /// sert qu'aux tests automatiques.
-  bool get offered => this != localFolder;
+  /// sert qu'aux tests automatiques. Google Drive n'est plus proposé (décision
+  /// du 10/12/2026) : le code reste, mais le choix est masqué.
+  bool get offered => this != localFolder && this != googleDrive;
 }
 
 enum SftpAuth { password, privateKey }

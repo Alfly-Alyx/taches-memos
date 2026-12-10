@@ -41,7 +41,7 @@ The app follows the system language: **French or English**.
 - **Filter**: keyword (title and text, accents ignored) and importance
   levels.
 - **Encrypted sync** between PC and phone through remote storage: SFTP
-  (for example an OVH hosting), Nextcloud, Google Drive or OneDrive.
+  (for example an OVH hosting), Nextcloud or OneDrive.
 - **Import** (Settings › Import):
   - **"Import from Microsoft To Do"**: signs in to the Microsoft account
     (read only); lists, due dates, steps, notes and completed tasks are
@@ -124,15 +124,14 @@ from someone who has that access.
 |---|---|---|
 | SFTP | server, user, password or key, folder | main |
 | Nextcloud | address, user, **app password**, folder | available |
-| Google Drive | "Sign in to Google" button, folder | testing |
 | OneDrive | "Sign in to Microsoft" button, folder | testing |
 
-Google Drive, OneDrive and the Microsoft To Do import need an **app ID**,
+OneDrive and the Microsoft To Do account import need an **app ID**,
 created once by the maintainer (step by step:
 [docs/IDENTIFIANTS-APPLICATION.md](docs/IDENTIFIANTS-APPLICATION.md)) and
-passed at build time (`--dart-define=ONEDRIVE_CLIENT_ID=…`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; GitHub secrets of the same
-names). Without it, these buttons are grayed out.
+passed at build time (`--dart-define=ONEDRIVE_CLIENT_ID=…`; GitHub secret
+of the same name). Without it, these buttons are grayed out; To Do can
+still be imported by copy-paste or by "Print list" to PDF.
 
 ## Install and updates
 
