@@ -5,6 +5,7 @@ import 'package:taches_memos/ai/ai_controller.dart';
 import 'package:taches_memos/ai/assistant.dart';
 import 'package:taches_memos/energy/energy_monitor.dart';
 import 'package:taches_memos/energy/energy_policy.dart';
+import 'package:taches_memos/energy/foreground_work.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/storage/memory_backend.dart';
 
@@ -12,6 +13,7 @@ import 'ai_test.dart' show FakeEngine;
 import 'sync_test.dart' show Device;
 
 void main() {
+  _holdTests();
   test(
     'le PC calcule les suggestions des tâches créées sur le téléphone',
     () async {
@@ -25,7 +27,7 @@ void main() {
           'importance': 'haute',
           'duree_minutes': 20,
           'depend_de': <int>[],
-          'raison': 'Rendez-vous à caler vite.',
+          'analyse': 'Rendez-vous à caler vite.',
         },
       ]);
       final pcAi = AiController(
@@ -78,7 +80,7 @@ void main() {
           'importance': 'basse',
           'duree_minutes': 15,
           'depend_de': <int>[],
-          'raison': 'Rien ne presse.',
+          'analyse': 'Rien ne presse.',
         },
       ]);
       final ai = AiController(
@@ -144,7 +146,7 @@ void main() {
         'importance': 'normale',
         'duree_minutes': 20,
         'depend_de': <int>[],
-        'raison': 'x',
+        'analyse': 'x',
       },
     ]);
     final ai = AiController(
@@ -171,7 +173,7 @@ void main() {
         'importance': 'normale',
         'duree_minutes': 30,
         'depend_de': <int>[],
-        'raison': 'x',
+        'analyse': 'x',
       },
     ])..gate = Completer<void>();
     final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 28));
@@ -194,4 +196,72 @@ void main() {
     expect(pc.state.itemById(t.id)!.dueDate, '2026-12-18');
     expect(engine.unloads, 1, reason: 'déchargé une fois fini');
   }, timeout: const Timeout(Duration(seconds: 20)));
+}
+
+void _holdTests() {
+  group('service au premier plan (Android)', () {
+    final calls = <String>[];
+    setUp(() {
+      calls.clear();
+      ForegroundWork.reset();
+      ForegroundWork.enabledOverride = true;
+      ForegroundWork.linger = const Duration(milliseconds: 50);
+      ForegroundWork.handler = (m, r) async => calls.add('$m $r');
+    });
+    tearDown(ForegroundWork.reset);
+
+    test('lancé dès que des tâches attendent, appli visible, et gardé '
+        'jusqu\'à la fin de la file, même appli quittée', () async {
+      final pc = await Device.create(MemoryBackend());
+      final engine = FakeEngine([
+        {
+          'analyse': 'x',
+          'echeance': null,
+          'importance': 'normale',
+          'duree_minutes': 20,
+          'depend_de': <int>[],
+        },
+      ])..gate = Completer<void>();
+      final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 60));
+      final ai = AiController(
+        db: pc.db,
+        state: pc.state,
+        energy: energy,
+        engineFactory: (_) => engine,
+      );
+      addTearDown(ai.dispose);
+      await ai.init();
+      await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+      final t = await pc.state.addItem(ItemKind.task, 'Achat croquettes');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(calls, ['debut ia'], reason: 'lancé tout de suite, appli visible');
+
+      // L'utilisateur quitte l'appli avant le début du calcul.
+      energy.debugSet(const EnergyState(foreground: false, batteryLevel: 60));
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(engine.prompts, hasLength(1), reason: 'calcul lancé');
+      expect(calls, ['debut ia'], reason: 'toujours actif');
+
+      engine.gate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(pc.state.itemById(t.id)!.estimateMinutes, 20);
+      expect(calls, ['debut ia', 'fin ia'], reason: 'file vide : arrêté');
+    }, timeout: const Timeout(Duration(seconds: 20)));
+
+    test('pas de service quand l\'IA de fond n\'est pas permise', () async {
+      final pc = await Device.create(MemoryBackend());
+      final ai = AiController(
+        db: pc.db,
+        state: pc.state,
+        energy: EnergyMonitor.fixed(const EnergyState(batteryLevel: 15)),
+        engineFactory: (_) => FakeEngine([]),
+      );
+      addTearDown(ai.dispose);
+      await ai.init();
+      await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+      await pc.state.addItem(ItemKind.task, 'Achat croquettes');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(calls, isEmpty);
+    });
+  });
 }

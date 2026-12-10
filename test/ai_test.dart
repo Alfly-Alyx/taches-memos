@@ -63,6 +63,8 @@ void main() {
         expect(c, contains('lundi 2026-12-14.'));
         expect(c, contains('du 2026-12-14 au 2026-12-20'));
         expect(c, contains('Fin du mois : 2026-12-31.'));
+        expect(c, contains('Dans 2 semaines : 2026-12-21'));
+        expect(c, contains('dans 6 semaines : 2027-01-18.'));
       },
     );
 
@@ -125,7 +127,7 @@ void main() {
           'importance': 'haute',
           'duree_minutes': 90,
           'depend_de': [1, 7],
-          'raison': 'Il faut les pièces avant.',
+          'analyse': 'Il faut les pièces avant.',
         },
       ]);
       final r = await Assistant(engine).suggest(b, s.openTasks, today);
@@ -148,7 +150,7 @@ void main() {
             'importance': 'inconnue',
             'duree_minutes': 100000,
             'depend_de': [],
-            'raison': '',
+            'analyse': '',
           },
         ]),
       ).suggest(t, [], today);
@@ -170,7 +172,7 @@ void main() {
             'importance': 'normale',
             'duree_minutes': 60,
             'depend_de': [],
-            'raison': 'x',
+            'analyse': 'x',
           },
         ]),
       ).suggest(t, [], today);
@@ -188,7 +190,7 @@ void main() {
             'importance': imp,
             'duree_minutes': 60,
             'depend_de': [],
-            'raison': 'x',
+            'analyse': 'x',
           },
         ]),
       ).suggest(t, [], today);
@@ -315,7 +317,7 @@ void main() {
           'importance': 'haute',
           'duree_minutes': 30,
           'depend_de': [],
-          'raison': 'ok',
+          'analyse': 'ok',
         },
       ]);
       final c = AiController(

@@ -49,6 +49,18 @@ class ForegroundWork {
     }
   }
 
+  /// Garde le service actif jusqu'à l'appel de [end] (même raison), par
+  /// exemple tant que des tâches attendent l'IA. À appeler quand l'appli
+  /// est visible : Android refuse de démarrer le service après.
+  static void begin(String reason) {
+    if (_enabled) _begin(reason);
+  }
+
+  /// Fin d'une garde ouverte par [begin].
+  static void end(String reason) {
+    if (_enabled) _end(reason);
+  }
+
   static void _begin(String reason) {
     _count[reason] = (_count[reason] ?? 0) + 1;
     _stopTimers.remove(reason)?.cancel();

@@ -1,7 +1,7 @@
 ; Installateur Windows de « Tâches et mémos » (Inno Setup 6).
 ;
 ;   flutter build windows --release
-;   iscc /DAppVersion=0.2.3 installer\taches-memos.iss
+;   iscc /DAppVersion=0.2.4 installer\taches-memos.iss
 ;
 ; Installation pour tous les utilisateurs dans Program Files (choix d'Alyx,
 ; 06/12/2026) : droits d'administrateur demandés (UAC) à l'installation et
@@ -20,7 +20,7 @@
 ; Langue : celle de Windows (français, sinon anglais).
 
 #ifndef AppVersion
-  #define AppVersion "0.2.3"
+  #define AppVersion "0.2.4"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\build\windows\x64\runner\Release"

@@ -5,6 +5,18 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Correctifs de la 0.2.4
+
+- L'IA juge mieux l'urgence de chaque tâche : elle analyse d'abord ce qui
+  se passe si la tâche attend, puis choisit l'échéance et l'importance. Une
+  tâche sans urgence (rangement, tri, loisir) passe en importance basse et
+  à plus tard ; un cadeau ou une fête est prévu avant la date de
+  l'événement ; les dépendances utiles sont mieux trouvées.
+- Android : quand des tâches attendent l'IA, le service « L'IA locale
+  travaille… » démarre tout de suite. Avant, quitter l'appli avant le début
+  du calcul le laissait sans protection : calcul ralenti écran éteint, et
+  Android pouvait fermer l'appli.
+
 ## Correctifs de la 0.2.3
 
 - Sur batterie, l'IA continue d'analyser les tâches appli quittée ou écran
@@ -84,6 +96,18 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## Fixes in 0.2.4
+
+- The AI judges each task's urgency better: it first works out what happens
+  if the task waits, then picks the due date and importance. A task with no
+  urgency (tidying, sorting, hobbies) gets low importance and a later date;
+  a gift or party is planned before the event; useful dependencies are
+  found more often.
+- Android: when tasks are waiting for the AI, the foreground service (its
+  notification says the AI is working) starts right away. Before, leaving the app before the work began
+  left it unprotected: slower with the screen off, and Android could close
+  the app.
 
 ## Fixes in 0.2.3
 
