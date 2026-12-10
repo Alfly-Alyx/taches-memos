@@ -45,23 +45,17 @@ void main() {
       await pc.sync();
       await Future<void>.delayed(const Duration(seconds: 6));
       expect(engine.prompts, hasLength(1));
-      expect(pcAi.suggestionFor(t.id)?.importance, Importance.high);
-
-      await pc.sync();
-      await phone.sync();
-      final onPhone = phoneAi.suggestionFor(t.id);
-      expect(onPhone, isNotNull, reason: 'reçue par la synchronisation');
-      expect(onPhone!.estimateMinutes, 20);
-      expect(onPhone.reason, 'Rendez-vous à caler vite.');
-
-      // Appliquée sur le téléphone : elle disparaît partout.
-      final task = phone.state.itemById(t.id)!;
-      await phoneAi.applySuggestion(task, onPhone);
-      expect(task.importance, Importance.high);
-      await phone.sync();
-      await pc.sync();
-      expect(pcAi.suggestionFor(t.id), isNull);
+      // L'IA remplit elle-même les champs vides (priorisation seule).
+      expect(pc.state.itemById(t.id)!.importance, Importance.high);
       expect(pc.state.itemById(t.id)!.estimateMinutes, 20);
+      expect(pcAi.suggestionFor(t.id), isNull, reason: 'rien à accepter');
+
+      await pc.sync();
+      await phone.sync();
+      final onPhone = phone.state.itemById(t.id)!;
+      expect(onPhone.importance, Importance.high, reason: 'synchronisé');
+      expect(onPhone.estimateMinutes, 20);
+      expect(phoneAi.suggestionFor(t.id), isNull);
 
       // Pas de nouvelle analyse de la même tâche.
       await Future<void>.delayed(const Duration(seconds: 6));
@@ -71,21 +65,32 @@ void main() {
   );
 
   test(
-    'les tâches antérieures à la mise en service ne sont pas analysées',
+    'les tâches créées avant la mise en service sont aussi analysées',
     () async {
       final pc = await Device.create(MemoryBackend());
-      await pc.state.addItem(ItemKind.task, 'Ancienne tâche');
-      final engine = FakeEngine([]);
+      final old = await pc.state.addItem(ItemKind.task, 'Ancienne tâche');
+      final engine = FakeEngine([
+        {
+          'echeance': null,
+          'importance': 'basse',
+          'duree_minutes': 15,
+          'depend_de': <int>[],
+          'raison': 'Rien ne presse.',
+        },
+      ]);
       final ai = AiController(
         db: pc.db,
         state: pc.state,
         engineFactory: (_) => engine,
       );
       addTearDown(ai.dispose);
+      await ai.init();
       await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
       await pc.state.addItem(ItemKind.memo, 'Un mémo');
       await Future<void>.delayed(const Duration(seconds: 6));
-      expect(engine.prompts, isEmpty);
+      expect(engine.prompts, hasLength(1), reason: 'la tâche, pas le mémo');
+      expect(pc.state.itemById(old.id)!.importance, Importance.low);
+      expect(pc.state.itemById(old.id)!.estimateMinutes, 15);
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );

@@ -5,7 +5,9 @@
 /// toujours des créneaux pour travailler :
 /// - à la demande (bouton) : toujours autorisée ;
 /// - en arrière-plan (suggestions automatiques) : quand l'appareil est en
-///   charge, ou au premier plan avec une batterie suffisante.
+///   charge ; sur PC portable, aussi au premier plan avec une batterie
+///   suffisante. Sur téléphone, un calcul tire environ 2 A (mesure Pixel 8,
+///   10/12/2026) : sur batterie, l'IA n'y travaille qu'à la demande.
 library;
 
 /// État énergétique de l'appareil.
@@ -58,7 +60,15 @@ class EnergyPolicy {
     this.baseSyncInterval = const Duration(minutes: 5),
     this.maxSyncInterval = const Duration(minutes: 30),
     this.lowBatteryMaxSyncInterval = const Duration(minutes: 60),
+    this.backgroundAiOnBattery = true,
   });
+
+  /// Politique d'un téléphone : pas d'IA de fond sur batterie.
+  const EnergyPolicy.phone() : this(backgroundAiOnBattery: false);
+
+  /// IA de fond permise sur batterie (au premier plan, au moins 40 %).
+  /// `false` sur téléphone.
+  final bool backgroundAiOnBattery;
 
   final Duration baseSyncInterval;
   final Duration maxSyncInterval;
@@ -92,10 +102,11 @@ class EnergyPolicy {
   bool onDemandAiAllowed(EnergyState s) => true;
 
   /// IA de fond (suggestions automatiques, analyse des nouvelles tâches) :
-  /// en charge, ou au premier plan avec au moins 40 % de batterie hors mode
-  /// économie.
+  /// en charge ; sur PC, aussi au premier plan avec au moins 40 % de
+  /// batterie hors mode économie.
   bool backgroundAiAllowed(EnergyState s) {
     if (s.charging) return true;
+    if (!backgroundAiOnBattery) return false;
     if (!s.foreground || s.powerSave) return false;
     return s.batteryLevel == null || s.batteryLevel! >= 40;
   }

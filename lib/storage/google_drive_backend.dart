@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -22,7 +25,7 @@ class GoogleDriveBackend implements StorageBackend {
     String remoteDir = 'taches-memos',
     Uri? apiBase,
     HttpClient? client,
-  }) : _api = ApiClient('Google Drive', tokens, client: client),
+  }) : _api = ApiClient(tr('Google Drive'), tokens, client: client),
        _dir = normalizeRemotePath(remoteDir),
        _base = apiBase ?? Uri.parse('https://www.googleapis.com/');
 
@@ -34,7 +37,7 @@ class GoogleDriveBackend implements StorageBackend {
   final Map<String, String> _ids = {'': 'root'};
 
   @override
-  String get displayName => 'Google Drive';
+  String get displayName => tr('Google Drive');
 
   @override
   bool get isExperimental => true;
@@ -57,14 +60,13 @@ class GoogleDriveBackend implements StorageBackend {
       'GET',
       _files('', {
         'q':
-            'name = ${_q(name)} and ${_q(parentId)} in parents and '
-            'trashed = false',
+            'name = ${_q(name)} and ${_q(parentId)} in parents and trashed = false',
         'fields': 'files(id,mimeType)',
         'pageSize': '10',
         'spaces': 'drive',
       }),
     );
-    _api.check(r, 'recherche de $name');
+    _api.check(r, tr('recherche de {name}', {'name': name}));
     final files = (r.json['files'] as List).cast<Map<String, dynamic>>();
     if (files.isEmpty) return null;
     final f = files.first;
@@ -96,7 +98,7 @@ class GoogleDriveBackend implements StorageBackend {
         }),
       ),
     );
-    _api.check(r, 'création du dossier $name');
+    _api.check(r, tr('création du dossier {name}', {'name': name}));
     return _ids[full] = r.json['id'] as String;
   }
 
@@ -131,7 +133,10 @@ class GoogleDriveBackend implements StorageBackend {
         }),
       );
       if (r.status == 404) return;
-      _api.check(r, 'liste de ${rel.isEmpty ? 'l\'espace' : rel}');
+      _api.check(
+        r,
+        rel.isEmpty ? tr('liste de l\'espace') : tr('liste de {v}', {'v': rel}),
+      );
       final j = r.json;
       for (final f in (j['files'] as List).cast<Map<String, dynamic>>()) {
         final name = f['name'] as String;
@@ -163,7 +168,7 @@ class GoogleDriveBackend implements StorageBackend {
       _ids.remove(full);
       return null;
     }
-    _api.check(r, 'lecture de $path');
+    _api.check(r, tr('lecture de {path}', {'path': path}));
     return r.body;
   }
 
@@ -181,7 +186,7 @@ class GoogleDriveBackend implements StorageBackend {
         body: data,
       );
       if (r.status != 404) {
-        _api.check(r, 'écriture de $path');
+        _api.check(r, tr('écriture de {path}', {'path': path}));
         return;
       }
       _ids.remove(full);
@@ -218,7 +223,7 @@ class GoogleDriveBackend implements StorageBackend {
       headers: {'Content-Type': 'multipart/related; boundary=$boundary'},
       body: body.takeBytes(),
     );
-    _api.check(r, 'écriture de $path');
+    _api.check(r, tr('écriture de {path}', {'path': path}));
     _ids[full] = r.json['id'] as String;
   }
 
@@ -229,7 +234,7 @@ class GoogleDriveBackend implements StorageBackend {
     if (id == null) return;
     final r = await _api.send('DELETE', _files('/$id'));
     _ids.remove(full);
-    _api.check(r, 'suppression de $path', ok: [404]);
+    _api.check(r, tr('suppression de {path}', {'path': path}), ok: [404]);
   }
 
   void close() => _api.close();

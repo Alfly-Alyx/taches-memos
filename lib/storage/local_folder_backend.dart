@@ -1,4 +1,7 @@
 import 'dart:io';
+
+import 'package:taches_memos/l10n/tr.dart';
+
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
@@ -15,7 +18,7 @@ class LocalFolderBackend extends StorageBackend {
   final String root;
 
   @override
-  String get displayName => 'Dossier local';
+  String get displayName => tr('Dossier local');
 
   String _abs(String path) =>
       p.joinAll([root, ...normalizeRemotePath(path).split('/')]);
@@ -24,7 +27,9 @@ class LocalFolderBackend extends StorageBackend {
   Future<void> checkConnection() async {
     final dir = Directory(root);
     if (!await dir.exists()) {
-      throw StorageException('Le dossier $root n\'existe pas.');
+      throw StorageException(
+        tr('Le dossier {root} n\'existe pas.', {'root': root}),
+      );
     }
     final probe = File(p.join(root, '.test-ecriture'));
     try {
@@ -32,8 +37,9 @@ class LocalFolderBackend extends StorageBackend {
       await probe.delete();
     } on FileSystemException catch (e) {
       throw StorageException(
-        'Le dossier $root n\'est pas accessible en '
-        'écriture.',
+        tr('Le dossier {root} n\'est pas accessible en écriture.', {
+          'root': root,
+        }),
         e,
       );
     }

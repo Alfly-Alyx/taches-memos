@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/ai_controller.dart';
@@ -13,9 +14,10 @@ void openAiSettings(BuildContext context) {
 
 String formatBytes(int bytes) {
   if (bytes >= 1000 * 1000 * 1000) {
-    return '${(bytes / 1e9).toStringAsFixed(2).replaceAll('.', ',')} Go';
+    final n = (bytes / 1e9).toStringAsFixed(2);
+    return AppLanguage.isEnglish ? '$n GB' : '${n.replaceAll('.', ',')} Go';
   }
-  return '${(bytes / 1e6).round()} Mo';
+  return '${(bytes / 1e6).round()} ${AppLanguage.isEnglish ? 'MB' : 'Mo'}';
 }
 
 String _seconds(Duration d) =>
@@ -56,7 +58,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     try {
       await ai.configure(c, check: false);
     } catch (e) {
-      if (mounted) setState(() => _message = 'Échec : $e');
+      if (mounted) setState(() => _message = tr('Échec : {e}', {'e': e}));
     }
   }
 
@@ -82,7 +84,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
       final b = await ai.benchmark();
       if (mounted) setState(() => _bench = b);
     } catch (e) {
-      if (mounted) setState(() => _message = 'Échec du test : $e');
+      if (mounted) {
+        setState(() => _message = tr('Échec du test : {e}', {'e': e}));
+      }
     } finally {
       if (mounted) setState(() => _testing = false);
     }
@@ -93,7 +97,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     final ai = AiScope.of(context);
     final models = ai.models;
     return Scaffold(
-      appBar: AppBar(title: const Text('IA intégrée')),
+      appBar: AppBar(title: Text(tr('IA intégrée'))),
       body: ListenableBuilder(
         listenable: Listenable.merge([ai, ?models]),
         builder: (context, _) => Center(
@@ -103,13 +107,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
-                  'L\'IA fait partie de l\'application et tourne sur cet '
-                  'appareil : aucune donnée n\'est envoyée en ligne, aucun '
-                  'autre logiciel n\'est nécessaire. Seul le fichier du '
-                  'modèle est téléchargé, une fois. Sans modèle, '
-                  'l\'application utilise des règles simples, et les '
-                  'suggestions calculées par un autre appareil arrivent par '
-                  'la synchronisation.',
+                  tr(
+                    'L\'IA fait partie de l\'application et tourne sur cet appareil : aucune donnée n\'est envoyée en ligne, aucun autre logiciel n\'est nécessaire. Seul le fichier du modèle est téléchargé, une fois. Sans modèle, l\'application utilise des règles simples, et les suggestions calculées par un autre appareil arrivent par la synchronisation.',
+                  ),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 20),
@@ -126,13 +126,15 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                   key: const ValueKey('ai-enabled'),
                   contentPadding: EdgeInsets.zero,
                   value: ai.config.mode == AiMode.embedded,
-                  title: const Text('IA activée'),
+                  title: Text(tr('IA activée')),
                   subtitle: Text(
                     ai.modelAvailable
-                        ? 'Le modèle est chargé à la demande puis libéré '
-                              'quand il ne sert plus.'
-                        : 'Elle se mettra en marche quand le modèle sera '
-                              'téléchargé.',
+                        ? tr(
+                            'Le modèle est chargé à la demande puis libéré quand il ne sert plus.',
+                          )
+                        : tr(
+                            'Elle se mettra en marche quand le modèle sera téléchargé.',
+                          ),
                   ),
                   onChanged: (v) => _set(
                     ai.config.copyWith(
@@ -145,10 +147,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: ai.config.autoSuggest,
-                    title: const Text('Suggestions automatiques'),
-                    subtitle: const Text(
-                      'Pour chaque nouvelle tâche : en charge, ou au premier '
-                      'plan avec au moins 40 % de batterie.',
+                    title: Text(tr('Priorisation automatique')),
+                    subtitle: Text(
+                      tr(
+                        'L\'IA remplit l\'échéance, l\'importance et la durée laissées vides, ce qui classe la liste. Quand l\'appareil est en charge ; sur PC, aussi au premier plan avec au moins 40 % de batterie.',
+                      ),
                     ),
                     onChanged: (v) => _set(ai.config.copyWith(autoSuggest: v)),
                   ),
@@ -156,10 +159,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                 TextField(
                   controller: _threads,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Fils de calcul (vide : automatique)',
-                    helperText:
-                        'Automatique : un par cœur physique du processeur.',
+                  decoration: InputDecoration(
+                    labelText: tr('Fils de calcul (vide : automatique)'),
+                    helperText: tr(
+                      'Automatique : un par cœur physique du processeur.',
+                    ),
                     border: OutlineInputBorder(),
                   ),
                   onSubmitted: (v) => _set(
@@ -171,7 +175,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     icon: const Icon(Icons.folder_open_outlined, size: 18),
-                    label: const Text('Utiliser un autre fichier de modèle…'),
+                    label: Text(tr('Utiliser un autre fichier de modèle…')),
                     onPressed: _pickModel,
                   ),
                 ),
@@ -184,7 +188,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.speed_rounded),
-                  label: Text(_testing ? 'Test en cours…' : 'Tester l\'IA'),
+                  label: Text(
+                    _testing ? tr('Test en cours…') : tr('Tester l\'IA'),
+                  ),
                   onPressed:
                       _testing ||
                           ai.config.mode != AiMode.embedded ||
@@ -227,26 +233,32 @@ class ModelCard extends StatelessWidget {
     final m = models;
     final size = formatBytes(m.expectedBytes);
     final (String title, String detail) = switch (m.status) {
-      ModelStatus.ready => ('Modèle prêt', '${m.spec.label} · $size'),
+      ModelStatus.ready => (tr('Modèle prêt'), '${m.spec.label} · $size'),
       ModelStatus.downloading => (
-        'Préparation de l\'IA',
-        'Téléchargement du modèle : ${formatBytes(m.received)} sur $size '
-            '(${(m.progress * 100).floor()} %)',
+        tr('Préparation de l\'IA'),
+        tr('Téléchargement du modèle : {v} sur {size} ({v2} %)', {
+          'v': formatBytes(m.received),
+          'size': size,
+          'v2': (m.progress * 100).floor(),
+        }),
       ),
       ModelStatus.verifying => (
-        'Préparation de l\'IA',
-        'Vérification du fichier ($size)',
+        tr('Préparation de l\'IA'),
+        tr('Vérification du fichier ({size})', {'size': size}),
       ),
       ModelStatus.paused => (
-        'Téléchargement du modèle en pause',
-        '${formatBytes(m.received)} sur $size · '
-            '${(m.progress * 100).floor()} %',
+        tr('Téléchargement du modèle en pause'),
+        tr('{received} sur {size} · {pct} %', {
+          'received': formatBytes(m.received),
+          'size': size,
+          'pct': (m.progress * 100).floor(),
+        }),
       ),
       ModelStatus.absent => (
-        'Modèle d\'IA non téléchargé',
+        tr('Modèle d\'IA non téléchargé'),
         '${m.spec.label} · $size',
       ),
-      ModelStatus.failed => ('Téléchargement impossible', size),
+      ModelStatus.failed => (tr('Téléchargement impossible'), size),
     };
     final showBar =
         m.status == ModelStatus.downloading ||
@@ -255,20 +267,20 @@ class ModelCard extends StatelessWidget {
     final action = switch (m.status) {
       ModelStatus.downloading => TextButton(
         onPressed: m.pause,
-        child: const Text('Pause'),
+        child: Text(tr('Pause')),
       ),
       ModelStatus.paused || ModelStatus.failed => TextButton(
         onPressed: m.download,
-        child: const Text('Reprendre'),
+        child: Text(tr('Reprendre')),
       ),
       ModelStatus.absent => TextButton(
         onPressed: m.download,
-        child: const Text('Télécharger'),
+        child: Text(tr('Télécharger')),
       ),
       ModelStatus.ready when !compact => TextButton(
         style: TextButton.styleFrom(foregroundColor: p.danger),
         onPressed: () => _confirmDelete(context),
-        child: const Text('Supprimer'),
+        child: Text(tr('Supprimer')),
       ),
       _ => null,
     };
@@ -347,19 +359,21 @@ class ModelCard extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Supprimer le modèle ?'),
+        title: Text(tr('Supprimer le modèle ?')),
         content: Text(
-          'Libère ${formatBytes(models.expectedBytes)}. L\'IA ne fonctionnera '
-          'plus sur cet appareil jusqu\'au prochain téléchargement.',
+          tr(
+            'Libère {v}. L\'IA ne fonctionnera plus sur cet appareil jusqu\'au prochain téléchargement.',
+            {'v': formatBytes(models.expectedBytes)},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Supprimer'),
+            child: Text(tr('Supprimer')),
           ),
         ],
       ),
@@ -381,12 +395,12 @@ class _ManualModel extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            'Fichier utilisé à la place : $path',
+            tr('Fichier utilisé à la place : {path}', {'path': path}),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: p.muted),
           ),
         ),
-        TextButton(onPressed: onReset, child: const Text('Revenir au modèle')),
+        TextButton(onPressed: onReset, child: Text(tr('Revenir au modèle'))),
       ],
     );
   }
@@ -404,26 +418,33 @@ class _BenchmarkView extends StatelessWidget {
     final s = b.stats;
     final rows = <(String, String)>[
       (
-        'Chargement du modèle',
-        b.loadTime == Duration.zero ? 'déjà en mémoire' : _seconds(b.loadTime),
+        tr('Chargement du modèle'),
+        b.loadTime == Duration.zero
+            ? tr('déjà en mémoire')
+            : _seconds(b.loadTime),
       ),
-      ('Réponse complète', _seconds(b.answerTime)),
+      (tr('Réponse complète'), _seconds(b.answerTime)),
       if (s != null) ...[
         (
-          'Vitesse d\'écriture',
-          '${_rate(s.tokensPerSecond)} jetons/s '
-              '(≈ ${_rate(s.tokensPerSecond * 0.75)} mots/s)',
+          tr('Vitesse d\'écriture'),
+          tr('{rate} jetons/s (≈ {words} mots/s)', {
+            'rate': _rate(s.tokensPerSecond),
+            'words': _rate(s.tokensPerSecond * 0.75),
+          }),
         ),
         (
-          'Lecture de la demande',
-          '${s.promptTokens} jetons en ${_seconds(Duration(milliseconds: s.promptMs))} '
-              '(${_rate(s.promptTokensPerSecond)} jetons/s)',
+          tr('Lecture de la demande'),
+          tr('{promptTokens} jetons en {v} ({v2} jetons/s)', {
+            'promptTokens': s.promptTokens,
+            'v': _seconds(Duration(milliseconds: s.promptMs)),
+            'v2': _rate(s.promptTokensPerSecond),
+          }),
         ),
-        ('Jetons écrits', '${s.generatedTokens}'),
+        (tr('Jetons écrits'), '${s.generatedTokens}'),
       ],
-      ('Mémoire de l\'application', formatBytes(b.memoryBytes)),
-      ('Fils de calcul', '${b.threads}'),
-      if (b.llamaVersion != null) ('Moteur', 'llama.cpp ${b.llamaVersion}'),
+      (tr('Mémoire de l\'application'), formatBytes(b.memoryBytes)),
+      (tr('Fils de calcul'), '${b.threads}'),
+      if (b.llamaVersion != null) (tr('Moteur'), 'llama.cpp ${b.llamaVersion}'),
     ];
     return Container(
       key: const ValueKey('ai-bench'),
@@ -459,7 +480,7 @@ class _BenchmarkView extends StatelessWidget {
           if (b.answer.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              'Réponse du modèle : ${b.answer}',
+              tr('Réponse du modèle : {answer}', {'answer': b.answer}),
               style: theme.textTheme.bodySmall?.copyWith(color: p.muted),
             ),
           ],
