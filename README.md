@@ -148,8 +148,8 @@ modèle, téléchargé s'il manque).
   30 minutes tant que rien ne change. Sur batterie faible (moins de 20 %) ou
   en mode économie, il démarre à 10 minutes et monte jusqu'à 60 minutes.
 - L'IA garde des créneaux : à la demande, elle est toujours disponible ; le
-  travail de fond (suggestions automatiques) tourne en charge, ou au
-  premier plan avec au moins 20 % de batterie. Le modèle est déchargé de la
+  travail de fond (suggestions automatiques) tourne en charge, ou sur batterie à
+  partir de 20 %, même écran verrouillé. Le modèle est déchargé de la
   mémoire après 2 minutes d'inactivité sur batterie, 15 minutes sur secteur.
 
 ## Synchroniser

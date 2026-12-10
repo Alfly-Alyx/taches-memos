@@ -5,7 +5,8 @@
 /// toujours des créneaux pour travailler :
 /// - à la demande (bouton) : toujours autorisée ;
 /// - en arrière-plan (suggestions automatiques) : quand l'appareil est en
-///   charge, ou au premier plan hors batterie faible. Sur téléphone, un
+///   charge, ou sur batterie à partir de 20 % hors mode économie, même
+///   appli quittée ou écran verrouillé (service au premier plan). Sur téléphone, un
 ///   calcul tire environ 2 A, soit ~1 % de batterie par tâche (mesure
 ///   Pixel 8, 10/12/2026) : chaque tâche n'est analysée qu'une fois.
 library;
@@ -94,12 +95,12 @@ class EnergyPolicy {
   bool onDemandAiAllowed(EnergyState s) => true;
 
   /// IA de fond (suggestions automatiques, analyse des nouvelles tâches) :
-  /// en charge, ou au premier plan avec au moins 20 % de batterie hors
-  /// mode économie (Alyx, 10/12/2026 : l'IA doit travailler aussi sur
-  /// batterie).
+  /// en charge, ou avec au moins 20 % de batterie hors mode économie,
+  /// au premier plan ou non (Alyx, 10/12/2026 : l'IA doit travailler sur
+  /// batterie et continuer écran verrouillé).
   bool backgroundAiAllowed(EnergyState s) {
     if (s.charging) return true;
-    if (!s.foreground || s.powerSave) return false;
+    if (s.powerSave) return false;
     return s.batteryLevel == null || s.batteryLevel! >= 20;
   }
 

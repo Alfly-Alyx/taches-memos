@@ -97,8 +97,8 @@ plugged in).
   background, it sends its last changes, then stops.
 - The interval adapts: 5 minutes after a change, then 10, 20 and 30 minutes
   while nothing changes (10 to 60 minutes on low battery).
-- Background AI work (automatic prioritization) runs while charging, or in
-  the foreground with at least 20% battery. On-demand AI is always
+- Background AI work (automatic prioritization) runs while charging, or
+  on battery from 20%, even with the screen locked. On-demand AI is always
   available.
 
 ## Sync

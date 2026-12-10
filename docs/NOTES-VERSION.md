@@ -5,6 +5,11 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Correctifs de la 0.2.3
+
+- Sur batterie, l'IA continue d'analyser les tâches appli quittée ou écran
+  verrouillé (à partir de 20 %, hors mode économie).
+
 ## Correctifs de la 0.2.2
 
 - Quitter l'appli pendant que l'IA analyse une tâche ne jette plus le
@@ -16,7 +21,7 @@ encore en développement. Gardez une copie de ce qui est important.
 
 - Paramètres › Mises à jour : bouton « Mettre à jour » quand une version
   attend.
-- L'IA travaille aussi sur batterie (au premier plan, à partir de 20 %).
+- L'IA travaille aussi sur batterie (à partir de 20 %).
 - L'IA propose elle-même l'échéance, même sans date dans le texte, et
   pose elle-même les dépendances.
 - « Scinder en plusieurs tâches (IA) » : une tâche devient plusieurs tâches
@@ -80,6 +85,11 @@ Signaler un problème : onglet « Issues » du dépôt.
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
 
+## Fixes in 0.2.3
+
+- On battery, the AI keeps analyzing tasks after leaving the app or with the
+  screen locked (from 20%, not in battery saver).
+
 ## Fixes in 0.2.2
 
 - Leaving the app while the AI analyzes a task no longer throws the work
@@ -90,7 +100,7 @@ Keep a copy of anything important.
 ## Fixes in 0.2.1
 
 - Settings › Updates: "Update" button when a new version is waiting.
-- The AI also works on battery (in the foreground, from 20%).
+- The AI also works on battery (from 20%).
 - The AI picks the due date itself, even without a date in the text, and
   sets dependencies itself.
 - "Split into several tasks (AI)": one task becomes several separate tasks
