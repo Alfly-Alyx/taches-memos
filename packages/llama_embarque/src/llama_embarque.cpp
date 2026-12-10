@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "ggml-cpu.h"
 #include "llama.h"
 
 #ifndef LE_LLAMA_CPP_VERSION
@@ -66,6 +67,9 @@ struct le_moteur {
   llama_context* contexte = nullptr;
   const llama_vocab* vocab = nullptr;
   llama_batch_ext* lot = nullptr;
+  // Fils de calcul en priorité basse : l'ordinateur reste fluide pendant
+  // que l'IA travaille (demande d'Alyx, 06/12/2026).
+  ggml_threadpool* fils = nullptr;
   std::string gabarit;
   int32_t taille_lot = 512;
   std::mutex occupe;
@@ -116,6 +120,13 @@ le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
   auto* m = new le_moteur();
   m->modele = modele;
   m->contexte = contexte;
+  {
+    ggml_threadpool_params parametres = ggml_threadpool_params_default(
+        fils > 0 ? fils : static_cast<int>(pc.n_threads));
+    parametres.prio = GGML_SCHED_PRIO_LOW;
+    m->fils = ggml_threadpool_new(&parametres);
+    if (m->fils != nullptr) llama_attach_threadpool(contexte, m->fils, m->fils);
+  }
   m->vocab = llama_model_get_vocab(modele);
   m->taille_lot = static_cast<int32_t>(llama_n_batch(contexte));
   m->lot = llama_batch_ext_init(contexte);
@@ -317,7 +328,11 @@ void le_decharger(le_moteur* m) {
   {
     std::lock_guard<std::mutex> verrou(m->occupe);
     if (m->lot != nullptr) llama_batch_ext_free(m->lot);
-    if (m->contexte != nullptr) llama_free(m->contexte);
+    if (m->contexte != nullptr) {
+      if (m->fils != nullptr) llama_detach_threadpool(m->contexte);
+      llama_free(m->contexte);
+    }
+    if (m->fils != nullptr) ggml_threadpool_free(m->fils);
     if (m->modele != nullptr) llama_model_free(m->modele);
   }
   delete m;

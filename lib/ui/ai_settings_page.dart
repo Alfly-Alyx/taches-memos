@@ -145,10 +145,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: ai.config.autoSuggest,
-                    title: const Text('Suggestions automatiques'),
+                    title: const Text('Priorisation automatique'),
                     subtitle: const Text(
-                      'Pour chaque nouvelle tâche : en charge, ou au premier '
-                      'plan avec au moins 40 % de batterie.',
+                      'L\'IA remplit l\'échéance, l\'importance et la durée '
+                      'laissées vides, ce qui classe la liste. En charge, ou '
+                      'au premier plan avec au moins 40 % de batterie.',
                     ),
                     onChanged: (v) => _set(ai.config.copyWith(autoSuggest: v)),
                   ),

@@ -343,15 +343,15 @@ ImportCandidate parseTaskHints(String title, DateTime today) =>
 /// (zone privée Unicode), marques de sens d'écriture, caractères de
 /// contrôle.
 final _junkChars = RegExp(
-  r'[\u0000-\u0008\u000b\u000c\u000e-\u001f​-‏‪-‮'
-  r'⁠-⁩﻿�-▯]',
+  r'[\u0000-\u0008\u000b\u000c\u000e-\u001f\u200b-\u200f\u202a-\u202e'
+  r'\u2060-\u2069\ufeff\ufffd\ue000-\uf8ff\u25af]',
   unicode: true,
 );
 
 /// Une marque de sens d'écriture suivie d'un seul signe en fin de ligne :
-/// icône copiée comme une lettre étrangère (ex. « ‫ט »).
+/// icône copiée comme une lettre étrangère (ex. « \u202b + ט »).
 final _trailingIcon = RegExp(
-  r'\s*[‎‏‪-‮⁦-⁩]+\S{0,2}\s*$',
+  r'\s*[\u200e\u200f\u202a-\u202e\u2066-\u2069]+\S{0,2}\s*$',
   unicode: true,
 );
 

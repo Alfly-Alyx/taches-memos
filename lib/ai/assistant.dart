@@ -206,7 +206,7 @@ ${list.isEmpty ? '(aucune)' : list}
 Propose :
 - echeance : AAAA-MM-JJ seulement si le titre ou la note donne une date ou un jour (convertis-le avec les dates ci-dessus ; « avant jeudi » = ce jeudi), ou aujourd'hui si c'est très urgent ; sinon null (n'invente pas de date). Jamais une date passée ;
 - importance : haute si urgent (fuite, panne, pénalité, obligation avec date proche), basse si rien ne presse (loisir, « un jour »), sinon normale ;
-- duree_minutes : temps de travail estimé, entre 5 et 480 ;
+- duree_minutes : temps de travail réel estimé pour CETTE tâche, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; comparer et acheter un objet en ligne 30 à 45 ; faire les courses 60 ; un rendez-vous avec trajet 90 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
 - depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci (ex. commander les pièces avant de réparer) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune ;
 - raison : une phrase courte.''';
     final raw = await e.complete(
