@@ -501,4 +501,8 @@ const Map<String, String> enStrings = {
       '“{title}” is replaced by these separate tasks, in the same list.',
   'Créer {length} tâches': 'Create {length} tasks',
   'Tâche scindée en {length} tâches': 'Task split into {length} tasks',
+  'Rang {r} sur {n} dans le classement de l\'IA.':
+      'Ranked {r} of {n} by the AI.',
+  'Planifiée par l\'IA en comparant aux autres tâches.':
+      'Planned by the AI by comparing with your other tasks.',
 };

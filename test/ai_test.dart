@@ -50,6 +50,21 @@ class FakeEngine implements AiEngine {
 
 final today = DateTime(2026, 12, 1);
 
+/// Réponse de planification (priorisation) pour une seule tâche, à partir
+/// des champs d'une réponse de suggestion.
+Map<String, Object?> plan(Map<String, Object?> t) => {
+  'ordre': [1],
+  'taches': [
+    {
+      'n': 1,
+      'echeance': t['echeance'],
+      'importance': t['importance'],
+      'duree_minutes': t['duree_minutes'],
+      'depend_de': t['depend_de'],
+    },
+  ],
+};
+
 void main() {
   group('repères de dates', () {
     test(
@@ -310,13 +325,13 @@ void main() {
       final (state, _) = await newApp();
       final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 15));
       final engine = FakeEngine([
-        {
+        plan({
           'echeance': null,
           'importance': 'haute',
           'duree_minutes': 30,
           'depend_de': [],
           'raison': 'ok',
-        },
+        }),
       ]);
       final c = AiController(
         db: (await newDb()),

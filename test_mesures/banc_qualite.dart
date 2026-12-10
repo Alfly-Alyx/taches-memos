@@ -79,11 +79,21 @@ bool _contient(String texte, List<String> mots) {
 
 final _t0 = DateTime(2026, 12, 7).millisecondsSinceEpoch;
 
-Item _tache(String id, String titre, {String note = ''}) => Item(
+Item _tache(
+  String id,
+  String titre, {
+  String note = '',
+  String? echeance,
+  Importance importance = Importance.none,
+  int? minutes,
+}) => Item(
   id: id,
   kind: ItemKind.task,
   title: titre,
   body: note,
+  dueDate: echeance,
+  importance: importance,
+  estimateMinutes: minutes,
   createdAt: _t0,
   updatedAt: _t0,
   updatedBy: 'banc',
@@ -514,6 +524,205 @@ final _casSuggestion = <Cas>[
   ),
 ];
 
+// ----------------------------------------------------------- Priorisation
+
+/// Planifie [taches] ensemble (comparaison), avec [autres] déjà planifiées.
+Cas _priorisation(
+  String id,
+  String consigne,
+  List<Item> taches,
+  List<Item> autres,
+  List<Verif> Function(Map<String, TaskSuggestion> s) verifier,
+) => Cas(id, 'Priorisation', consigne, (a) async {
+  final l = await a.prioritize(taches, [...taches, ...autres], jourDuBanc);
+  final parId = {
+    for (final t in [...taches, ...autres]) t.id: t,
+  };
+  final s = {for (var i = 0; i < taches.length; i++) taches[i].id: l[i]};
+  final rep = [
+    for (var i = 0; i < taches.length; i++)
+      '« ${taches[i].title} » : échéance ${l[i].dueDate ?? '—'}, '
+          '${l[i].importance == null ? '—' : _imp(l[i].importance!)}, '
+          '${l[i].estimateMinutes ?? '—'} min'
+          '${l[i].dependsOn.isEmpty ? '' : ', dépend de ${l[i].dependsOn.map((d) => '« ${parId[d]?.title ?? d} »').join(', ')}'}'
+          ' — ${l[i].reason}',
+  ].join('\n');
+  return (rep, verifier(s));
+});
+
+/// Au plus [max] tâches le même jour.
+bool _etale(Iterable<TaskSuggestion> l, int max) {
+  final parJour = <String, int>{};
+  for (final s in l) {
+    final d = s.dueDate;
+    if (d != null) parJour[d] = (parJour[d] ?? 0) + 1;
+  }
+  return parJour.values.every((n) => n <= max);
+}
+
+final _casPriorisation = <Cas>[
+  _priorisation(
+    'PR1',
+    'Six tâches variées, sans date, à classer entre elles',
+    [
+      _tache('pr1a', 'Trier les vieilles photos de vacances'),
+      _tache('pr1b', 'achat croquettes'),
+      _tache('pr1c', 'Appeler le plombier', note: 'Fuite sous l\'évier.'),
+      _tache('pr1d', 'mise à jour logiciels'),
+      _tache('pr1e', 'Payer les impôts avant le 15'),
+      _tache('pr1f', 'secret santa'),
+    ],
+    [],
+    (s) {
+      final photos = s['pr1a']!, croq = s['pr1b']!, plomb = s['pr1c']!;
+      final maj = s['pr1d']!, impots = s['pr1e']!, santa = s['pr1f']!;
+      final dates = s.values.map((x) => x.dueDate).whereType<String>();
+      return [
+        Verif(
+          'plombier : haute, aujourd\'hui ou demain',
+          plomb.importance == Importance.high &&
+              _entre(plomb.dueDate, '2026-12-07', '2026-12-08'),
+        ),
+        Verif(
+          'impôts : au plus tard le 15/12, pas basse',
+          _entre(impots.dueDate, '2026-12-07', '2026-12-15') &&
+              impots.importance != Importance.low,
+        ),
+        Verif(
+          'photos : basse, pas avant le 21/12',
+          photos.importance == Importance.low &&
+              (photos.dueDate == null ||
+                  photos.dueDate!.compareTo('2026-12-21') >= 0),
+        ),
+        Verif(
+          'croquettes : dans la semaine (08-13/12), pas haute',
+          _entre(croq.dueDate, '2026-12-08', '2026-12-13') &&
+              croq.importance != Importance.high,
+        ),
+        Verif(
+          'secret santa : avant Noël (08-24/12)',
+          _entre(santa.dueDate, '2026-12-08', '2026-12-24'),
+        ),
+        Verif(
+          'mise à jour logiciels : pas avant le 14/12, pas haute',
+          maj.dueDate != null &&
+              maj.dueDate!.compareTo('2026-12-14') >= 0 &&
+              maj.importance != Importance.high,
+        ),
+        Verif('au moins 4 échéances différentes', dates.toSet().length >= 4),
+        Verif('pas plus de 2 tâches le même jour', _etale(s.values, 2)),
+        Verif(
+          'au moins 2 importances différentes',
+          s.values.map((x) => x.importance).toSet().length >= 2,
+        ),
+      ];
+    },
+  ),
+  _priorisation(
+    'PR2',
+    'Nouvelle tâche ajoutée à une liste déjà planifiée',
+    [_tache('pr2', 'achat croquettes')],
+    [
+      _tache(
+        'pr2a',
+        'Prendre rendez-vous chez le dentiste',
+        echeance: '2026-12-08',
+        importance: Importance.normal,
+        minutes: 10,
+      ),
+      _tache(
+        'pr2b',
+        'Payer la facture d\'électricité',
+        echeance: '2026-12-08',
+        importance: Importance.high,
+        minutes: 10,
+      ),
+      _tache(
+        'pr2c',
+        'Emmener la voiture au garage',
+        echeance: '2026-12-09',
+        importance: Importance.normal,
+        minutes: 90,
+      ),
+      _tache(
+        'pr2d',
+        'secret santa',
+        echeance: '2026-12-18',
+        importance: Importance.normal,
+      ),
+      _tache(
+        'pr2e',
+        'mise à jour logiciels',
+        echeance: '2026-12-21',
+        importance: Importance.low,
+      ),
+    ],
+    (s) {
+      final c = s['pr2']!;
+      return [
+        Verif(
+          'dans la semaine (08-13/12)',
+          _entre(c.dueDate, '2026-12-08', '2026-12-13'),
+        ),
+        Verif('pas haute', c.importance != Importance.high),
+        Verif(
+          'durée ≤ 45 min',
+          c.estimateMinutes != null && c.estimateMinutes! <= 45,
+        ),
+        Verif('aucune dépendance', c.dependsOn.isEmpty),
+      ];
+    },
+  ),
+  _priorisation(
+    'PR3',
+    'Dépendance entre tâches planifiées ensemble',
+    [
+      _tache('pr3a', 'Réparer la porte du garage'),
+      _tache('pr3b', 'Acheter du pain'),
+      _tache('pr3c', 'Commander les pièces pour la porte du garage'),
+    ],
+    [_tache('pr3d', 'Appeler maman')],
+    (s) {
+      final porte = s['pr3a']!, pain = s['pr3b']!, pieces = s['pr3c']!;
+      return [
+        Verif(
+          'la porte dépend des pièces (et de rien d\'autre)',
+          porte.dependsOn.length == 1 && porte.dependsOn.single == 'pr3c',
+        ),
+        Verif(
+          'les pièces passent avant la porte',
+          pieces.dueDate != null &&
+              porte.dueDate != null &&
+              pieces.dueDate!.compareTo(porte.dueDate!) <= 0,
+        ),
+        Verif('le pain ne dépend de rien', pain.dependsOn.isEmpty),
+        Verif(
+          'le pain : dans la semaine, ≤ 30 min',
+          _entre(pain.dueDate, '2026-12-07', '2026-12-13') &&
+              pain.estimateMinutes != null &&
+              pain.estimateMinutes! <= 30,
+        ),
+      ];
+    },
+  ),
+  _priorisation(
+    'PR4',
+    'Tâche seule, sans urgence ni date (comme S4)',
+    [_tache('pr4', 'Trier les vieilles photos de vacances')],
+    [],
+    (s) {
+      final p = s['pr4']!;
+      return [
+        Verif('importance basse', p.importance == Importance.low),
+        Verif(
+          'échéance lointaine (≥ 21/12)',
+          p.dueDate == null || p.dueDate!.compareTo('2026-12-21') >= 0,
+        ),
+      ];
+    },
+  ),
+];
+
 // ------------------------------------------------------------ Reformuler
 
 Cas _reformulation(
@@ -637,6 +846,7 @@ final _casScission = <Cas>[
 final casDuBanc = <Cas>[
   ..._casDetection,
   ..._casSuggestion,
+  ..._casPriorisation,
   ..._casReformulation,
   ..._casScission,
 ];

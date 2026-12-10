@@ -81,6 +81,16 @@ const _choix = String.fromEnvironment('BANC_MODELES');
 const _garder = bool.fromEnvironment('BANC_GARDER');
 const _refaire = bool.fromEnvironment('BANC_REFAIRE');
 
+/// Catégories à jouer, séparées par des virgules (ex. « Suggestion,Priorisation ») ;
+/// vide = toutes.
+const _categories = String.fromEnvironment('BANC_CATEGORIES');
+
+List<Cas>? get _casChoisis => _categories.isEmpty
+    ? null
+    : casDuBanc
+          .where((c) => _categories.split(',').contains(c.categorie))
+          .toList();
+
 final _hub = Uri.parse('https://huggingface.co');
 
 Future<Object?> _json(HttpClient c, Uri u) async {
@@ -219,6 +229,7 @@ Future<Map<String, Object?>> _passer(
     final sw = Stopwatch()..start();
     final res = await jouerBanc(
       a,
+      cas: _casChoisis,
       jetons: () => engine.lastStats?.generatedTokens,
       apres: (r) {
         final s = engine.lastStats;
