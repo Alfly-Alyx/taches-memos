@@ -25,8 +25,14 @@ void main() {
         libraryPath: env['LLAMA_EMBARQUE_LIB'],
       );
       await engine.check();
+      final cats = env['BANC_CATEGORIES'];
       final res = await jouerBanc(
         Assistant(engine),
+        cas: cats == null || cats.isEmpty
+            ? null
+            : casDuBanc
+                  .where((c) => cats.split(',').contains(c.categorie))
+                  .toList(),
         jetons: () => engine.lastStats?.generatedTokens,
         apres: (r) {
           // ignore: avoid_print
