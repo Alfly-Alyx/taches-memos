@@ -29,7 +29,6 @@ void main() {
     });
     final engine = FakeEngine([
       {
-        'ordre': [2, 3, 1],
         // Réponses dans le désordre : retrouvées par leur numéro.
         'taches': [
           {
@@ -68,7 +67,6 @@ void main() {
     expect(r[0].estimateMinutes, 120);
     expect(r[1].dueDate, '2026-12-07');
     expect(r[1].importance, Importance.high);
-    expect(r[1].reason, contains('1'));
     expect(r[2].dueDate, '2026-12-12');
     expect(r[2].dependsOn, [pieces.id]);
     expect(r.every((x) => x.byAi), isTrue);
@@ -83,7 +81,6 @@ void main() {
       await s.updateItem(b, (i) => i.importance = Importance.high);
       final engine = FakeEngine([
         {
-          'ordre': [1, 2],
           'taches': [
             {
               'n': 1,
@@ -114,7 +111,6 @@ void main() {
     String d(int days) => toIsoDate(DateTime.now().add(Duration(days: days)));
     final engine = FakeEngine([
       {
-        'ordre': [2, 1, 3],
         'taches': [
           for (final (n, due, imp) in [
             (1, d(4), 'normale'),

@@ -53,7 +53,6 @@ final today = DateTime(2026, 12, 1);
 /// Réponse de planification (priorisation) pour une seule tâche, à partir
 /// des champs d'une réponse de suggestion.
 Map<String, Object?> plan(Map<String, Object?> t) => {
-  'ordre': [1],
   'taches': [
     {
       'n': 1,

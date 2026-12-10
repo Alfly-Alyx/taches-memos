@@ -270,12 +270,6 @@ Propose :
   static Map<String, Object?> _prioritizeSchema(int n) => {
     'type': 'object',
     'properties': {
-      'ordre': {
-        'type': 'array',
-        'items': {'type': 'integer', 'minimum': 1, 'maximum': n},
-        'minItems': n,
-        'maxItems': n,
-      },
       'taches': {
         'type': 'array',
         'minItems': n,
@@ -309,7 +303,7 @@ Propose :
         },
       },
     },
-    'required': ['ordre', 'taches'],
+    'required': ['taches'],
   };
 
   static String _impWord(Importance i) => switch (i) {
@@ -319,14 +313,16 @@ Propose :
     Importance.none => 'aucune',
   };
 
-  /// Planifie plusieurs tâches en les comparant entre elles et aux tâches
-  /// déjà planifiées ([others]) : le modèle les classe, puis propose
+  /// Planifie plusieurs tâches en une seule demande, en les montrant avec
+  /// les tâches déjà planifiées ([others]) pour que le modèle compare :
   /// échéance, importance, durée et dépendances de chacune.
   ///
-  /// Tâche par tâche, le modèle donnait la même réponse à toutes les tâches
-  /// sans date (« cette semaine, normale », banc du 10/12/2026) ; la
-  /// comparaison l'oblige à échelonner. Renvoie une suggestion par tâche de
-  /// [tasks], dans le même ordre (au plus [prioritizeBatch] tâches).
+  /// Une demande pour 6 tâches prend environ la moitié du temps de 6
+  /// demandes (banc du Latitude, 10/12/2026). Un classement explicite
+  /// demandé d'abord au modèle était recopié dans l'ordre de la liste et
+  /// faussait les dates (57 % au banc) : il n'est plus demandé. Renvoie une
+  /// suggestion par tâche de [tasks], dans le même ordre (au plus
+  /// [prioritizeBatch] tâches).
   Future<List<TaskSuggestion>> prioritize(
     List<Item> tasks,
     List<Item> others,
@@ -391,14 +387,12 @@ Tâches à planifier (numéros 1 à $n) :
 $list
 Autres tâches de la personne, pour comparer :
 ${ctx.isEmpty ? '(aucune)\n' : ctx}
-Compare les tâches à planifier entre elles et avec les autres, comme une personne organisée qui planifie ses prochaines semaines.
-- ordre : les numéros 1 à $n, de la tâche la plus prioritaire à la moins prioritaire (urgence, conséquences d'un retard, date limite) ;
-- taches : pour chaque tâche à planifier, dans l'ordre des numéros 1 à $n :
-  - n : son numéro ;
-  - echeance : AAAA-MM-JJ. Si le titre ou la note donne une date, un jour ou un événement, respecte-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; Noël = le 25 décembre). Sinon, échelonne selon l'ordre : aujourd'hui ou demain seulement si c'est vraiment urgent ; les courses et petites choses du quotidien dans les jours qui viennent ; ce qui peut attendre dans 2 à 6 semaines. Ne mets pas toutes les tâches le même jour. Jamais une date passée ;
-  - importance : haute seulement si c'est urgent ou si un retard a des conséquences sérieuses (fuite, panne, pénalité, date limite proche) ; basse si cela peut attendre sans conséquence (loisir, rangement, « un jour ») ; normale sinon. Toutes les tâches n'ont pas la même importance ;
-  - duree_minutes : temps de travail réel estimé, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; payer une facture en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; comparer et acheter un objet en ligne 30 à 45 ; faire les courses 60 ; un rendez-vous avec trajet 90 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; bricolage 240 ou plus. Ne mets pas 30 par défaut ;
-  - depend_de : numéros (de toute la liste) des tâches qui doivent vraiment être terminées avant celle-ci (ex. commander les pièces avant de réparer) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune.''';
+Pour chaque tâche à planifier, dans l'ordre des numéros 1 à $n, propose :
+- n : son numéro ;
+- echeance : AAAA-MM-JJ, toujours. Si le titre ou la note donne une date, un jour ou un événement, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; Noël = le 25 décembre). Sinon, choisis la date à laquelle il est raisonnable de l'avoir faite, en comparant avec les autres tâches : aujourd'hui ou demain seulement si c'est très urgent ; dans la semaine si c'est important ou rapide ; dans 2 à 4 semaines si rien ne presse. Évite de mettre plusieurs tâches le même jour. Jamais une date passée ;
+- importance : haute si urgent (fuite, panne, pénalité, obligation avec date proche), basse si rien ne presse (loisir, rangement, « un jour »), sinon normale ;
+- duree_minutes : temps de travail réel estimé pour CETTE tâche, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; comparer et acheter un objet en ligne 30 à 45 ; faire les courses 60 ; un rendez-vous avec trajet 90 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
+- depend_de : numéros (de toute la liste) des tâches qui doivent vraiment être terminées avant celle-ci (ex. commander les pièces avant de réparer) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune.''';
     final raw = await e.complete(
       system: _system,
       user: prompt,
@@ -407,13 +401,6 @@ Compare les tâches à planifier entre elles et avec les autres, comme une perso
     );
     final j = _decode(raw);
 
-    // Rang de chaque tâche (0 = la plus prioritaire).
-    final rank = <int, int>{};
-    for (final v in (j['ordre'] as List? ?? const [])) {
-      if (v is int && v >= 1 && v <= n && !rank.containsKey(v - 1)) {
-        rank[v - 1] = rank.length;
-      }
-    }
     // Réponse de chaque tâche : par son numéro s'il est valable et unique,
     // sinon par sa position.
     final rows = (j['taches'] as List? ?? const [])
@@ -467,7 +454,6 @@ Compare les tâches à planifier entre elles et avec les autres, comme une perso
           deps.add(all[d - 1].id);
         }
       }
-      final pos = rank[i];
       out.add(
         TaskSuggestion(
           dueDate: task.dueDate == null ? due : null,
@@ -476,12 +462,7 @@ Compare les tâches à planifier entre elles et avec les autres, comme une perso
               ? (rules.estimateMinutes ?? minutes)
               : null,
           dependsOn: deps.toList(),
-          reason: n > 1 && pos != null
-              ? tr('Rang {r} sur {n} dans le classement de l\'IA.', {
-                  'r': pos + 1,
-                  'n': n,
-                })
-              : tr('Planifiée par l\'IA en comparant aux autres tâches.'),
+          reason: tr('Planifiée par l\'IA en comparant aux autres tâches.'),
           byAi: true,
         ),
       );
