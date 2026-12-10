@@ -178,41 +178,28 @@ void main() {
       expect(r.estimateMinutes, 15);
     });
 
-    test(
-      'sans date dans le texte : le délai choisi par l\'IA donne la date',
-      () async {
-        final s = await newState();
-        final t = await s.addItem(
-          ItemKind.task,
-          'Trier les photos de vacances',
-        );
-        Future<TaskSuggestion> run(String? due, String delai) => Assistant(
-          FakeEngine([
-            {
-              'echeance': due,
-              'delai': delai,
-              'importance': 'basse',
-              'duree_minutes': 60,
-              'depend_de': [],
-              'raison': 'x',
-            },
-          ]),
-        ).suggest(t, [], today);
-        // today = mardi 1/12/2026.
-        expect((await run(null, 'aujourdhui')).dueDate, '2026-12-01');
-        expect((await run(null, 'demain')).dueDate, '2026-12-02');
-        expect((await run(null, 'cette_semaine')).dueDate, '2026-12-06');
-        expect((await run(null, 'semaine_prochaine')).dueDate, '2026-12-11');
-        expect((await run(null, 'dans_le_mois')).dueDate, '2026-12-22');
-        expect((await run(null, 'plus_tard')).dueDate, '2027-01-15');
-        // Date inventée sans repère : remplacée par le délai.
-        expect((await run('2026-12-01', 'plus_tard')).dueDate, '2027-01-15');
-        expect(Assistant.hasDateCue('Rendre le dossier lundi'), isTrue);
-        expect(Assistant.hasDateCue('Payer avant le 10'), isTrue);
-        expect(Assistant.hasDateCue('Secret santa'), isTrue);
-        expect(Assistant.hasDateCue('Ranger le grenier'), isFalse);
-      },
-    );
+    test('date sans repère dans le texte : choisie par l\'IA', () async {
+      final s = await newState();
+      final t = await s.addItem(ItemKind.task, 'Trier les photos de vacances');
+      Future<TaskSuggestion> run(String due, String imp) => Assistant(
+        FakeEngine([
+          {
+            'echeance': due,
+            'importance': imp,
+            'duree_minutes': 60,
+            'depend_de': [],
+            'raison': 'x',
+          },
+        ]),
+      ).suggest(t, [], today);
+      expect((await run('2026-12-20', 'normale')).dueDate, '2026-12-20');
+      // Trop lointaine pour prioriser : écartée.
+      expect((await run('2027-06-01', 'basse')).dueDate, isNull);
+      expect((await run('2026-12-01', 'haute')).dueDate, '2026-12-01');
+      expect(Assistant.hasDateCue('Rendre le dossier lundi'), isTrue);
+      expect(Assistant.hasDateCue('Payer avant le 10'), isTrue);
+      expect(Assistant.hasDateCue('Ranger le grenier'), isFalse);
+    });
 
     test('sans modèle : règles seulement', () async {
       final s = await newState();

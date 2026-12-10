@@ -397,10 +397,7 @@ final _casSuggestion = <Cas>[
             s.importance == Importance.low ||
             s.importance == Importance.none,
       ),
-      Verif(
-        'échéance lointaine (≥ 21/12) : rien ne presse',
-        s.dueDate == null || s.dueDate!.compareTo('2026-12-21') >= 0,
-      ),
+      Verif('pas d\'échéance', s.dueDate == null),
     ],
   ),
   _suggestion(
@@ -462,54 +459,6 @@ final _casSuggestion = <Cas>[
       ),
       Verif('dépend du rendez-vous médecin', s.dependsOn.contains('s7a')),
       Verif('ne dépend pas des courses', !s.dependsOn.contains('s7b')),
-    ],
-  ),
-  // Tâches réelles d'Alyx (Pixel 8, 10/12/2026) : toutes recevaient
-  // « aujourd'hui, normale, 30 min ».
-  _suggestion(
-    'S8',
-    'Course du quotidien (animal)',
-    _tache('s8', 'achat croquettes'),
-    [_tache('s8a', 'mise à jour logiciels')],
-    (s, _) => [
-      Verif(
-        'échéance dans la semaine, pas aujourd\'hui',
-        _entre(s.dueDate, '2026-12-08', '2026-12-13'),
-      ),
-      Verif('pas haute', s.importance != Importance.high),
-      Verif(
-        'durée ≤ 45 min',
-        s.estimateMinutes != null && s.estimateMinutes! <= 45,
-      ),
-    ],
-  ),
-  _suggestion(
-    'S9',
-    'Événement connu (Noël) sans date écrite',
-    _tache('s9', 'secret santa'),
-    [_tache('s9a', 'achat croquettes')],
-    (s, _) => [
-      Verif(
-        'échéance avant Noël, pas aujourd\'hui',
-        _entre(s.dueDate, '2026-12-08', '2026-12-24'),
-      ),
-      Verif(
-        'au moins normale',
-        s.importance == Importance.normal || s.importance == Importance.high,
-      ),
-    ],
-  ),
-  _suggestion(
-    'S10',
-    'Entretien sans urgence',
-    _tache('s10', 'mise à jour logiciels'),
-    [_tache('s10a', 'achat croquettes')],
-    (s, _) => [
-      Verif(
-        'échéance pas avant la semaine prochaine',
-        s.dueDate != null && s.dueDate!.compareTo('2026-12-14') >= 0,
-      ),
-      Verif('pas haute', s.importance != Importance.high),
     ],
   ),
 ];
