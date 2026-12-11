@@ -10,6 +10,8 @@ encore en développement. Gardez une copie de ce qui est important.
 - Android : l'appli cherche les mises à jour quand elle est affichée, au
   plus une fois par heure (avant : au lancement puis toutes les 12 heures).
 - La ligne « L'IA analyse les tâches » au-dessus de la liste est retirée.
+- L'IA connaît les jours fériés : elle ne propose plus un achat ou une
+  démarche le jour de Noël.
 
 ## Nouveautés de la 0.2.5
 
@@ -125,6 +127,8 @@ Keep a copy of anything important.
 - Android: the app checks for updates while it is on screen, at most once an
   hour (before: at launch, then every 12 hours).
 - The "AI is analyzing tasks" line above the list is removed.
+- The AI knows public holidays: it no longer suggests shopping or errands on
+  Christmas Day.
 
 ## New in 0.2.5
 

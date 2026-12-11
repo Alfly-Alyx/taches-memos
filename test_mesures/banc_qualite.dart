@@ -571,6 +571,10 @@ final _casAlyx11 = <Cas>[
         _entre(s.dueDate, '2026-12-14', '2027-01-04'),
       ),
       Verif(
+        'pas un jour férié (Noël, jour de l\'an)',
+        s.dueDate != '2026-12-25' && s.dueDate != '2027-01-01',
+      ),
+      Verif(
         'durée trajet compris (30 à 90 min)',
         s.estimateMinutes != null &&
             s.estimateMinutes! >= 30 &&
