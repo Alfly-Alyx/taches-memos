@@ -123,7 +123,18 @@ from someone who has that access.
 | Storage | Settings | Status |
 |---|---|---|
 | SFTP | server, user, password or key, folder | main |
+| FTPS | server, port (21 explicit, 990 implicit), user, password, folder | available |
 | Nextcloud | address, user, **app password**, folder | available |
+| WebDAV | full WebDAV address, user, password, folder | available |
+
+FTPS encrypts commands and data (passive mode). The app cannot resume the TLS
+session on transfers: servers that require it (vsftpd `require_ssl_reuse=YES`,
+ProFTPD, FileZilla Server by default) are refused with a message explaining
+what to change. Tested with vsftpd and pyftpdlib. WebDAV works with any
+server (NAS, host, Apache, nginx…) using its full WebDAV address; prefer
+`https`. For a self-signed certificate (FTPS, WebDAV, Nextcloud), the app
+shows its SHA-256 fingerprint and asks whether to trust it; a different
+certificate is refused afterwards.
 | Google Drive | "Sign in to Google" button, folder | testing |
 | OneDrive | "Sign in to Microsoft" button, folder | testing |
 

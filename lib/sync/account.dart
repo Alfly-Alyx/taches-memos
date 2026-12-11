@@ -9,8 +9,10 @@ import '../storage/oauth.dart';
 /// Types de stockage.
 enum ConnectorType {
   sftp('SFTP'),
+  ftps('FTPS'),
   localFolder('Dossier local'),
   nextcloud('Nextcloud (WebDAV)'),
+  webdav('WebDAV'),
   googleDrive('Google Drive', experimental: true),
   oneDrive('OneDrive', experimental: true);
 
@@ -55,9 +57,14 @@ class AccountConfig {
     this.hostKeyFingerprint,
     this.spaceId,
     this.pseudo = '',
+    this.implicitTls = false,
   });
 
   final ConnectorType type;
+
+  /// FTPS : TLS dès la connexion (« implicite », port 990 en général) au
+  /// lieu de la commande AUTH TLS sur le port 21 (« explicite »).
+  final bool implicitTls;
 
   /// Pseudo de la personne : plusieurs personnes (une famille) peuvent
   /// partager le même serveur, chacune avec son espace dans
@@ -72,6 +79,9 @@ class AccountConfig {
 
   /// Adresse du serveur Nextcloud / WebDAV.
   final String serverUrl;
+
+  /// Empreinte de la clé du serveur SFTP, ou du certificat TLS auto-signé
+  /// accepté par l'utilisateur (FTPS, WebDAV, Nextcloud).
   final String? hostKeyFingerprint;
   final String? spaceId;
 
@@ -81,16 +91,15 @@ class AccountConfig {
 
   String get _storageSummary => switch (type) {
     ConnectorType.sftp => 'SFTP · $username@$host:$remoteDir',
+    ConnectorType.ftps => 'FTPS · $username@$host:$remoteDir',
+    ConnectorType.webdav =>
+      'WebDAV · $username@${_urlHost(serverUrl)}/$remoteDir',
     ConnectorType.localFolder => tr('Dossier local · {localDir}', {
       'localDir': localDir,
     }),
     ConnectorType.nextcloud => tr('Nextcloud · {username}@{v}/{remoteDir}', {
       'username': username,
-      'v':
-          Uri.tryParse(
-            serverUrl.contains('://') ? serverUrl : 'https://$serverUrl',
-          )?.host ??
-          serverUrl,
+      'v': _urlHost(serverUrl),
       'remoteDir': remoteDir,
     }),
     ConnectorType.googleDrive => tr('Google Drive · {remoteDir}', {
@@ -98,6 +107,9 @@ class AccountConfig {
     }),
     ConnectorType.oneDrive => 'OneDrive · Applications/…/$remoteDir',
   };
+
+  static String _urlHost(String url) =>
+      Uri.tryParse(url.contains('://') ? url : 'https://$url')?.host ?? url;
 
   AccountConfig copyWith({String? hostKeyFingerprint, String? spaceId}) =>
       AccountConfig(
@@ -112,6 +124,7 @@ class AccountConfig {
         hostKeyFingerprint: hostKeyFingerprint ?? this.hostKeyFingerprint,
         spaceId: spaceId ?? this.spaceId,
         pseudo: pseudo,
+        implicitTls: implicitTls,
       );
 
   Map<String, Object?> toJson() => {
@@ -126,6 +139,7 @@ class AccountConfig {
     'host_key_fingerprint': hostKeyFingerprint,
     'space_id': spaceId,
     'pseudo': pseudo,
+    if (implicitTls) 'implicit_tls': true,
   };
 
   factory AccountConfig.fromJson(Map<String, dynamic> j) => AccountConfig(
@@ -140,6 +154,7 @@ class AccountConfig {
     hostKeyFingerprint: j['host_key_fingerprint'] as String?,
     spaceId: j['space_id'] as String?,
     pseudo: j['pseudo'] as String? ?? '',
+    implicitTls: j['implicit_tls'] as bool? ?? false,
   );
 
   String encode() => jsonEncode(toJson());
@@ -148,7 +163,7 @@ class AccountConfig {
       AccountConfig.fromJson(jsonDecode(s) as Map<String, dynamic>);
 }
 
-/// Secrets d'un compte : mot de passe (SFTP, Nextcloud), clé privée SFTP,
+/// Secrets d'un compte : mot de passe (SFTP, FTPS, WebDAV), clé privée SFTP,
 /// jeton durable (Google Drive, OneDrive).
 class AccountSecrets {
   const AccountSecrets({
@@ -175,6 +190,8 @@ String accessSecret(AccountConfig c, AccountSecrets s) => switch (c.type) {
         ? 'sftp-cle\n${(s.privateKey ?? '').replaceAll('\r\n', '\n').trim()}'
         : 'sftp-mdp\n${s.password ?? ''}',
   ConnectorType.nextcloud => 'nextcloud\n${s.password ?? ''}',
+  ConnectorType.webdav => 'webdav\n${s.password ?? ''}',
+  ConnectorType.ftps => 'ftps\n${s.password ?? ''}',
   ConnectorType.googleDrive ||
   ConnectorType.oneDrive ||
   ConnectorType.localFolder => 'sans-secret\n${c.type.name}',

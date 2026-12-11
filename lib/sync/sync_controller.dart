@@ -10,6 +10,7 @@ import '../data/database.dart';
 import '../energy/energy_monitor.dart';
 import '../energy/energy_policy.dart';
 import '../state/app_state.dart';
+import '../storage/ftps_backend.dart';
 import '../storage/google_drive_backend.dart';
 import '../storage/local_folder_backend.dart';
 import '../storage/oauth.dart';
@@ -137,6 +138,8 @@ class SyncController extends ChangeNotifier {
         await b.close();
       case WebDavBackend b:
         b.close();
+      case FtpsBackend b:
+        await b.close();
       case OneDriveBackend b:
         b.close();
       case GoogleDriveBackend b:
@@ -177,13 +180,26 @@ class SyncController extends ChangeNotifier {
         ),
         onNewHostKey: onNewHostKey,
       ),
+      ConnectorType.ftps => FtpsBackend(
+        FtpsSettings(
+          host: c.host,
+          port: c.port,
+          username: c.username,
+          password: s.password ?? '',
+          remoteDir: c.remoteDir,
+          implicitTls: c.implicitTls,
+          trustedCertificate: c.hostKeyFingerprint,
+        ),
+      ),
       ConnectorType.localFolder => LocalFolderBackend(c.localDir),
-      ConnectorType.nextcloud => WebDavBackend(
+      ConnectorType.nextcloud || ConnectorType.webdav => WebDavBackend(
         WebDavSettings(
           serverUrl: c.serverUrl,
           username: c.username,
           password: s.password ?? '',
           remoteDir: c.remoteDir,
+          nextcloud: c.type == ConnectorType.nextcloud,
+          trustedCertificate: c.hostKeyFingerprint,
         ),
       ),
       ConnectorType.oneDrive => OneDriveBackend(

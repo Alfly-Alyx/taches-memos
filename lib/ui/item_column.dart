@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import '../ai/model_manager.dart';
+import 'ai_progress.dart';
 import 'ai_scope.dart';
 import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
@@ -101,8 +102,9 @@ class ItemColumn extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
               child: FilterBar(kind: kind),
             ),
-          const UpdateBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
+          if (isTask)
+            const AiProgressBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
             child: SelectionBar(kind: kind),
@@ -125,7 +127,16 @@ class ItemColumn extends StatelessWidget {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                child: _AddField(kind: kind),
+                // Mise à jour disponible : juste au-dessus du champ
+                // d'ajout, là où le regard se pose (Alyx, 11/12/2026).
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const UpdateBanner(padding: EdgeInsets.only(bottom: 10)),
+                    _AddField(kind: kind),
+                  ],
+                ),
               ),
             ),
           ),
@@ -224,19 +235,28 @@ class ItemColumn extends StatelessWidget {
         SliverToBoxAdapter(
           child: centered(
             padding: EdgeInsets.zero,
-            const UpdateBanner(padding: EdgeInsets.fromLTRB(48, 20, 40, 0)),
+            const _ModelBanner(padding: EdgeInsets.fromLTRB(48, 20, 40, 0)),
+          ),
+        ),
+        if (isTask)
+          SliverToBoxAdapter(
+            child: centered(
+              padding: EdgeInsets.zero,
+              const AiProgressBanner(
+                padding: EdgeInsets.fromLTRB(48, 18, 40, 0),
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: centered(
+            padding: const EdgeInsets.fromLTRB(48, 18, 40, 0),
+            FilterBar(kind: kind),
           ),
         ),
         SliverToBoxAdapter(
           child: centered(
             padding: EdgeInsets.zero,
-            const _ModelBanner(padding: EdgeInsets.fromLTRB(48, 20, 40, 0)),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: centered(
-            padding: const EdgeInsets.fromLTRB(48, 18, 40, 0),
-            FilterBar(kind: kind),
+            const UpdateBanner(padding: EdgeInsets.fromLTRB(48, 18, 40, 0)),
           ),
         ),
         SliverToBoxAdapter(

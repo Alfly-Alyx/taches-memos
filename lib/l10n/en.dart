@@ -501,4 +501,54 @@ const Map<String, String> enStrings = {
       '“{title}” is replaced by these separate tasks, in the same list.',
   'Créer {length} tâches': 'Create {length} tasks',
   'Tâche scindée en {length} tâches': 'Task split into {length} tasks',
+  '1 tâche en attente': '1 task waiting',
+  '{v} tâches en attente': '{v} tasks waiting',
+  "Analyse par l'IA en pause : économiseur de batterie actif":
+      'AI analysis paused: battery saver is on',
+  "Analyse par l'IA en pause : batterie sous 20 %":
+      'AI analysis paused: battery below 20%',
+  "L'IA n'a pas pu analyser une tâche : nouvel essai plus tard":
+      'The AI could not analyze a task: it will try again later',
+  "L'IA analyse les tâches : {done} sur {total}":
+      'The AI is analyzing tasks: {done} of {total}',
+  "Reste moins d'une minute": 'Less than a minute left',
+  'Reste environ {v} min': 'About {v} min left',
+  'FTPS': 'FTPS',
+  'WebDAV': 'WebDAV',
+  'Certificat accepté (empreinte SHA-256)':
+      'Accepted certificate (SHA-256 fingerprint)',
+  'Certificat non reconnu': 'Unrecognized certificate',
+  "Le certificat de {host} n'est pas signé par une autorité reconnue. C'est normal pour un serveur personnel (NAS, certificat auto-signé). Vérifiez que l'empreinte ci-dessous est bien celle de votre serveur avant de continuer.": 'The certificate of {host} is not signed by a recognized authority. This is normal for a personal server (NAS, self-signed certificate). Check that the fingerprint below is really your server\'s before continuing.',
+  'Faire confiance': 'Trust',
+  'Explicite (port 21)': 'Explicit (port 21)',
+  'Implicite (port 990)': 'Implicit (port 990)',
+  'Explicite (AUTH TLS) est le plus courant. OVH Perso ne propose pas FTPS : utilisez SFTP.': 'Explicit (AUTH TLS) is the most common. OVH Perso does not offer FTPS: use SFTP.',
+  'Mot de passe FTP': 'FTP password',
+  'Le même sur tous vos appareils : il verrouille aussi la clé de chiffrement.':
+      'The same on all your devices: it also locks the encryption key.',
+  'Adresse WebDAV': 'WebDAV address',
+  'Adresse WebDAV complète, donnée par votre hébergeur ou votre NAS. En http, le mot de passe circule en clair : préférez https.': 'Full WebDAV address, given by your host or your NAS. Over http, the password travels in clear text: prefer https.',
+  "Relatif à l'adresse WebDAV ; créé s'il n'existe pas.":
+      "Relative to the WebDAV address; created if it doesn't exist.",
+  'Connexion au serveur perdue.': 'Connection to the server lost.',
+  'Le serveur refuse la connexion : {v}':
+      'The server refuses the connection: {v}',
+  'Le serveur ne propose pas FTPS (AUTH TLS refusé : {v}). Essayez le mode implicite (port 990), ou SFTP.': 'The server does not offer FTPS (AUTH TLS refused: {v}). Try implicit mode (port 990), or SFTP.',
+  'Identifiant ou mot de passe refusé.': 'User name or password refused.',
+  'Connexion refusée par le serveur : {v}': 'Login refused by the server: {v}',
+  'Le serveur refuse de chiffrer les transferts (PROT P : {v}).':
+      'The server refuses to encrypt transfers (PROT P: {v}).',
+  'Connexion de données impossible ({host}:{port}). Un pare-feu bloque peut-être le mode passif.': 'Data connection failed ({host}:{port}). A firewall may be blocking passive mode.',
+  "Le serveur FTPS exige la reprise de la session TLS sur les transferts, ce que l'application ne sait pas faire. Désactivez cette exigence sur le serveur (vsftpd : require_ssl_reuse=NO ; ProFTPD : TLSOptions NoSessionReuseRequired ; FileZilla Server : décocher la reprise de session), ou utilisez SFTP ou WebDAV.": 'The FTPS server requires TLS session resumption on transfers, which the app cannot do. Turn this requirement off on the server (vsftpd: require_ssl_reuse=NO; ProFTPD: TLSOptions NoSessionReuseRequired; FileZilla Server: uncheck session resumption), or use SFTP or WebDAV.',
+  'Le serveur refuse le mode passif : {v}':
+      'The server refuses passive mode: {v}',
+  "Le fichier d'essai n'a pas pu être relu sur le serveur.":
+      'The test file could not be read back from the server.',
+  'Réponse inattendue du serveur : {v}': 'Unexpected server response: {v}',
+  "Le certificat de {host} n'est pas reconnu par le système (certificat auto-signé ?). Empreinte SHA-256 : {fp}": 'The certificate of {host} is not recognized by the system (self-signed certificate?). SHA-256 fingerprint: {fp}',
+  "Le certificat de {host} a changé depuis la connexion de cet appareil. Si ce changement est prévu, déconnectez puis reconnectez le compte.": 'The certificate of {host} has changed since this device connected. If this change is expected, disconnect and reconnect the account.',
+  'Transfert incomplet ({p} : {v} octets reçus sur {n}).':
+      'Incomplete transfer ({p}: {v} bytes received out of {n}).',
+  'Envoi incomplet de {p} ({v} octets reçus sur {n}).':
+      'Incomplete upload of {p} ({v} bytes received out of {n}).',
 };

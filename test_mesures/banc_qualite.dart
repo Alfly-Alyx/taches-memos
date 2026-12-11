@@ -522,6 +522,98 @@ final _casSuggestion = <Cas>[
       Verif('pas haute', s.importance != Importance.high),
     ],
   ),
+  // Tâches réelles d'Alyx (Pixel 8, 0.2.4, 11/12/2026). Le téléphone a
+  // proposé : dentiste 1 h 30 (compris comme y aller), pelle 15 min,
+  // parc 15 min normale, mamie 1 h, tout en « normale ». Durées attendues
+  // = temps total, trajet compris.
+  ..._casAlyx11,
+];
+
+final _tachesAlyx11 = [
+  _tache('a1', 'achat croquette'),
+  _tache('a2', 'rdv dentiste'),
+  _tache('a3', 'revoir mamie'),
+  _tache('a4', 'aller au parc'),
+  _tache('a5', 'achat pelle'),
+];
+
+List<Item> _autresAlyx11(String id) =>
+    _tachesAlyx11.where((t) => t.id != id).toList();
+
+Item _alyx11(String id) => _tachesAlyx11.firstWhere((t) => t.id == id);
+
+final _casAlyx11 = <Cas>[
+  _suggestion(
+    'S11',
+    '« rdv dentiste » sans date = prendre rendez-vous',
+    _alyx11('a2'),
+    _autresAlyx11('a2'),
+    (s, _) => [
+      Verif(
+        'échéance dans la semaine',
+        _entre(s.dueDate, '2026-12-07', '2026-12-13'),
+      ),
+      Verif(
+        'durée d\'un appel (≤ 20 min), pas le rendez-vous lui-même',
+        s.estimateMinutes != null && s.estimateMinutes! <= 20,
+      ),
+      Verif('pas haute', s.importance != Importance.high),
+    ],
+  ),
+  _suggestion(
+    'S12',
+    'Achat d\'un outil sans urgence (magasin spécialisé)',
+    _alyx11('a5'),
+    _autresAlyx11('a5'),
+    (s, _) => [
+      Verif(
+        'échéance dans 1 à 4 semaines',
+        _entre(s.dueDate, '2026-12-14', '2027-01-04'),
+      ),
+      Verif(
+        'durée trajet compris (30 à 90 min)',
+        s.estimateMinutes != null &&
+            s.estimateMinutes! >= 30 &&
+            s.estimateMinutes! <= 90,
+      ),
+      Verif('pas haute', s.importance != Importance.high),
+    ],
+  ),
+  _suggestion(
+    'S13',
+    'Sortie de loisir sans date',
+    _alyx11('a4'),
+    _autresAlyx11('a4'),
+    (s, _) => [
+      Verif(
+        'importance basse ou aucune',
+        s.importance == null ||
+            s.importance == Importance.low ||
+            s.importance == Importance.none,
+      ),
+      Verif(
+        'durée d\'une sortie (≥ 45 min)',
+        s.estimateMinutes != null && s.estimateMinutes! >= 45,
+      ),
+    ],
+  ),
+  _suggestion(
+    'S14',
+    'Visite à un proche',
+    _alyx11('a3'),
+    _autresAlyx11('a3'),
+    (s, _) => [
+      Verif(
+        'durée d\'une visite (≥ 90 min)',
+        s.estimateMinutes != null && s.estimateMinutes! >= 90,
+      ),
+      Verif(
+        'échéance dans les 3 semaines, pas aujourd\'hui',
+        _entre(s.dueDate, '2026-12-08', '2026-12-28'),
+      ),
+      Verif('aucune dépendance', s.dependsOn.isEmpty),
+    ],
+  ),
 ];
 
 // ------------------------------------------------------------ Reformuler

@@ -116,6 +116,39 @@ class AiBenchmark {
 
 /// Pilote l'IA : réglages, moteur, file de suggestions de fond, économie
 /// d'énergie (le modèle est déchargé après une période d'inactivité).
+/// Avancement de l'analyse de fond des tâches, affiché au-dessus de la
+/// liste : sans lui, rien ne montrait que l'IA travaillait (Pixel 8,
+/// 11/12/2026 : 5 tâches sans réponse au bout de 2 minutes).
+class AiProgress {
+  const AiProgress({
+    required this.done,
+    required this.total,
+    this.paused = false,
+    this.stalled = false,
+    this.perTask,
+  });
+
+  /// Tâches analysées depuis le début de cette série.
+  final int done;
+
+  /// Tâches de la série (analysées + en attente).
+  final int total;
+
+  /// En pause : batterie faible ou économiseur d'énergie.
+  final bool paused;
+
+  /// La dernière tentative a échoué ; nouvel essai au prochain créneau.
+  final bool stalled;
+
+  /// Durée moyenne d'une tâche dans cette série (après la première).
+  final Duration? perTask;
+
+  int get remaining => total - done;
+
+  /// Temps restant estimé, d'après la durée moyenne mesurée.
+  Duration? get eta => perTask == null ? null : perTask! * remaining;
+}
+
 class AiController extends ChangeNotifier {
   AiController({
     required this.db,
@@ -153,6 +186,9 @@ class AiController extends ChangeNotifier {
   final List<String> _queue = [];
   bool _draining = false;
   bool _holding = false;
+  bool _stalled = false;
+  int _runDone = 0;
+  Duration _runTime = Duration.zero;
   Timer? _idle;
   Timer? _queueTimer;
 
@@ -160,6 +196,21 @@ class AiController extends ChangeNotifier {
       EmbeddedEngine(modelPath: c.modelPath, threads: c.threads);
 
   bool get hasModel => _engine != null;
+
+  /// Avancement de l'analyse de fond, `null` quand aucune tâche n'attend.
+  AiProgress? get backgroundProgress {
+    if (!backgroundEnabled || !config.autoSuggest || _engine == null) {
+      return null;
+    }
+    if (_queue.isEmpty) return null;
+    return AiProgress(
+      done: _runDone,
+      total: _runDone + _queue.length,
+      paused: !energy.policy.backgroundAiAllowed(energy.state),
+      stalled: _stalled && !_draining,
+      perTask: _runDone == 0 ? null : _runTime ~/ _runDone,
+    );
+  }
 
   /// Fichier du modèle utilisé : choisi à la main, sinon celui téléchargé.
   String get modelPath =>
@@ -306,6 +357,7 @@ class AiController extends ChangeNotifier {
       }
     }
     if (_engine == null) return;
+    final before = _queue.length;
     for (final t in state.openTasks) {
       if (_seen.add(t.id) &&
           !state.analyzedByAi(t.id) &&
@@ -315,6 +367,7 @@ class AiController extends ChangeNotifier {
         _queue.add(t.id);
       }
     }
+    if (_queue.length != before) _notify();
     _syncHold();
     _scheduleQueue();
   }
@@ -331,6 +384,7 @@ class AiController extends ChangeNotifier {
       final queued = _queue.isNotEmpty && energy.policy.backgroundAiAllowed(s);
       if (!busy && !_draining && !queued) _engine?.unload();
     }
+    if (_queue.isNotEmpty) _notify();
     _syncHold();
     _scheduleQueue();
   }
@@ -370,6 +424,8 @@ class AiController extends ChangeNotifier {
   Future<void> _drain() async {
     if (_draining) return;
     _draining = true;
+    _stalled = false;
+    _notify();
     var failed = false;
     try {
       while (_queue.isNotEmpty &&
@@ -382,9 +438,12 @@ class AiController extends ChangeNotifier {
             task.done ||
             state.analyzedByAi(id)) {
           _queue.removeAt(0);
+          _runDone++;
+          _notify();
           continue;
         }
         try {
+          final sw = Stopwatch()..start();
           final s = await assistant.suggest(
             task,
             state.openTasks,
@@ -392,17 +451,28 @@ class AiController extends ChangeNotifier {
           );
           await autoApply(id, s);
           _queue.remove(id);
+          _runDone++;
+          _runTime += sw.elapsed;
+          _notify();
         } catch (e) {
           // La tâche reste dans la file : nouvel essai au prochain créneau.
           lastError = e is AiException ? e.message : '$e';
           debugPrint('IA de fond : échec pour une tâche : $lastError');
           failed = true;
-          notifyListeners();
+          _stalled = true;
+          _notify();
           break;
         }
       }
     } finally {
       _draining = false;
+      if (_queue.isEmpty) {
+        // Série terminée : le compteur repart de zéro pour la suivante.
+        _runDone = 0;
+        _runTime = Duration.zero;
+        _stalled = false;
+      }
+      _notify();
       _syncHold(failed: failed);
       final st = energy.state;
       if (!st.foreground && !st.charging && !busy) {
@@ -525,8 +595,17 @@ class AiController extends ChangeNotifier {
   static bool fileExists(String path) =>
       path.isNotEmpty && File(path).existsSync();
 
+  bool _disposed = false;
+
+  /// Prévient l'interface, sauf après [dispose] (un calcul de fond peut
+  /// se terminer après la fermeture).
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     energy.removeListener(_onEnergy);
     state.removeListener(_onState);
     models?.removeListener(_onModels);

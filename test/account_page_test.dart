@@ -97,4 +97,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Champ obligatoire'), findsNWidgets(4)); // dont le pseudo
   });
+  testWidgets('FTPS et WebDAV : champs dédiés, port selon le mode', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await initializeDateFormatting('fr_FR');
+    final (state, sync) = (await tester.runAsync(newApp))!;
+    await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ouvrir le menu de navigation'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compte et synchronisation'));
+    await tester.pumpAndSettle();
+
+    String port() => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.widgetWithText(TextFormField, 'Port'),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .controller
+        .text;
+    expect(port(), '22');
+
+    await tester.tap(find.text('SFTP').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('FTPS').last);
+    await tester.pumpAndSettle();
+    expect(port(), '21');
+    expect(find.text('Mot de passe FTP'), findsOneWidget);
+    await tester.tap(find.text('Implicite (port 990)'));
+    await tester.pumpAndSettle();
+    expect(port(), '990');
+    await tester.tap(find.text('Connecter'));
+    await tester.pumpAndSettle();
+    // Pseudo, serveur, utilisateur, mot de passe.
+    expect(find.text('Champ obligatoire'), findsNWidgets(4));
+
+    await tester.tap(find.text('FTPS').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebDAV').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Adresse WebDAV'), findsOneWidget);
+    expect(find.text('Mot de passe d\'application'), findsNothing);
+  });
 }
