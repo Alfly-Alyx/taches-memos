@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../diag/usage_journal.dart';
 import '../energy/foreground_work.dart';
 
 /// Modèle d'IA de l'application : le même sur tous les appareils.
@@ -163,10 +164,24 @@ class ModelManager extends ChangeNotifier {
   /// ou terminé.
   Future<void> download() {
     if (isReady) return Future.value();
-    return _running ??= ForegroundWork.run(
-      ForegroundWork.download,
-      _download,
-    ).whenComplete(() => _running = null);
+    if (_running == null) {
+      final sw = Stopwatch()..start();
+      final from = received;
+      UsageJournal.log('modele_debut', {'deja_octets': from});
+      _running = ForegroundWork.run(ForegroundWork.download, _download)
+          .whenComplete(() {
+            _running = null;
+            final s = sw.elapsed.inMilliseconds;
+            UsageJournal.log('modele_fin', {
+              'etat': status.name,
+              'octets': received - from,
+              'duree_ms': s,
+              if (s > 0) 'ko_par_s': (received - from) ~/ s,
+              if (error != null) 'erreur': error,
+            });
+          });
+    }
+    return _running!;
   }
 
   /// Met le téléchargement en pause (il pourra reprendre).

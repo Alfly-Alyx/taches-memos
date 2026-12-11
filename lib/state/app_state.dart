@@ -5,6 +5,7 @@ import 'package:taches_memos/l10n/tr.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/database.dart';
+import '../diag/usage_journal.dart';
 import '../import/text_import.dart';
 import '../model/models.dart';
 import 'priority.dart';
@@ -247,12 +248,18 @@ class AppState extends ChangeNotifier {
 
   void setFilterText(String text) {
     if (text == filterText) return;
+    if (filterText.trim().isEmpty && text.trim().isNotEmpty) {
+      UsageJournal.log('recherche');
+    }
     filterText = text;
     notifyListeners();
   }
 
   void toggleFilterImportance(Importance level) {
     if (!filterImportance.remove(level)) filterImportance.add(level);
+    UsageJournal.log('filtre', {
+      'importances': [for (final i in filterImportance) i.name],
+    });
     notifyListeners();
   }
 
@@ -327,17 +334,57 @@ class AppState extends ChangeNotifier {
     );
     _items[item.id] = item;
     await _db.saveItem(item);
+    UsageJournal.log('creation', {
+      'id': item.id,
+      'type': kind.name,
+      'titre': item.title,
+      if (body.isNotEmpty) 'note_car': body.length,
+    });
     notifyListeners();
     return item;
   }
 
-  /// Applique [change] à l'élément puis l'enregistre.
-  Future<void> updateItem(Item item, void Function(Item) change) async {
+  /// Applique [change] à l'élément puis l'enregistre. [origine] dit qui
+  /// modifie, pour le journal d'utilisation : `utilisateur`, `ia` (analyse
+  /// de fond) ou `ia_acceptee` (suggestion acceptée).
+  Future<void> updateItem(
+    Item item,
+    void Function(Item) change, {
+    String origine = 'utilisateur',
+  }) async {
+    final before = _journalFields(item);
     change(item);
     _touch(item);
     await _db.saveItem(item);
+    final after = _journalFields(item);
+    final changed = <String, Object?>{
+      for (final k in after.keys)
+        if (before[k] != after[k]) k: [before[k], after[k]],
+    };
+    if (changed.isNotEmpty) {
+      UsageJournal.log('modif', {
+        'id': item.id,
+        'origine': origine,
+        'titre': item.title,
+        'ia_analysee': analyzedByAi(item.id),
+        'champs': changed,
+      });
+    }
     notifyListeners();
   }
+
+  /// Champs suivis par le journal d'utilisation (corrections de l'IA).
+  static Map<String, Object?> _journalFields(Item i) => {
+    'titre': i.title,
+    'echeance': i.dueDate,
+    'importance': i.importance.name,
+    'duree': i.estimateMinutes,
+    'terminee': i.done,
+    'liste': i.listId,
+    'type': i.kind.name,
+    'note_car': i.body.length,
+    'etapes': i.steps.length,
+  };
 
   Future<void> toggleDone(Item item) => updateItem(item, (i) {
     i.done = !i.done;
@@ -388,6 +435,9 @@ class AppState extends ChangeNotifier {
       if (item.deleted) continue;
       await _deleteItem(item, batch);
     }
+    UsageJournal.log('suppression', {
+      'ids': [for (final i in batch.items) i.id],
+    });
     notifyListeners();
     return batch;
   }
@@ -395,6 +445,7 @@ class AppState extends ChangeNotifier {
   /// Annule une suppression : éléments, liens, dépendances et suggestions
   /// supprimés avec eux reviennent.
   Future<void> undoDelete(DeletedBatch batch) async {
+    UsageJournal.log('annulation_suppression', {'n': batch.items.length});
     for (final item in batch.items) {
       item.deleted = false;
       _touch(item);
@@ -549,6 +600,13 @@ class AppState extends ChangeNotifier {
       await _db.saveItem(item);
       count++;
     }
+    UsageJournal.log('import', {
+      'proposes': candidates.length,
+      'ajoutes': count,
+      'taches': candidates
+          .where((c) => c.include && c.kind == ItemKind.task)
+          .length,
+    });
     notifyListeners();
     return count;
   }
@@ -808,9 +866,19 @@ class AppState extends ChangeNotifier {
 
   /// Ajoute « [task] dépend de [dependsOn] ». Renvoie `false` (sans rien
   /// changer) si cela créerait un cycle ou si ce ne sont pas deux tâches.
-  Future<bool> addDependency(Item task, Item dependsOn) async {
+  Future<bool> addDependency(
+    Item task,
+    Item dependsOn, {
+    String origine = 'utilisateur',
+  }) async {
     if (!task.isTask || !dependsOn.isTask) return false;
     if (wouldCreateCycle(task, dependsOn)) return false;
+    UsageJournal.log('dependance', {
+      'action': 'ajout',
+      'origine': origine,
+      'tache': task.title,
+      'depend_de': dependsOn.title,
+    });
     Dependency? existing;
     for (final d in _deps.values) {
       if (d.taskId == task.id && d.dependsOnId == dependsOn.id) existing = d;
@@ -838,6 +906,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> removeDependency(Item task, Item dependsOn) async {
+    UsageJournal.log('dependance', {
+      'action': 'retrait',
+      'tache': task.title,
+      'depend_de': dependsOn.title,
+    });
     for (final d in _activeDeps.toList()) {
       if (d.taskId == task.id && d.dependsOnId == dependsOn.id) {
         d.deleted = true;

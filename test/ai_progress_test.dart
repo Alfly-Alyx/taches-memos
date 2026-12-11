@@ -104,8 +104,8 @@ void main() {
     expect((pr.done, pr.total, pr.stalled), (0, 1, true));
   }, timeout: const Timeout(Duration(seconds: 20)));
 
-  testWidgets('téléphone : la ligne d\'avancement s\'affiche au-dessus de '
-      'la liste', (tester) async {
+  testWidgets('pas de bandeau d\'avancement de l\'IA au-dessus de la liste '
+      '(retiré à la demande d\'Alyx, 11/12/2026)', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -122,21 +122,13 @@ void main() {
     );
     await tester.pumpWidget(TachesMemosApp(state: state, sync: sync, ai: ai));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('ai-progress')), findsNothing);
-
     await tester.runAsync(() => state.addItem(ItemKind.task, 'achat pelle'));
     await tester.pumpAndSettle();
-    expect(
-      find.text("Analyse par l'IA en pause : batterie sous 20 %"),
-      findsOneWidget,
-    );
-    expect(find.text('1 tâche en attente'), findsOneWidget);
-    final card = tester.getRect(find.byKey(const ValueKey('ai-progress')));
-    expect(
-      card.bottom,
-      lessThanOrEqualTo(tester.getRect(find.text('achat pelle')).top),
-      reason: 'au-dessus de la liste',
-    );
+    expect(ai.backgroundProgress?.total, 1);
+    expect(find.text('achat pelle'), findsOneWidget);
+    expect(find.textContaining("L'IA analyse"), findsNothing);
+    expect(find.textContaining('en attente'), findsNothing);
+    expect(find.textContaining('en pause'), findsNothing);
     ai.dispose();
   });
 }

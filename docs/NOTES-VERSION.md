@@ -5,6 +5,22 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.6
+
+- Android : l'appli cherche les mises à jour quand elle est affichée, au
+  plus une fois par heure (avant : au lancement puis toutes les 12 heures).
+- La ligne « L'IA analyse les tâches » au-dessus de la liste est retirée.
+- L'IA connaît les jours fériés : elle ne propose plus un achat ou une
+  démarche le jour de Noël.
+- Android : quand l'appli passe derrière une autre (navigation…), le
+  modèle d'IA est libéré dès la fin du calcul, même en charge. Avant, il
+  restait 15 min en mémoire et Android pouvait fermer l'appli.
+- Journal d'utilisation local, pour améliorer l'appli : coût de chaque
+  analyse par l'IA (durée, batterie, température), propositions de l'IA et
+  corrections faites ensuite, actions, erreurs, démarrage, fluidité,
+  synchronisations. Il reste sur l'appareil, survit à une charge complète
+  ou un redémarrage, et repart à zéro à chaque version.
+
 ## Nouveautés de la 0.2.5
 
 - Synchronisation par **FTPS** (FTP chiffré, explicite ou implicite) et par
@@ -113,6 +129,21 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.6
+
+- Android: the app checks for updates while it is on screen, at most once an
+  hour (before: at launch, then every 12 hours).
+- The "AI is analyzing tasks" line above the list is removed.
+- The AI knows public holidays: it no longer suggests shopping or errands on
+  Christmas Day.
+- Android: when the app goes behind another one (navigation…), the AI model
+  is freed as soon as the work ends, even while charging. Before, it stayed in
+  memory for 15 min and Android could close the app.
+- Local usage log, to improve the app: cost of each AI analysis (duration,
+  battery, temperature), AI suggestions and later corrections, actions,
+  errors, startup, smoothness, syncs. It stays on the device, survives full
+  charges and restarts, and starts over with each version.
 
 ## New in 0.2.5
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/l10n/tr.dart';
 
 import '../ai/ai_controller.dart';
+import '../diag/usage_journal.dart';
 import '../state/app_state.dart';
 import '../sync/sync_controller.dart';
 import '../update/update_controller.dart';
@@ -67,6 +68,13 @@ class _TachesMemosAppState extends State<TachesMemosApp>
     if (AppLanguage.refresh()) setState(() {});
   }
 
+  /// Android : les mises à jour sont cherchées quand l'appli revient au
+  /// premier plan (au plus une fois par heure).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.updates?.setVisible(state == AppLifecycleState.resumed);
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -108,6 +116,7 @@ class _TachesMemosAppState extends State<TachesMemosApp>
                   ],
                   localizationsDelegates: GlobalMaterialLocalizations.delegates,
                   home: const HomePage(),
+                  navigatorObservers: [JournalNavigatorObserver()],
                 ),
               ),
             ),

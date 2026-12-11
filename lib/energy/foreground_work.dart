@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../diag/usage_journal.dart';
+
 /// Travail long à poursuivre écran éteint (Android) : calcul de l'IA ou
 /// téléchargement du modèle.
 ///
@@ -81,6 +83,7 @@ class ForegroundWork {
   }
 
   static void _send(String method, String reason) {
+    UsageJournal.log('service', {'action': method, 'raison': reason});
     final h = handler;
     final Future<void> f = h != null
         ? h(method, reason)

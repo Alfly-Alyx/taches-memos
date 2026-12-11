@@ -80,6 +80,35 @@ void main() {
       final c = calendarText(DateTime(2026, 12, 6));
       expect(c, contains('du 2026-12-07 au 2026-12-13'));
     });
+
+    test('jours fériés des 6 prochaines semaines', () {
+      final c = calendarText(DateTime(2026, 12, 11));
+      expect(
+        c,
+        contains(
+          'Jours fériés (magasins et services souvent fermés) : '
+          '2026-12-25 (Noël), 2027-01-01 (jour de l\'an).',
+        ),
+      );
+      expect(calendarText(DateTime(2026, 9, 1)), isNot(contains('fériés')));
+    });
+
+    test('jours fériés mobiles (Pâques)', () {
+      String iso(DateTime d) => d.toIso8601String().substring(0, 10);
+      final y2026 = {
+        for (final e in publicHolidays(2026).entries) iso(e.key): e.value,
+      };
+      expect(y2026['2026-04-06'], 'lundi de Pâques');
+      expect(y2026['2026-05-14'], 'Ascension');
+      expect(y2026['2026-05-25'], 'lundi de Pentecôte');
+      final y2027 = {
+        for (final e in publicHolidays(2027).entries) iso(e.key): e.value,
+      };
+      expect(y2027['2027-03-29'], 'lundi de Pâques');
+      expect(y2027['2027-05-06'], 'Ascension');
+      expect(y2027['2027-05-17'], 'lundi de Pentecôte');
+      expect(y2027.length, 11);
+    });
   });
 
   test('PC 8 Go : texte long découpé, fils = cœurs physiques', () async {

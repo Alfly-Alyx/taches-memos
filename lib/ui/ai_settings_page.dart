@@ -8,8 +8,12 @@ import 'ai_scope.dart';
 import 'theme.dart';
 
 void openAiSettings(BuildContext context) {
-  Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()));
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'ia_integree'),
+      builder: (_) => const AiSettingsPage(),
+    ),
+  );
 }
 
 String formatBytes(int bytes) {
