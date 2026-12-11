@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taches_memos/ai/ai_controller.dart';
 import 'package:taches_memos/storage/memory_backend.dart';
@@ -93,8 +94,8 @@ void main() {
     expect(UsageJournal.current, isNull);
   });
 
-  test('analyse de fond : début et fin de chaque tâche, avec durée et '
-      'état de charge, sans titre de tâche', () async {
+  test('analyse de fond : début et fin de chaque tâche, proposition de '
+      'l\'IA, puis correction par l\'utilisateur', () async {
     final j = await UsageJournal.open(dir, version: '1');
     final pc = await Device.create(MemoryBackend());
     await pc.state.addItem(ItemKind.task, 'rdv dentiste');
@@ -128,6 +129,45 @@ void main() {
     expect(fin['ok'], true);
     expect(fin['duree_ms'], isA<int>());
     expect(fin['file'], 0);
-    expect(j.file.readAsStringSync(), isNot(contains('dentiste')));
+    final prop = l.firstWhere((m) => m['e'] == 'ia_proposition');
+    expect(prop['titre'], 'rdv dentiste');
+    expect(prop['echeance'], '2026-12-15');
+    expect(prop['duree'], 10);
+    expect(prop['analyse'], 'x');
+    final parIa = l.lastWhere((m) => m['e'] == 'modif');
+    expect(parIa['origine'], 'ia');
+    expect((parIa['champs'] as Map)['duree'], [null, 10]);
+
+    // L'utilisateur corrige l'échéance proposée.
+    final t = pc.state.openTasks.single;
+    await pc.state.updateItem(t, (i) => i.dueDate = '2026-12-12');
+    await j.flush();
+    final corr = lines(j).lastWhere((m) => m['e'] == 'modif');
+    expect(corr['origine'], 'utilisateur');
+    expect(corr['ia_analysee'], true);
+    expect(corr['titre'], 'rdv dentiste');
+    expect(corr['champs'], {
+      'echeance': ['2026-12-15', '2026-12-12'],
+    });
   }, timeout: const Timeout(Duration(seconds: 20)));
+
+  test('création, suppression, filtre et écrans ouverts', () async {
+    final j = await UsageJournal.open(dir, version: '1');
+    final pc = await Device.create(MemoryBackend());
+    final t = await pc.state.addItem(ItemKind.task, 'achat pelle');
+    await pc.state.deleteItem(t);
+    pc.state.setFilterText('pel');
+    pc.state.setFilterText('pell');
+    final obs = JournalNavigatorObserver();
+    final route = PageRouteBuilder<void>(
+      settings: const RouteSettings(name: 'parametres'),
+      pageBuilder: (_, _, _) => const SizedBox(),
+    );
+    obs.didPush(route, null);
+    obs.didPop(route, null);
+    await j.flush();
+    final e = lines(j).map((m) => m['e']).toList();
+    expect(e, ['creation', 'suppression', 'recherche', 'ecran', 'ecran']);
+    expect(lines(j).first['titre'], 'achat pelle');
+  });
 }

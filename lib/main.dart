@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,7 @@ import 'update/update_controller.dart';
 import 'update/version.dart';
 
 Future<void> main() async {
+  final startup = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr_FR');
   await initializeDateFormatting('en_US');
@@ -56,9 +58,29 @@ Future<void> main() async {
     UsageJournal.logDevice('lancement', {
       'version': appVersion,
       'systeme': Platform.operatingSystem,
+      'version_systeme': Platform.operatingSystemVersion,
       'coeurs': Platform.numberOfProcessors,
     }),
   );
+  // Erreurs et plantages : message et début de la pile d'appels.
+  final previousFlutterError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    UsageJournal.log('erreur', {
+      'source': 'flutter',
+      'message': details.exceptionAsString(),
+      'pile': _stackHead(details.stack),
+    });
+    previousFlutterError?.call(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    UsageJournal.log('erreur', {
+      'source': 'dart',
+      'message': '$error',
+      'pile': _stackHead(stack),
+    });
+    return false;
+  };
+  FrameStats.start();
 
   final energy = EnergyMonitor();
   await energy.start();
@@ -78,7 +100,10 @@ Future<void> main() async {
   // ou en arrière-plan pendant un calcul) ; rien quand Android la gèle.
   Timer.periodic(
     const Duration(minutes: 15),
-    (_) => UsageJournal.logDevice('releve', energy.state.toJournal()),
+    (_) => UsageJournal.logDevice('releve', {
+      ...energy.state.toJournal(),
+      ...FrameStats.take(),
+    }),
   );
   final sync = SyncController(
     db: db,
@@ -104,4 +129,16 @@ Future<void> main() async {
   )..start();
 
   runApp(TachesMemosApp(state: state, sync: sync, ai: ai, updates: updates));
+  // Temps de démarrage : du lancement à la première image affichée.
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => UsageJournal.log('premier_affichage', {
+      'demarrage_ms': startup.elapsedMilliseconds,
+      'taches': state.openTasks.length,
+      'memos': state.memos.length,
+    }),
+  );
 }
+
+/// Les 8 premières lignes d'une pile d'appels.
+String? _stackHead(StackTrace? stack) =>
+    stack?.toString().split('\n').take(8).join('\n');

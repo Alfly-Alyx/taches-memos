@@ -13,8 +13,12 @@ import 'theme.dart';
 import 'update_ui.dart';
 
 void openSettings(BuildContext context) {
-  Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'parametres'),
+      builder: (_) => const SettingsPage(),
+    ),
+  );
 }
 
 /// Page « Paramètres » : tous les réglages au même endroit.

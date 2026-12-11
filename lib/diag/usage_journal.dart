@@ -2,18 +2,22 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 /// Journal d'utilisation tenu par l'appli elle-même (demande d'Alyx,
 /// 11/12/2026) : les statistiques d'Android sont remises à zéro par une
 /// charge complète ou un redémarrage, ce journal non.
 ///
-/// Un événement par ligne (JSON). Uniquement des chiffres et des états :
-/// jamais le titre ni le contenu d'une tâche ou d'un mémo. Le fichier reste
-/// sur l'appareil (rien n'est envoyé) ; il repart à zéro quand la version de
-/// l'appli change, ou quand il est effacé après lecture (adb). Taille
-/// plafonnée : au-delà, la moitié la plus ancienne est retirée.
+/// Un événement par ligne (JSON) : coût des analyses par l'IA, propositions
+/// de l'IA et corrections de l'utilisateur (titres compris, demande
+/// d'Alyx : « version de test, on peut y inclure ce que l'on veut »),
+/// actions, écrans, erreurs, démarrage, fluidité, synchronisations. Le
+/// fichier reste sur l'appareil (rien n'est envoyé) ; il repart à zéro quand
+/// la version de l'appli change, ou quand il est effacé après lecture
+/// (adb). Taille plafonnée : au-delà, la moitié la plus ancienne est
+/// retirée.
 ///
 /// Android : `/sdcard/Android/data/fr.alyx.taches_memos/files/journal/`
 /// (lisible par adb). Windows : dossier de données de l'appli, `journal\`.
@@ -161,6 +165,62 @@ class UsageJournal {
       } catch (_) {}
     }
     r.removeWhere((_, v) => v == null);
+    return r;
+  }
+}
+
+/// Écrans ouverts et fermés (routes nommées), pour le journal.
+class JournalNavigatorObserver extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    final name = route.settings.name;
+    if (name != null && name != '/') {
+      UsageJournal.log('ecran', {'nom': name, 'action': 'ouvert'});
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    final name = route.settings.name;
+    if (name != null && name != '/') {
+      UsageJournal.log('ecran', {'nom': name, 'action': 'ferme'});
+    }
+  }
+}
+
+/// Fluidité de l'affichage : images affichées et images lentes (plus de
+/// 33 ms, soit moins de 30 images/s), relevées puis remises à zéro.
+class FrameStats {
+  FrameStats._();
+
+  static int _frames = 0;
+  static int _slow = 0;
+  static int _worstMs = 0;
+  static bool _started = false;
+
+  static void start() {
+    if (_started) return;
+    _started = true;
+    SchedulerBinding.instance.addTimingsCallback((timings) {
+      for (final t in timings) {
+        final ms = t.totalSpan.inMilliseconds;
+        _frames++;
+        if (ms > 33) _slow++;
+        if (ms > _worstMs) _worstMs = ms;
+      }
+    });
+  }
+
+  /// Chiffres depuis le dernier relevé, puis remise à zéro.
+  static Map<String, Object?> take() {
+    final r = {
+      'images': _frames,
+      'images_lentes': _slow,
+      'pire_image_ms': _worstMs,
+    };
+    _frames = 0;
+    _slow = 0;
+    _worstMs = 0;
     return r;
   }
 }

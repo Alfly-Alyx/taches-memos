@@ -15,9 +15,11 @@ encore en développement. Gardez une copie de ce qui est important.
 - Android : quand l'appli passe derrière une autre (navigation…), le
   modèle d'IA est libéré dès la fin du calcul, même en charge. Avant, il
   restait 15 min en mémoire et Android pouvait fermer l'appli.
-- Journal d'utilisation local (chiffres seulement : durée et coût de
-  chaque analyse par l'IA, batterie, température…), conservé après une
-  charge complète ou un redémarrage, remis à zéro à chaque version.
+- Journal d'utilisation local, pour améliorer l'appli : coût de chaque
+  analyse par l'IA (durée, batterie, température), propositions de l'IA et
+  corrections faites ensuite, actions, erreurs, démarrage, fluidité,
+  synchronisations. Il reste sur l'appareil, survit à une charge complète
+  ou un redémarrage, et repart à zéro à chaque version.
 
 ## Nouveautés de la 0.2.5
 
@@ -138,9 +140,10 @@ Keep a copy of anything important.
 - Android: when the app goes behind another one (navigation…), the AI model
   is freed as soon as the work ends, even while charging. Before, it stayed in
   memory for 15 min and Android could close the app.
-- Local usage log (numbers only: duration and cost of each AI analysis,
-  battery, temperature…), kept across full charges and restarts, reset with
-  each version.
+- Local usage log, to improve the app: cost of each AI analysis (duration,
+  battery, temperature), AI suggestions and later corrections, actions,
+  errors, startup, smoothness, syncs. It stays on the device, survives full
+  charges and restarts, and starts over with each version.
 
 ## New in 0.2.5
 

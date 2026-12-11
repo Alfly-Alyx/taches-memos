@@ -149,10 +149,14 @@ names). Without it, these buttons are grayed out.
 
 The app keeps a local log of how it runs, to measure battery use and AI
 speed over time (Android's statistics reset after a full charge or a
-restart). It holds only numbers and states: start and end of each AI
-analysis, duration, CPU time, tokens, battery, temperature, current, thermal
-status, charging or not, app on screen or not, model load and release,
-update checks. Never the title or content of a task or memo. Nothing is sent.
+restart). It holds: start and end of each AI analysis (duration, CPU time,
+tokens, battery, temperature, current, thermal status, charging or not, app
+on screen or not), what the AI suggested for each task (title, due date,
+importance, duration, explanation) and the corrections made afterwards,
+actions (create, edit, complete, delete, import, search, filter), screens
+opened, errors, startup time, display smoothness, syncs, model download and
+update checks. Task titles are included (test versions); the file stays on
+the device, nothing is sent.
 
 - Android: `/sdcard/Android/data/fr.alyx.taches_memos/files/journal/utilisation.jsonl`
   (`adb pull`, then `adb shell rm` to start over).

@@ -260,11 +260,15 @@ automatiquement ; les données restent dans `%APPDATA%\fr.alyx\taches_memos`.
 L'appli tient un journal local de son fonctionnement, pour mesurer la
 batterie et la vitesse de l'IA sur la durée (les statistiques d'Android
 repartent à zéro après une charge complète ou un redémarrage). Il ne
-contient que des chiffres et des états : début et fin de chaque analyse
-par l'IA, durée, temps processeur, jetons, batterie, température, courant,
-état thermique, en charge ou non, appli affichée ou non, chargement et
-libération du modèle, recherche de mise à jour. Jamais le titre ni le
-contenu d'une tâche ou d'un mémo. Rien n'est envoyé.
+contient : début et fin de chaque analyse par l'IA (durée, temps
+processeur, jetons, batterie, température, courant, état thermique, en
+charge ou non, appli affichée ou non), ce que l'IA a proposé pour chaque
+tâche (titre, échéance, importance, durée, explication) et les corrections
+faites ensuite, les actions (créer, modifier, terminer, supprimer, importer,
+chercher, filtrer), les écrans ouverts, les erreurs, le temps de démarrage,
+la fluidité de l'affichage, les synchronisations, le téléchargement du
+modèle et les recherches de mise à jour. Les titres des tâches y figurent
+(versions de test) ; le fichier reste sur l'appareil, rien n'est envoyé.
 
 - Android : `/sdcard/Android/data/fr.alyx.taches_memos/files/journal/utilisation.jsonl`
   (`adb pull`, puis `adb shell rm` pour repartir de zéro).

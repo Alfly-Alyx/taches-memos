@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/l10n/tr.dart';
 
 import '../ai/ai_controller.dart';
+import '../diag/usage_journal.dart';
 import '../state/app_state.dart';
 import '../sync/sync_controller.dart';
 import '../update/update_controller.dart';
@@ -115,6 +116,7 @@ class _TachesMemosAppState extends State<TachesMemosApp>
                   ],
                   localizationsDelegates: GlobalMaterialLocalizations.delegates,
                   home: const HomePage(),
+                  navigatorObservers: [JournalNavigatorObserver()],
                 ),
               ),
             ),

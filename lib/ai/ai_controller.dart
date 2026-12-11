@@ -580,16 +580,37 @@ class AiController extends ChangeNotifier {
     final due = task.dueDate == null ? s.dueDate : null;
     final imp = task.importance == Importance.none ? s.importance : null;
     final minutes = task.estimateMinutes == null ? s.estimateMinutes : null;
+    // Journal : ce que l'IA a proposé, pour comparer avec les corrections
+    // faites ensuite (événements « modif »).
+    UsageJournal.log('ia_proposition', {
+      'id': taskId,
+      'titre': task.title,
+      'note': task.body.isEmpty ? null : task.body,
+      'echeance': s.dueDate,
+      'importance': s.importance?.name,
+      'duree': s.estimateMinutes,
+      'depend_de': [for (final id in s.dependsOn) state.itemById(id)?.title],
+      'analyse': s.reason,
+      'par_ia': s.byAi,
+      'deja': {
+        'echeance': task.dueDate,
+        'importance': task.importance.name,
+        'duree': task.estimateMinutes,
+      },
+      'autres_taches': state.openTasks.length - 1,
+    });
     if (due != null || imp != null || minutes != null) {
       await state.updateItem(task, (i) {
         if (due != null) i.dueDate = due;
         if (imp != null) i.importance = imp;
         if (minutes != null) i.estimateMinutes = minutes;
-      });
+      }, origine: 'ia');
     }
     for (final id in s.dependsOn) {
       final other = state.itemById(id);
-      if (other != null && !other.done) await state.addDependency(task, other);
+      if (other != null && !other.done) {
+        await state.addDependency(task, other, origine: 'ia');
+      }
     }
     await storeSuggestion(
       taskId,
@@ -613,11 +634,13 @@ class AiController extends ChangeNotifier {
       if (duration && s.estimateMinutes != null) {
         i.estimateMinutes = s.estimateMinutes;
       }
-    });
+    }, origine: 'ia_acceptee');
     if (deps) {
       for (final id in s.dependsOn) {
         final other = state.itemById(id);
-        if (other != null) await state.addDependency(task, other);
+        if (other != null) {
+          await state.addDependency(task, other, origine: 'ia_acceptee');
+        }
       }
     }
     await state.clearSuggestion(task.id);

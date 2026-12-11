@@ -88,7 +88,8 @@ jobs:
       - run: flutter pub get
       # Version publiée : celle de l'étiquette (v0.2.0-test → 0.2.0), avec un
       # numéro de compilation croissant (exigé par Android pour une mise à
-      # jour). Sinon, celle de pubspec.yaml.
+      # jour). Sinon, celle de pubspec.yaml avec le même numéro croissant :
+      # l'APK d'une branche s'installe par-dessus la dernière version publiée.
       - name: Version
         shell: bash
         run: |
@@ -99,7 +100,7 @@ jobs:
           else
             v="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
             echo "APP_VER=$v" >> "$GITHUB_ENV"
-            echo "VERSION_FLAGS=" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=--build-number=${{ github.run_number }}" >> "$GITHUB_ENV"
           fi
       # Clé de signature (secrets du dépôt). Sans elle, clé de débogage :
       # l'APK s'installe, mais les mises à jour d'une version à l'autre

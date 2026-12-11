@@ -17,8 +17,12 @@ import 'app_scope.dart';
 import 'format.dart';
 
 void openImportPage(BuildContext context) {
-  Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => const ImportPage()));
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'importer'),
+      builder: (_) => const ImportPage(),
+    ),
+  );
 }
 
 /// Écran « Importer » : texte collé (notes, Microsoft To Do) ou PDF, analysé
