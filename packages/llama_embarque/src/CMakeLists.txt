@@ -35,6 +35,18 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT ANDROID)
   endforeach()
 endif()
 
+# Téléphones Android (arm64) : produit scalaire 8 bits (dotprod) et calcul
+# en demi-précision (fp16), présents depuis 2018 (Cortex-A55/A75 et plus
+# récents). Sans option, le NDK compile pour l'ARMv8.0 de 2013 et
+# llama.cpp prend ses chemins génériques, sans les noyaux NEON optimisés
+# ni le réarrangement des poids Q4_K : Pixel 8, 11/12/2026, environ
+# 4 minutes par tâche et téléphone chaud. llama_embarque.cpp, lui, reste
+# en ARMv8.0 et vérifie le processeur avant de charger le modèle.
+if(ANDROID AND (ANDROID_ABI STREQUAL "arm64-v8a" OR
+                CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a"))
+  set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "" FORCE)
+endif()
+
 if(NOT LLAMA_CPP_SOURCE_DIR AND DEFINED ENV{LLAMA_CPP_SOURCE_DIR})
   set(LLAMA_CPP_SOURCE_DIR "$ENV{LLAMA_CPP_SOURCE_DIR}")
 endif()
