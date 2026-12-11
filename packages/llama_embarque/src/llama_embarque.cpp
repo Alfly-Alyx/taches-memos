@@ -12,6 +12,11 @@
 #include "ggml-cpu.h"
 #include "llama.h"
 
+#if defined(__ANDROID__) && defined(__aarch64__)
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#endif
+
 #ifndef LE_LLAMA_CPP_VERSION
 #define LE_LLAMA_CPP_VERSION "inconnue"
 #endif
@@ -50,6 +55,19 @@ void ecrire_erreur(char* erreur, int32_t taille, const std::string& message) {
   erreur[n] = '\0';
 }
 
+// Le calcul (ggml-cpu) est compilé, sur Android arm64, avec les
+// instructions ARMv8.2 « dotprod » et « fp16 » (voir CMakeLists.txt). Ce
+// fichier-ci ne l'est pas : la vérification tourne sur tout processeur,
+// avant le premier appel à llama.cpp.
+bool processeur_compatible() {
+#if defined(__ANDROID__) && defined(__aarch64__)
+  const unsigned long hwcap = getauxval(AT_HWCAP);
+  return (hwcap & HWCAP_ASIMDDP) != 0 && (hwcap & HWCAP_ASIMDHP) != 0;
+#else
+  return true;
+#endif
+}
+
 std::once_flag g_init;
 
 void initialiser() {
@@ -82,6 +100,12 @@ const char* le_version(void) { return LE_LLAMA_CPP_VERSION; }
 
 le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
                       int32_t fils, char* erreur, int32_t taille_erreur) {
+  if (!processeur_compatible()) {
+    ecrire_erreur(erreur, taille_erreur,
+                  "Ce processeur n'a pas les instructions de calcul "
+                  "nécessaires à l'IA intégrée (ARMv8.2 : dotprod, fp16).");
+    return nullptr;
+  }
   initialiser();
   journal_vider();
   if (chemin_modele == nullptr || *chemin_modele == '\0') {

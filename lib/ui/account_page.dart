@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../storage/oauth.dart';
 import '../storage/storage_backend.dart';
 import '../storage/subfolder_backend.dart';
+import '../storage/tls_trust.dart';
 import '../sync/account.dart';
 import '../sync/sync_controller.dart';
 import 'sync_scope.dart';
@@ -101,7 +102,11 @@ class _ConnectedView extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.fingerprint),
-            title: Text(tr('Empreinte du serveur (SHA-256)')),
+            title: Text(
+              config.type == ConnectorType.sftp
+                  ? tr('Empreinte du serveur (SHA-256)')
+                  : tr('Certificat accepté (empreinte SHA-256)'),
+            ),
             subtitle: SelectableText(config.hostKeyFingerprint!),
           ),
         if (config.spaceId != null)
@@ -118,8 +123,12 @@ class _ConnectedView extends StatelessWidget {
           subtitle: SelectableText(c.state.deviceId),
         ),
         const SizedBox(height: 16),
-        if (config.type == ConnectorType.sftp ||
-            config.type == ConnectorType.nextcloud) ...[
+        if (const [
+          ConnectorType.sftp,
+          ConnectorType.ftps,
+          ConnectorType.nextcloud,
+          ConnectorType.webdav,
+        ].contains(config.type)) ...[
           OutlinedButton.icon(
             key: const ValueKey('change-password'),
             icon: const Icon(Icons.key_outlined),
@@ -195,6 +204,12 @@ class _ConnectFormState extends State<_ConnectForm> {
   bool _busy = false;
   bool _showSecrets = false;
   String? _error;
+
+  /// FTPS : TLS dès la connexion (port 990) plutôt qu'AUTH TLS (port 21).
+  bool _implicitTls = false;
+
+  /// Empreinte d'un certificat auto-signé accepté par l'utilisateur.
+  String? _trustedCert;
 
   /// Jeton durable obtenu après « Se connecter » (Google Drive, OneDrive).
   String? _refreshToken;
@@ -279,6 +294,8 @@ class _ConnectFormState extends State<_ConnectForm> {
           localDir: _localDir.text.trim(),
           serverUrl: _serverUrl.text.trim(),
           pseudo: _pseudo.text.trim(),
+          implicitTls: _type == ConnectorType.ftps && _implicitTls,
+          hostKeyFingerprint: _type == ConnectorType.sftp ? null : _trustedCert,
         ),
         switch (_type) {
           ConnectorType.sftp => AccountSecrets(
@@ -289,7 +306,9 @@ class _ConnectFormState extends State<_ConnectForm> {
                 ? _keyPassphrase.text
                 : null,
           ),
-          ConnectorType.nextcloud => AccountSecrets(password: _password.text),
+          ConnectorType.ftps ||
+          ConnectorType.nextcloud ||
+          ConnectorType.webdav => AccountSecrets(password: _password.text),
           ConnectorType.googleDrive ||
           ConnectorType.oneDrive => AccountSecrets(refreshToken: _refreshToken),
           ConnectorType.localFolder => const AccountSecrets(),
@@ -306,6 +325,14 @@ class _ConnectFormState extends State<_ConnectForm> {
           ),
         ),
       );
+    } on UntrustedCertificateException catch (e) {
+      if (mounted) setState(() => _busy = false);
+      if (!mounted || !await _confirmCertificate(e)) {
+        if (mounted) setState(() => _error = e.message);
+        return;
+      }
+      _trustedCert = e.fingerprint;
+      return _submit();
     } catch (e) {
       setState(
         () =>
@@ -314,6 +341,61 @@ class _ConnectFormState extends State<_ConnectForm> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Certificat non reconnu (auto-signé, par exemple sur un NAS) : montre
+  /// son empreinte et demande s'il faut lui faire confiance.
+  Future<bool> _confirmCertificate(UntrustedCertificateException e) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Certificat non reconnu')),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr(
+                  'Le certificat de {host} n\'est pas signé par une autorité reconnue. C\'est normal pour un serveur personnel (NAS, certificat auto-signé). Vérifiez que l\'empreinte ci-dessous est bien celle de votre serveur avant de continuer.',
+                  {'host': e.host},
+                ),
+              ),
+              const SizedBox(height: 12),
+              SelectableText(
+                e.fingerprint,
+                key: const ValueKey('cert-fingerprint'),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Annuler')),
+          ),
+          FilledButton(
+            key: const ValueKey('cert-trust'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Faire confiance')),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  /// Port par défaut du type de stockage choisi, si l'utilisateur ne l'a
+  /// pas changé.
+  void _setDefaultPort() {
+    const defaults = ['22', '21', '990'];
+    if (!defaults.contains(_port.text.trim())) return;
+    _port.text = switch (_type) {
+      ConnectorType.ftps => _implicitTls ? '990' : '21',
+      _ => '22',
+    };
   }
 
   @override
@@ -375,13 +457,19 @@ class _ConnectFormState extends State<_ConnectForm> {
                     ),
                   ),
             ],
-            onChanged: (t) => setState(() => _type = t!),
+            onChanged: (t) => setState(() {
+              _type = t!;
+              _trustedCert = null;
+              _setDefaultPort();
+            }),
           ),
           const SizedBox(height: 16),
           ...switch (_type) {
             ConnectorType.sftp => _sftpFields(),
+            ConnectorType.ftps => _ftpsFields(),
             ConnectorType.localFolder => _localFields(),
             ConnectorType.nextcloud => _nextcloudFields(),
+            ConnectorType.webdav => _webdavFields(),
             ConnectorType.googleDrive ||
             ConnectorType.oneDrive => _oauthFields(theme),
           },
@@ -430,50 +518,9 @@ class _ConnectFormState extends State<_ConnectForm> {
   }
 
   List<Widget> _sftpFields() => [
-    Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 3,
-          child: TextFormField(
-            key: const ValueKey('host'),
-            controller: _host,
-            decoration: InputDecoration(
-              labelText: tr('Serveur'),
-              hintText: 'ftp.cluster0XX.hosting.ovh.net',
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.url,
-            validator: _required,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextFormField(
-            controller: _port,
-            decoration: InputDecoration(
-              labelText: tr('Port'),
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.number,
-            validator: (v) {
-              final p = int.tryParse(v ?? '');
-              return (p == null || p < 1 || p > 65535) ? tr('Invalide') : null;
-            },
-          ),
-        ),
-      ],
-    ),
+    _hostPortRow('ftp.cluster0XX.hosting.ovh.net'),
     const SizedBox(height: 12),
-    TextFormField(
-      key: const ValueKey('user'),
-      controller: _user,
-      decoration: InputDecoration(
-        labelText: tr('Utilisateur'),
-        border: OutlineInputBorder(),
-      ),
-      validator: _required,
-    ),
+    _userField(),
     const SizedBox(height: 12),
     SegmentedButton<SftpAuth>(
       showSelectedIcon: false,
@@ -525,26 +572,168 @@ class _ConnectFormState extends State<_ConnectForm> {
       ),
     ],
     const SizedBox(height: 12),
+    _serverDirField(),
+  ];
+
+  Widget _hostPortRow(String hint) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        flex: 3,
+        child: TextFormField(
+          key: const ValueKey('host'),
+          controller: _host,
+          decoration: InputDecoration(
+            labelText: tr('Serveur'),
+            hintText: hint,
+            border: OutlineInputBorder(),
+          ),
+          keyboardType: TextInputType.url,
+          validator: _required,
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: TextFormField(
+          controller: _port,
+          decoration: InputDecoration(
+            labelText: tr('Port'),
+            border: OutlineInputBorder(),
+          ),
+          keyboardType: TextInputType.number,
+          validator: (v) {
+            final p = int.tryParse(v ?? '');
+            return (p == null || p < 1 || p > 65535) ? tr('Invalide') : null;
+          },
+        ),
+      ),
+    ],
+  );
+
+  Widget _userField() => TextFormField(
+    key: const ValueKey('user'),
+    controller: _user,
+    decoration: InputDecoration(
+      labelText: tr('Utilisateur'),
+      border: OutlineInputBorder(),
+    ),
+    validator: _required,
+  );
+
+  Widget _serverDirField() => TextFormField(
+    key: const ValueKey('remoteDir'),
+    controller: _remoteDir,
+    decoration: InputDecoration(
+      labelText: tr('Dossier sur le serveur'),
+      helperText: tr(
+        'Hors du dossier public « www », pour qu\'il ne soit pas accessible depuis Internet.',
+      ),
+      helperMaxLines: 2,
+      border: OutlineInputBorder(),
+    ),
+    validator: (v) {
+      final t = v?.trim() ?? '';
+      if (t.isEmpty) return tr('Champ obligatoire');
+      final first = t.replaceFirst(RegExp(r'^/+'), '').split('/').first;
+      if (first == 'www' || first == 'public_html') {
+        return tr('Ce dossier est public : choisissez-en un autre');
+      }
+      return null;
+    },
+  );
+
+  List<Widget> _ftpsFields() => [
+    _hostPortRow('ftp.exemple.fr'),
+    const SizedBox(height: 12),
+    SegmentedButton<bool>(
+      key: const ValueKey('ftps-mode'),
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(value: false, label: Text(tr('Explicite (port 21)'))),
+        ButtonSegment(value: true, label: Text(tr('Implicite (port 990)'))),
+      ],
+      selected: {_implicitTls},
+      onSelectionChanged: (v) => setState(() {
+        _implicitTls = v.first;
+        _setDefaultPort();
+      }),
+    ),
+    Padding(
+      padding: const EdgeInsets.only(top: 4, left: 4),
+      child: Text(
+        tr(
+          'Explicite (AUTH TLS) est le plus courant. OVH Perso ne propose pas FTPS : utilisez SFTP.',
+        ),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ),
+    const SizedBox(height: 12),
+    _userField(),
+    const SizedBox(height: 12),
+    TextFormField(
+      key: const ValueKey('password'),
+      controller: _password,
+      obscureText: !_showSecrets,
+      decoration: InputDecoration(
+        labelText: tr('Mot de passe FTP'),
+        helperText: tr(
+          'Le même sur tous vos appareils : il verrouille aussi la clé de chiffrement.',
+        ),
+        helperMaxLines: 2,
+        border: OutlineInputBorder(),
+      ),
+      validator: _required,
+    ),
+    const SizedBox(height: 12),
+    _serverDirField(),
+  ];
+
+  List<Widget> _webdavFields() => [
+    TextFormField(
+      key: const ValueKey('serverUrl'),
+      controller: _serverUrl,
+      keyboardType: TextInputType.url,
+      decoration: InputDecoration(
+        labelText: tr('Adresse WebDAV'),
+        hintText: 'https://exemple.fr/webdav/',
+        helperText: tr(
+          'Adresse WebDAV complète, donnée par votre hébergeur ou votre NAS. En http, le mot de passe circule en clair : préférez https.',
+        ),
+        helperMaxLines: 3,
+        border: OutlineInputBorder(),
+      ),
+      validator: _required,
+    ),
+    const SizedBox(height: 12),
+    _userField(),
+    const SizedBox(height: 12),
+    TextFormField(
+      key: const ValueKey('password'),
+      controller: _password,
+      obscureText: !_showSecrets,
+      decoration: InputDecoration(
+        labelText: tr('Mot de passe'),
+        helperText: tr(
+          'Le même sur tous vos appareils : il verrouille aussi la clé de chiffrement.',
+        ),
+        helperMaxLines: 2,
+        border: OutlineInputBorder(),
+      ),
+      validator: _required,
+    ),
+    const SizedBox(height: 12),
     TextFormField(
       key: const ValueKey('remoteDir'),
       controller: _remoteDir,
       decoration: InputDecoration(
         labelText: tr('Dossier sur le serveur'),
         helperText: tr(
-          'Hors du dossier public « www », pour qu\'il ne soit pas accessible depuis Internet.',
+          'Relatif à l\'adresse WebDAV ; créé s\'il n\'existe pas.',
         ),
         helperMaxLines: 2,
         border: OutlineInputBorder(),
       ),
-      validator: (v) {
-        final t = v?.trim() ?? '';
-        if (t.isEmpty) return tr('Champ obligatoire');
-        final first = t.replaceFirst(RegExp(r'^/+'), '').split('/').first;
-        if (first == 'www' || first == 'public_html') {
-          return tr('Ce dossier est public : choisissez-en un autre');
-        }
-        return null;
-      },
+      validator: _required,
     ),
   ];
 

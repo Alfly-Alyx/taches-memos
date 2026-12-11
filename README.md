@@ -202,16 +202,31 @@ change ensuite, la connexion est bloquée par sécurité.
 | Stockage | Réglages | Statut |
 |---|---|---|
 | SFTP | serveur, utilisateur, mot de passe ou clé, dossier | principal |
+| FTPS | serveur, port (21 explicite, 990 implicite), utilisateur, mot de passe, dossier | disponible |
 | Nextcloud | adresse (`https://cloud.exemple.fr`), utilisateur, **mot de passe d'application**, dossier | disponible |
+| WebDAV | adresse WebDAV complète, utilisateur, mot de passe, dossier | disponible |
 | Google Drive | bouton « Se connecter à Google », dossier | test |
 | OneDrive | bouton « Se connecter à Microsoft », dossier | test |
 
-Dans tous les cas, les données sont chiffrées sur l'appareil avec la phrase
-secrète avant l'envoi.
+Dans tous les cas, les données sont chiffrées sur l'appareil avant l'envoi.
 
 - **Nextcloud** : le mot de passe d'application se crée dans Nextcloud,
   Paramètres personnels › Sécurité. Toute adresse WebDAV complète
   (contenant `/remote.php/` ou `/dav`) est aussi acceptée.
+- **FTPS** (FTP chiffré par TLS, commandes et données) : mode explicite
+  (AUTH TLS, port 21) ou implicite (port 990), mode passif. OVH Perso ne
+  propose pas FTPS : y utiliser SFTP. Limite : l'application ne sait pas
+  reprendre la session TLS sur les transferts ; un serveur qui l'exige
+  (vsftpd `require_ssl_reuse=YES`, ProFTPD, FileZilla Server par défaut)
+  est refusé avec un message qui explique quoi changer. Testé avec vsftpd
+  et pyftpdlib.
+- **WebDAV** : tout serveur WebDAV (NAS, hébergeur, Apache, nginx…), avec
+  son adresse WebDAV complète, utilisée telle quelle. Préférer une adresse
+  en `https`.
+- **Certificat auto-signé** (FTPS, WebDAV, Nextcloud, par exemple sur un
+  NAS) : l'application montre son empreinte SHA-256 et demande s'il faut lui
+  faire confiance. L'empreinte est mémorisée ; un certificat différent est
+  ensuite refusé.
 - **Google Drive** : accès limité aux fichiers créés par l'application
   (dossier `taches-memos` visible dans le Drive).
 - **OneDrive** : accès limité au dossier de l'application
@@ -293,6 +308,9 @@ Les tests du connecteur SFTP utilisent un vrai serveur et sont ignorés sans
 les variables `SFTP_TEST_HOST`, `SFTP_TEST_PORT`, `SFTP_TEST_USER`,
 `SFTP_TEST_PASSWORD` (et facultativement `SFTP_TEST_KEY_FILE`,
 `SFTP_TEST_ROOT`). GitHub Actions les lance avec un serveur SFTP jetable.
+De même pour FTPS (`FTPS_TEST_HOST`, `FTPS_TEST_PORT`, `FTPS_TEST_USER`,
+`FTPS_TEST_PASSWORD`, `FTPS_TEST_CERT`, voir `test/ftps_backend_test.dart`)
+et WebDAV (`WEBDAV_GENERIC_URL`…, voir `test/webdav_generic_test.dart`).
 
 Les captures d'écran de ce fichier se régénèrent avec
 `flutter test test_shots --update-goldens`.
@@ -305,7 +323,7 @@ lib/
   data/       Base SQLite locale
   state/      État de l'application et règles de priorité
   storage/    Interface de stockage commune et connecteurs (dossier, SFTP,
-              WebDAV/Nextcloud, OneDrive, Google Drive, connexion OAuth)
+              FTPS, WebDAV/Nextcloud, OneDrive, Google Drive, connexion OAuth)
   sync/       Chiffrement, espace, moteur de synchronisation, compte
   import/     Analyse de texte, copie et API Microsoft To Do, dates en
               français, extraction PDF
