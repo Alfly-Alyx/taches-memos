@@ -5,6 +5,12 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.6
+
+- Android : l'appli cherche les mises à jour quand elle est affichée, au
+  plus une fois par heure (avant : au lancement puis toutes les 12 heures).
+- La ligne « L'IA analyse les tâches » au-dessus de la liste est retirée.
+
 ## Nouveautés de la 0.2.5
 
 - Synchronisation par **FTPS** (FTP chiffré, explicite ou implicite) et par
@@ -113,6 +119,12 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.6
+
+- Android: the app checks for updates while it is on screen, at most once an
+  hour (before: at launch, then every 12 hours).
+- The "AI is analyzing tasks" line above the list is removed.
 
 ## New in 0.2.5
 
