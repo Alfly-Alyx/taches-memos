@@ -36,8 +36,12 @@ Future<void> openItem(BuildContext context, Item item) {
       ),
     );
   }
-  return Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => ItemDetail(item: item)));
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'detail'),
+      builder: (_) => ItemDetail(item: item),
+    ),
+  );
 }
 
 class ItemDetail extends StatefulWidget {

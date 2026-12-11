@@ -9,6 +9,7 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:llama_embarque/llama_embarque.dart';
 
+import '../diag/usage_journal.dart';
 import '../energy/foreground_work.dart';
 import 'ai_engine.dart';
 import 'gbnf.dart';
@@ -120,6 +121,14 @@ class EmbeddedEngine implements AiEngine {
     }
     lastLoadTime = sw.elapsed;
     _worker = w;
+    unawaited(
+      UsageJournal.logDevice('ia_chargement', {
+        'duree_ms': sw.elapsedMilliseconds,
+        'fils': t,
+        'contexte': contextSize,
+        'modele': modelPath.split(RegExp(r'[\\/]')).last,
+      }),
+    );
     return w;
   }
 
@@ -169,6 +178,13 @@ class EmbeddedEngine implements AiEngine {
         promptMs: s[2],
         generationMs: s[3],
       );
+      UsageJournal.log('ia_appel', {
+        'jetons_invite': s[0],
+        'jetons_generes': s[1],
+        'invite_ms': s[2],
+        'generation_ms': s[3],
+        'max_jetons': maxTokens,
+      });
       return r['text'] as String;
     } on _WorkerGone {
       throw AiException(tr('Calcul interrompu (modèle déchargé).'));
@@ -189,6 +205,7 @@ class EmbeddedEngine implements AiEngine {
     _worker = null;
     if (w == null) return;
     await w.shutdown();
+    unawaited(UsageJournal.logDevice('ia_liberation'));
   }
 }
 
