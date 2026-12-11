@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 
 import 'storage_backend.dart';
+import 'tls_trust.dart';
 
 /// Paramètres d'un espace WebDAV (Nextcloud ou autre serveur WebDAV).
 class WebDavSettings {
@@ -18,12 +19,22 @@ class WebDavSettings {
     required this.username,
     required this.password,
     this.remoteDir = 'taches-memos',
+    this.nextcloud = true,
+    this.trustedCertificate,
   });
 
-  /// Adresse du serveur, par exemple `https://cloud.exemple.fr`. Une
-  /// adresse WebDAV complète (contenant `/remote.php/` ou `/dav`) est
-  /// utilisée telle quelle.
+  /// Adresse du serveur. Nextcloud : par exemple `https://cloud.exemple.fr`
+  /// (une adresse WebDAV complète, contenant `/remote.php/` ou `/dav`, est
+  /// utilisée telle quelle). Autre serveur WebDAV : l'adresse WebDAV
+  /// complète, toujours utilisée telle quelle.
   final String serverUrl;
+
+  /// Serveur Nextcloud (adresse WebDAV déduite) ou WebDAV quelconque.
+  final bool nextcloud;
+
+  /// Empreinte SHA-256 d'un certificat non reconnu par le système (auto-
+  /// signé) que l'utilisateur a accepté.
+  final String? trustedCertificate;
   final String username;
 
   /// Mot de passe d'application Nextcloud (conseillé) ou mot de passe.
@@ -38,7 +49,9 @@ class WebDavSettings {
     if (!url.contains('://')) url = 'https://$url';
     if (!url.endsWith('/')) url = '$url/';
     final base = Uri.parse(url);
-    if (base.path.contains('/remote.php/') || base.path.contains('/dav')) {
+    if (!nextcloud ||
+        base.path.contains('/remote.php/') ||
+        base.path.contains('/dav')) {
       return base;
     }
     return base.resolve(
@@ -47,13 +60,16 @@ class WebDavSettings {
   }
 }
 
-/// Connecteur WebDAV, utilisé pour Nextcloud.
+/// Connecteur WebDAV : Nextcloud ou tout autre serveur WebDAV (NAS,
+/// hébergeur, Apache, nginx…). Authentification « Basic » : utilisez une
+/// adresse en https.
 ///
 /// Écriture atomique : envoi dans un fichier temporaire puis `MOVE`.
 class WebDavBackend implements StorageBackend {
   WebDavBackend(this.settings, {HttpClient? client})
     : _http = client ?? HttpClient() {
     _http.connectionTimeout = const Duration(seconds: 15);
+    _http.badCertificateCallback = (cert, host, port) => _pin.accept(cert);
     final dir = normalizeRemotePath(settings.remoteDir);
     var root = settings.davBase;
     for (final part in dir.split('/').where((p) => p.isNotEmpty)) {
@@ -66,9 +82,11 @@ class WebDavBackend implements StorageBackend {
   final HttpClient _http;
   late final Uri _root;
   final Set<String> _knownDirs = {};
+  late final CertificatePin _pin = CertificatePin(settings.trustedCertificate);
 
   @override
-  String get displayName => tr('Nextcloud (WebDAV)');
+  String get displayName =>
+      settings.nextcloud ? tr('Nextcloud (WebDAV)') : 'WebDAV';
 
   @override
   bool get isExperimental => false;
@@ -91,6 +109,7 @@ class WebDavBackend implements StorageBackend {
     Map<String, String> headers = const {},
     List<int>? body,
   }) async {
+    _pin.rejected = null;
     try {
       final req = await _http.openUrl(method, url);
       req.followRedirects = false;
@@ -114,13 +133,9 @@ class WebDavBackend implements StorageBackend {
         ),
         e,
       );
-    } on HandshakeException catch (e) {
-      throw StorageException(
-        tr('Connexion sécurisée refusée par {host} (certificat ?).', {
-          'host': url.host,
-        }),
-        e,
-      );
+    } on TlsException catch (e) {
+      // Dont HandshakeException : certificat refusé, TLS impossible.
+      throw _pin.handshakeError(url.host, e);
     } on TimeoutException catch (e) {
       throw StorageException(tr('Le serveur ne répond pas.'), e);
     }
@@ -130,9 +145,12 @@ class WebDavBackend implements StorageBackend {
     if (r.status >= 200 && r.status < 300) return;
     if (ok.contains(r.status)) return;
     throw StorageException(switch (r.status) {
-      401 => tr(
-        'Identifiant ou mot de passe refusé. Avec Nextcloud, utilisez un mot de passe d\'application (Paramètres › Sécurité).',
-      ),
+      401 =>
+        settings.nextcloud
+            ? tr(
+                'Identifiant ou mot de passe refusé. Avec Nextcloud, utilisez un mot de passe d\'application (Paramètres › Sécurité).',
+              )
+            : tr('Identifiant ou mot de passe refusé.'),
       403 => tr('Accès refusé ({what}).', {'what': what}),
       404 => tr(
         'Dossier introuvable ({what}). Vérifiez l\'adresse du serveur.',

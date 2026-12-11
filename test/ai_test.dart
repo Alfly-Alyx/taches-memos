@@ -63,7 +63,8 @@ void main() {
         expect(c, contains('lundi 2026-12-14.'));
         expect(c, contains('du 2026-12-14 au 2026-12-20'));
         expect(c, contains('Fin du mois : 2026-12-31.'));
-        expect(c, contains('Dans 2 semaines : 2026-12-21'));
+        expect(c, contains('Dans 1 semaine : 2026-12-14'));
+        expect(c, contains('dans 2 semaines : 2026-12-21'));
         expect(c, contains('dans 6 semaines : 2027-01-18.'));
       },
     );

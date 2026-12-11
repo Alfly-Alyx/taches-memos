@@ -18,8 +18,8 @@ class UpdateScope extends InheritedNotifier<UpdateController> {
       context.dependOnInheritedWidgetOfExactType<UpdateScope>()?.notifier;
 }
 
-/// Carte « nouvelle version » en haut de la liste, tant qu'une mise à jour
-/// attend.
+/// Carte « nouvelle version », juste au-dessus du champ d'ajout, tant
+/// qu'une mise à jour attend.
 class UpdateBanner extends StatelessWidget {
   const UpdateBanner({super.key, required this.padding});
 
