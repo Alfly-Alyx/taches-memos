@@ -374,8 +374,10 @@ class AiController extends ChangeNotifier {
 
   void _onEnergy() {
     final s = energy.state;
-    if (!s.foreground && !s.charging) {
-      // En arrière-plan sur batterie : on libère tout de suite la mémoire,
+    if (!s.foreground) {
+      // En arrière-plan, même en charge : on libère tout de suite la mémoire
+      // (Pixel 8, 11/12/2026 : modèle gardé 15 min en charge derrière
+      // Maps, appli fermée par Android faute de mémoire),
       // sauf pendant un calcul (demandé ou de fond) : il se termine, sous
       // le service au premier plan, puis le modèle est déchargé. Avant la
       // 0.2.2, une suggestion de fond en cours était jetée (Pixel 8,
@@ -475,7 +477,7 @@ class AiController extends ChangeNotifier {
       _notify();
       _syncHold(failed: failed);
       final st = energy.state;
-      if (!st.foreground && !st.charging && !busy) {
+      if (!st.foreground && !busy) {
         _idle?.cancel();
         _engine?.unload();
       } else {

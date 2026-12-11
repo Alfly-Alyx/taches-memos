@@ -12,6 +12,9 @@ encore en développement. Gardez une copie de ce qui est important.
 - La ligne « L'IA analyse les tâches » au-dessus de la liste est retirée.
 - L'IA connaît les jours fériés : elle ne propose plus un achat ou une
   démarche le jour de Noël.
+- Android : quand l'appli passe derrière une autre (navigation…), le
+  modèle d'IA est libéré dès la fin du calcul, même en charge. Avant, il
+  restait 15 min en mémoire et Android pouvait fermer l'appli.
 
 ## Nouveautés de la 0.2.5
 
@@ -129,6 +132,9 @@ Keep a copy of anything important.
 - The "AI is analyzing tasks" line above the list is removed.
 - The AI knows public holidays: it no longer suggests shopping or errands on
   Christmas Day.
+- Android: when the app goes behind another one (navigation…), the AI model
+  is freed as soon as the work ends, even while charging. Before, it stayed in
+  memory for 15 min and Android could close the app.
 
 ## New in 0.2.5
 

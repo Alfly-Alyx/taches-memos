@@ -196,6 +196,48 @@ void main() {
     expect(pc.state.itemById(t.id)!.dueDate, '2026-12-18');
     expect(engine.unloads, 1, reason: 'déchargé une fois fini');
   }, timeout: const Timeout(Duration(seconds: 20)));
+
+  test('en charge, appli derrière une autre (Maps) : modèle déchargé dès la '
+      'fin du calcul', () async {
+    final pc = await Device.create(MemoryBackend());
+    final t = await pc.state.addItem(ItemKind.task, 'achat pelle');
+    final engine = FakeEngine([
+      {
+        'echeance': '2026-12-22',
+        'importance': 'normale',
+        'duree_minutes': 45,
+        'depend_de': <int>[],
+        'analyse': 'x',
+      },
+    ])..gate = Completer<void>();
+    final energy = EnergyMonitor.fixed(
+      const EnergyState(batteryLevel: 76, charging: true),
+    );
+    final ai = AiController(
+      db: pc.db,
+      state: pc.state,
+      energy: energy,
+      engineFactory: (_) => engine,
+    );
+    addTearDown(ai.dispose);
+    await ai.init();
+    await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+    await Future<void>.delayed(const Duration(seconds: 6));
+    expect(engine.prompts, hasLength(1), reason: 'calcul lancé');
+    energy.debugSet(
+      const EnergyState(foreground: false, batteryLevel: 76, charging: true),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(engine.unloads, 0, reason: 'pas de déchargement en plein calcul');
+    engine.gate!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(pc.state.itemById(t.id)!.dueDate, '2026-12-22');
+    expect(
+      engine.unloads,
+      1,
+      reason: 'déchargé tout de suite, pas 15 min plus tard',
+    );
+  }, timeout: const Timeout(Duration(seconds: 20)));
 }
 
 void _holdTests() {
