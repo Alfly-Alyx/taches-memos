@@ -77,6 +77,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Dépendances Gradle gardées d'une compilation à l'autre : Maven
+          # Central a refusé deux compilations le 11/12/2026 (HTTP 429).
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -85,7 +88,8 @@ jobs:
       - run: flutter pub get
       # Version publiée : celle de l'étiquette (v0.2.0-test → 0.2.0), avec un
       # numéro de compilation croissant (exigé par Android pour une mise à
-      # jour). Sinon, celle de pubspec.yaml.
+      # jour). Sinon, celle de pubspec.yaml avec le même numéro croissant :
+      # l'APK d'une branche s'installe par-dessus la dernière version publiée.
       - name: Version
         shell: bash
         run: |
@@ -96,7 +100,7 @@ jobs:
           else
             v="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
             echo "APP_VER=$v" >> "$GITHUB_ENV"
-            echo "VERSION_FLAGS=" >> "$GITHUB_ENV"
+            echo "VERSION_FLAGS=--build-number=${{ github.run_number }}" >> "$GITHUB_ENV"
           fi
       # Clé de signature (secrets du dépôt). Sans elle, clé de débogage :
       # l'APK s'installe, mais les mises à jour d'une version à l'autre
@@ -111,7 +115,18 @@ jobs:
           else
             echo "::warning::Pas de clé de signature : APK signé avec une clé de test."
           fi
-      - run: flutter build apk --release --target-platform android-arm64 $VERSION_FLAGS ${{ env.OAUTH_DEFINES }}
+      # Jusqu'à 3 essais espacés si un dépôt Maven refuse (HTTP 429) : le
+      # refus est en général passager.
+      - shell: bash
+        run: |
+          for essai in 1 2 3; do
+            if flutter build apk --release --target-platform android-arm64 $VERSION_FLAGS ${{ env.OAUTH_DEFINES }}; then
+              exit 0
+            fi
+            echo "::warning::Compilation APK échouée (essai $essai), nouvel essai dans 90 s."
+            sleep 90
+          done
+          exit 1
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

@@ -118,7 +118,59 @@ String calendarText(DateTime today) {
     'dans 3 semaines : ${inWeeks(3)} ; '
     'dans 4 semaines : ${inWeeks(4)} ; dans 6 semaines : ${inWeeks(6)}.',
   );
+  // Jours fériés des 6 prochaines semaines : l'IA proposait un achat le
+  // 25 décembre (Pixel 8, 11/12/2026).
+  final end = DateTime(t.year, t.month, t.day + 42);
+  final days =
+      [
+          for (final y in {t.year, end.year}) ...publicHolidays(y).entries,
+        ].where((e) => !e.key.isBefore(t) && !e.key.isAfter(end)).toList()
+        ..sort((x, y) => x.key.compareTo(y.key));
+  if (days.isNotEmpty) {
+    b.write(
+      '\nJours fériés (magasins et services souvent fermés) : '
+      '${days.map((e) => '${toIsoDate(e.key)} (${e.value})').join(', ')}.',
+    );
+  }
   return b.toString();
+}
+
+/// Jours fériés de l'année [year] : ceux de France quand l'interface est
+/// en français, sinon seulement le jour de l'an et Noël.
+Map<DateTime, String> publicHolidays(int year) {
+  final r = <DateTime, String>{
+    DateTime(year, 1, 1): 'jour de l\'an',
+    DateTime(year, 12, 25): 'Noël',
+  };
+  if (AppLanguage.isEnglish) return r;
+  final easter = _easterSunday(year);
+  DateTime fromEaster(int d) =>
+      DateTime(easter.year, easter.month, easter.day + d);
+  r.addAll({
+    fromEaster(1): 'lundi de Pâques',
+    DateTime(year, 5, 1): 'fête du Travail',
+    DateTime(year, 5, 8): 'Victoire 1945',
+    fromEaster(39): 'Ascension',
+    fromEaster(50): 'lundi de Pentecôte',
+    DateTime(year, 7, 14): 'fête nationale',
+    DateTime(year, 8, 15): 'Assomption',
+    DateTime(year, 11, 1): 'Toussaint',
+    DateTime(year, 11, 11): 'Armistice',
+  });
+  return r;
+}
+
+/// Dimanche de Pâques (calendrier grégorien, méthode de Meeus).
+DateTime _easterSunday(int y) {
+  final a = y % 19, b = y ~/ 100, c = y % 100;
+  final d = b ~/ 4, e = b % 4, f = (b + 8) ~/ 25, g = (b - f + 1) ~/ 3;
+  final h = (19 * a + b - d - g + 15) % 30;
+  final i = c ~/ 4, k = c % 4;
+  final l = (32 + 2 * e + 2 * i - h - k) % 7;
+  final m = (a + 11 * h + 22 * l) ~/ 451;
+  final month = (h + l - 7 * m + 114) ~/ 31;
+  final day = (h + l - 7 * m + 114) % 31 + 1;
+  return DateTime(y, month, day);
 }
 
 /// Consigne générale. Les titres restent dans la langue du texte de
@@ -222,7 +274,7 @@ ${list.isEmpty ? '(aucune)' : list}
 Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou « rendez-vous » sans date ni heure, il veut dire PRENDRE ce rendez-vous (appeler ou réserver en ligne), pas y aller. « Voir », « revoir » ou « aller voir » quelqu'un veut dire lui rendre visite.
 Réponds dans cet ordre :
 - analyse : deux phrases courtes : ce que la tâche demande vraiment et ce qui se passe si elle attend, puis pour quand il faut raisonnablement l'avoir faite ;
-- echeance : AAAA-MM-JJ, toujours, d'après ton analyse. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est quelques jours AVANT l'événement. Sinon, repères : urgence (fuite, panne, sécurité, date limite très proche) aujourd'hui ou demain ; courses et besoins du quotidien (nourriture, animal, produits d'hygiène ou d'entretien), prendre un rendez-vous, dans les 2 à 5 jours ; démarche ou cadeau sans date dans 1 à 2 semaines ; achat d'un objet qui ne se consomme pas (outil, meuble, appareil, vêtement) sans date dans 1 à 3 semaines ; entretien, mises à jour, petites réparations dans 1 à 3 semaines ; rangement, tri, loisir, projet personnel, « un jour » dans 3 à 6 semaines. Jamais une date passée ;
+- echeance : AAAA-MM-JJ, toujours, d'après ton analyse. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est quelques jours AVANT l'événement. Sinon, repères : urgence (fuite, panne, sécurité, date limite très proche) aujourd'hui ou demain ; courses et besoins du quotidien (nourriture, animal, produits d'hygiène ou d'entretien), prendre un rendez-vous, dans les 2 à 5 jours ; démarche ou cadeau sans date dans 1 à 2 semaines ; achat d'un objet qui ne se consomme pas (outil, meuble, appareil, vêtement) sans date dans 1 à 3 semaines ; entretien, mises à jour, petites réparations dans 1 à 3 semaines ; rangement, tri, loisir, projet personnel, « un jour » dans 3 à 6 semaines. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
 - importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le texte parle de douleur, de panne ou d'urgence ;
 - duree_minutes : temps total estimé pour CETTE tâche, trajet aller-retour compris quand il faut se déplacer, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne, prendre un rendez-vous par téléphone ou en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; acheter un ou deux articles dans un commerce proche 20 à 30 ; comparer et acheter un objet en ligne 30 à 45 ; acheter un objet dans un magasin spécialisé (bricolage, jardinerie) 45 à 60 ; faire toutes les courses de la semaine 60 ; aller à un rendez-vous (médecin, dentiste) 90 ; une sortie ou une promenade (parc, balade) 60 à 120 ; rendre visite à un proche 120 à 180 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
 - depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune.''';

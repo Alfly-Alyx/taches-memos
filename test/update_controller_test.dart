@@ -192,6 +192,66 @@ void main() {
       c.dispose();
     });
 
+    test('Android : recherche quand l\'appli est affichée, au plus une fois par heure', () async {
+      gh.release('v0.1.0-test', {'taches-memos-android.apk': apk});
+      var now = DateTime(2026, 12, 11, 16);
+      final c = UpdateController(
+        directory: Directory('${dir.path}/maj'),
+        currentVersion: '0.1.0',
+        api: gh.base,
+        platform: 'android',
+        clock: () => now,
+      );
+      int checks() => gh.requests
+          .where((r) => r == '/repos/$updateRepository/releases')
+          .length;
+      Future<void> settle() =>
+          Future<void>.delayed(const Duration(milliseconds: 300));
+      // Avant le délai de lancement, revenir au premier plan ne cherche
+      // pas encore.
+      c.setVisible(true);
+      await settle();
+      expect(checks(), 0);
+      // Lancement : première recherche.
+      c.start(delay: Duration.zero);
+      await settle();
+      expect(checks(), 1);
+      // Retour au premier plan 10 min plus tard : rien.
+      now = now.add(const Duration(minutes: 10));
+      c.setVisible(false);
+      c.setVisible(true);
+      await settle();
+      expect(checks(), 1);
+      // Appli en arrière-plan depuis 2 h : rien tant qu'elle n'est pas
+      // affichée (minuterie de fond comprise).
+      c.setVisible(false);
+      now = now.add(const Duration(hours: 2));
+      await c.checkIfDue();
+      expect(checks(), 1);
+      // De nouveau affichée, plus d'une heure après : nouvelle recherche.
+      c.setVisible(true);
+      await settle();
+      expect(checks(), 2);
+      // Toujours affichée : la minuterie ne cherche qu'une heure après.
+      now = now.add(const Duration(minutes: 59));
+      await c.checkIfDue();
+      expect(checks(), 2);
+      now = now.add(const Duration(minutes: 2));
+      await c.checkIfDue();
+      expect(checks(), 3);
+      expect(c.status, UpdateStatus.upToDate);
+      c.dispose();
+    });
+
+    test('Windows : pas de limite liée à l\'affichage', () async {
+      final c = controller('windows');
+      expect(c.checksWhenVisible, isFalse);
+      final android = controller('android');
+      expect(android.checksWhenVisible, isTrue);
+      c.dispose();
+      android.dispose();
+    });
+
     test('déjà à jour', () async {
       gh.release('v0.1.0-test', {
         'taches-memos-0.1.0-windows-installation.exe': exe,

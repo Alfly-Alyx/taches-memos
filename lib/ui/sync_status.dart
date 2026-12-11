@@ -27,8 +27,12 @@ IconData syncStatusIcon(SyncController c) => switch (c.status) {
 };
 
 void openAccountPage(BuildContext context) {
-  Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => const AccountPage()));
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'compte'),
+      builder: (_) => const AccountPage(),
+    ),
+  );
 }
 
 /// Bouton de la barre du haut : synchronise si un compte est configuré,

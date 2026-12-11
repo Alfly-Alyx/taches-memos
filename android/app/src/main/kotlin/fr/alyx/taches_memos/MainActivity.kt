@@ -66,6 +66,20 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "fr.alyx.taches_memos/diagnostic",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "etat") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            try {
+                result.success(Diagnostic.etat(applicationContext))
+            } catch (e: Exception) {
+                result.success(null)
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "fr.alyx.taches_memos/mise_a_jour",
         ).setMethodCallHandler { call, result ->
             if (call.method != "installer") {

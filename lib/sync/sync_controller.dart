@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../data/database.dart';
+import '../diag/usage_journal.dart';
 import '../energy/energy_monitor.dart';
 import '../energy/energy_policy.dart';
 import '../state/app_state.dart';
@@ -384,6 +385,7 @@ class SyncController extends ChangeNotifier {
     _debounce?.cancel();
     status = SyncStatus.syncing;
     notifyListeners();
+    final sw = Stopwatch()..start();
     try {
       do {
         _again = false;
@@ -395,9 +397,23 @@ class SyncController extends ChangeNotifier {
       lastSync = DateTime.now();
       lastError = null;
       status = SyncStatus.idle;
+      UsageJournal.log('synchro', {
+        'ok': true,
+        'duree_ms': sw.elapsedMilliseconds,
+        'envoyes': r.sent,
+        'recus': r.received,
+        'fichiers_lus': r.filesRead,
+        'stockage': config?.type.name,
+      });
     } catch (e) {
       lastError = _describe(e);
       status = SyncStatus.error;
+      UsageJournal.log('synchro', {
+        'ok': false,
+        'duree_ms': sw.elapsedMilliseconds,
+        'erreur': lastError,
+        'stockage': config?.type.name,
+      });
     } finally {
       _running = false;
       _scheduleNext();

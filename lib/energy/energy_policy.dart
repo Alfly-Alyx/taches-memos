@@ -33,6 +33,14 @@ class EnergyState {
   /// Mode économie d'énergie du système activé.
   final bool powerSave;
 
+  /// Pour le journal d'utilisation.
+  Map<String, Object?> toJournal() => {
+    'premier_plan': foreground,
+    'en_charge': charging,
+    'niveau': batteryLevel,
+    'economie': powerSave,
+  };
+
   /// Batterie faible et pas sur secteur.
   bool get lowBattery =>
       !charging && (powerSave || (batteryLevel != null && batteryLevel! < 20));
