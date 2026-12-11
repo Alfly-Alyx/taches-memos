@@ -257,8 +257,9 @@ automatiquement ; les données restent dans `%APPDATA%\fr.alyx\taches_memos`.
 
 ## Mises à jour
 
-L'appli consulte les *Releases* du dépôt au lancement puis toutes les
-12 heures (sans compte, une seule requête). Toute release dont le numéro
+L'appli consulte les *Releases* du dépôt (sans compte, une seule requête) :
+sous Windows au lancement puis toutes les 12 heures ; sous Android quand
+elle est affichée, au plus une fois par heure. Toute release dont le numéro
 est plus grand que celui de l'appli est proposée, version de test comprise.
 Le fichier téléchargé est vérifié avec `SHA256SUMS.txt` avant l'installation.
 

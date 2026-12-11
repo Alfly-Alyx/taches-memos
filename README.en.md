@@ -160,7 +160,8 @@ the zip, the Android APK and `SHA256SUMS.txt`.
 - **Android**: "Update" downloads the APK, then Android asks for
   confirmation.
 
-The app checks the repository *Releases* at launch, then every 12 hours.
+The app checks the repository *Releases*: on Windows at launch, then every
+12 hours; on Android while it is on screen, at most once an hour.
 
 ## Develop
 

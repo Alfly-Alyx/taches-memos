@@ -52,8 +52,9 @@ enum UpdateStatus {
 /// Mises à jour de l'application depuis les publications (releases) du
 /// dépôt GitHub, sur Windows et Android.
 ///
-/// Au lancement puis toutes les 12 heures, l'appli lit la liste des
-/// publications (sans compte). Si une version plus récente existe :
+/// L'appli lit la liste des publications (sans compte) : sur Windows au
+/// lancement puis toutes les 12 heures ; sur Android quand elle est
+/// affichée, au plus une fois par heure. Si une version plus récente existe :
 /// - Windows : l'installateur est téléchargé en arrière-plan et vérifié
 ///   (empreinte SHA-256 publiée avec la version), puis l'appli propose
 ///   « Redémarrer et installer » (installation silencieuse, puis l'appli se
@@ -68,9 +69,11 @@ class UpdateController extends ChangeNotifier {
     String? platform,
     @visibleForTesting HttpClient Function()? httpClient,
     @visibleForTesting this.installerOverride,
+    @visibleForTesting DateTime Function()? clock,
   }) : api = api ?? Uri.parse('https://api.github.com'),
        platform = platform ?? Platform.operatingSystem,
-       _newClient = httpClient ?? HttpClient.new;
+       _newClient = httpClient ?? HttpClient.new,
+       _now = clock ?? DateTime.now;
 
   /// Dossier des fichiers téléchargés.
   final Directory directory;
@@ -78,6 +81,7 @@ class UpdateController extends ChangeNotifier {
   final Uri api;
   final String platform;
   final HttpClient Function() _newClient;
+  final DateTime Function() _now;
 
   /// Remplace l'installation réelle (tests).
   final Future<void> Function(String path)? installerOverride;
@@ -85,12 +89,24 @@ class UpdateController extends ChangeNotifier {
   static const _channel = MethodChannel('fr.alyx.taches_memos/mise_a_jour');
   static const checkEvery = Duration(hours: 12);
 
+  /// Android : au plus une recherche par heure, et seulement quand l'appli
+  /// est affichée (demande d'Alyx, 11/12/2026).
+  static const visibleCheckEvery = Duration(hours: 1);
+  static const _visibleTick = Duration(minutes: 5);
+
   UpdateStatus status = UpdateStatus.idle;
   AvailableUpdate? update;
   int received = 0;
   String? error;
   DateTime? lastCheck;
   Timer? _timer;
+  DateTime? _lastAttempt;
+  bool _visible = true;
+  bool _started = false;
+
+  /// Android : recherche quand l'appli est affichée, au plus une fois par
+  /// heure. Windows : au lancement puis toutes les 12 heures.
+  bool get checksWhenVisible => platform == 'android';
 
   bool get supported => platform == 'windows' || platform == 'android';
 
@@ -103,14 +119,37 @@ class UpdateController extends ChangeNotifier {
     return (received / u.size).clamp(0, 1);
   }
 
-  /// Vérifie maintenant, puis toutes les 12 heures.
+  /// Vérifie après [delay], puis toutes les 12 heures (Windows) ou, sur
+  /// Android, à chaque retour au premier plan et pendant que l'appli est
+  /// affichée, au plus une fois par heure.
   void start({Duration delay = const Duration(seconds: 15)}) {
     if (!supported) return;
     _timer?.cancel();
     _timer = Timer(delay, () async {
-      await check();
-      _timer = Timer.periodic(checkEvery, (_) => check());
+      _started = true;
+      if (checksWhenVisible) {
+        _timer = Timer.periodic(_visibleTick, (_) => checkIfDue());
+        await checkIfDue();
+      } else {
+        _timer = Timer.periodic(checkEvery, (_) => check());
+        await check();
+      }
     });
+  }
+
+  /// L'appli est affichée ([visible]) ou passe en arrière-plan.
+  void setVisible(bool visible) {
+    _visible = visible;
+    if (visible && _started && checksWhenVisible) checkIfDue();
+  }
+
+  /// Android : cherche si l'appli est affichée et si la dernière recherche
+  /// date d'au moins une heure (réussie ou non).
+  Future<void> checkIfDue() async {
+    if (!supported || !_visible) return;
+    final last = _lastAttempt;
+    if (last != null && _now().difference(last) < visibleCheckEvery) return;
+    await check();
   }
 
   @override
@@ -131,13 +170,14 @@ class UpdateController extends ChangeNotifier {
         status == UpdateStatus.installing) {
       return;
     }
+    _lastAttempt = _now();
     status = UpdateStatus.checking;
     error = null;
     notifyListeners();
     final client = _newClient();
     try {
       final found = await _latest(client);
-      lastCheck = DateTime.now();
+      lastCheck = _now();
       if (found == null) {
         update = null;
         status = UpdateStatus.upToDate;

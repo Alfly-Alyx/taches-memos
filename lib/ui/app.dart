@@ -67,6 +67,13 @@ class _TachesMemosAppState extends State<TachesMemosApp>
     if (AppLanguage.refresh()) setState(() {});
   }
 
+  /// Android : les mises à jour sont cherchées quand l'appli revient au
+  /// premier plan (au plus une fois par heure).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.updates?.setVisible(state == AppLifecycleState.resumed);
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
