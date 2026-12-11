@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/ai/ai_controller.dart';
-import 'package:taches_memos/ai/assistant.dart';
 import 'package:taches_memos/energy/energy_monitor.dart';
 import 'package:taches_memos/energy/energy_policy.dart';
 import 'package:taches_memos/model/models.dart';

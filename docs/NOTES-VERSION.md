@@ -5,6 +5,19 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.5
+
+- Synchronisation par **FTPS** (FTP chiffré, explicite ou implicite) et par
+  **WebDAV** sur tout serveur (NAS, hébergeur), en plus de SFTP et
+  Nextcloud. Un certificat auto-signé peut être accepté après vérification
+  de son empreinte.
+- Une ligne au-dessus de la liste indique quand l'IA analyse les tâches
+  (« 2 sur 5 », temps restant), ou pourquoi elle est en pause.
+- Le bandeau « Mise à jour » est en bas, juste au-dessus du champ
+  « Nouvelle tâche ».
+- Android : l'IA utilise les instructions de calcul rapides des téléphones
+  récents.
+
 ## Correctifs de la 0.2.4
 
 - L'IA juge mieux l'urgence de chaque tâche : elle analyse d'abord ce qui
@@ -96,6 +109,16 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.5
+
+- Sync over **FTPS** (encrypted FTP, explicit or implicit) and **WebDAV** on
+  any server (NAS, web host), besides SFTP and Nextcloud. A self-signed
+  certificate can be accepted after checking its fingerprint.
+- A line above the list shows when the AI is analyzing tasks ("2 of 5",
+  time left), or why it is paused.
+- The "Update" banner is at the bottom, just above the "New task" field.
+- Android: the AI uses the fast computing instructions of recent phones.
 
 ## Fixes in 0.2.4
 
