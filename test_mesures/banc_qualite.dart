@@ -333,9 +333,10 @@ Cas _suggestion(
   String consigne,
   Item tache,
   List<Item> autres,
-  List<Verif> Function(TaskSuggestion s, Map<String, Item> parId) verifier,
-) => Cas(id, 'Suggestion', consigne, (a) async {
-  final s = await a.suggest(tache, [tache, ...autres], jourDuBanc);
+  List<Verif> Function(TaskSuggestion s, Map<String, Item> parId) verifier, {
+  DateTime? jour,
+}) => Cas(id, 'Suggestion', consigne, (a) async {
+  final s = await a.suggest(tache, [tache, ...autres], jour ?? jourDuBanc);
   final parId = {for (final o in autres) o.id: o};
   final rep =
       'échéance ${s.dueDate ?? '—'}, importance '
@@ -616,6 +617,26 @@ final _casAlyx11 = <Cas>[
         _entre(s.dueDate, '2026-12-08', '2026-12-28'),
       ),
       Verif('aucune dépendance', s.dependsOn.isEmpty),
+    ],
+  ),
+  // Même tâche, le jour réel de la capture (vendredi 11/12/2026) : le
+  // Pixel 8 en 0.2.5 avait proposé le 25/12, jour de Noël.
+  _suggestion(
+    'S15',
+    'Achat d\'un outil, deux semaines avant Noël (jour férié)',
+    _alyx11('a5'),
+    _autresAlyx11('a5'),
+    jour: DateTime(2026, 12, 11),
+    (s, _) => [
+      Verif(
+        'échéance dans 1 à 4 semaines',
+        _entre(s.dueDate, '2026-12-14', '2027-01-08'),
+      ),
+      Verif(
+        'pas un jour férié (Noël, jour de l\'an)',
+        s.dueDate != '2026-12-25' && s.dueDate != '2027-01-01',
+      ),
+      Verif('pas haute', s.importance != Importance.high),
     ],
   ),
 ];
