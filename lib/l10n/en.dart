@@ -501,4 +501,16 @@ const Map<String, String> enStrings = {
       '“{title}” is replaced by these separate tasks, in the same list.',
   'Créer {length} tâches': 'Create {length} tasks',
   'Tâche scindée en {length} tâches': 'Task split into {length} tasks',
+  '1 tâche en attente': '1 task waiting',
+  '{v} tâches en attente': '{v} tasks waiting',
+  "Analyse par l'IA en pause : économiseur de batterie actif":
+      'AI analysis paused: battery saver is on',
+  "Analyse par l'IA en pause : batterie sous 20 %":
+      'AI analysis paused: battery below 20%',
+  "L'IA n'a pas pu analyser une tâche : nouvel essai plus tard":
+      'The AI could not analyze a task: it will try again later',
+  "L'IA analyse les tâches : {done} sur {total}":
+      'The AI is analyzing tasks: {done} of {total}',
+  "Reste moins d'une minute": 'Less than a minute left',
+  'Reste environ {v} min': 'About {v} min left',
 };
