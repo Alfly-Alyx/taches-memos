@@ -145,6 +145,21 @@ passed at build time (`--dart-define=ONEDRIVE_CLIENT_ID=…`,
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; GitHub secrets of the same
 names). Without it, these buttons are grayed out.
 
+## Usage log
+
+The app keeps a local log of how it runs, to measure battery use and AI
+speed over time (Android's statistics reset after a full charge or a
+restart). It holds only numbers and states: start and end of each AI
+analysis, duration, CPU time, tokens, battery, temperature, current, thermal
+status, charging or not, app on screen or not, model load and release,
+update checks. Never the title or content of a task or memo. Nothing is sent.
+
+- Android: `/sdcard/Android/data/fr.alyx.taches_memos/files/journal/utilisation.jsonl`
+  (`adb pull`, then `adb shell rm` to start over).
+- Windows: `journal\utilisation.jsonl` in the app data folder.
+
+It starts over with each new version; past 50 MB, the oldest half is removed.
+
 ## Install and updates
 
 Each push to `main` builds the app with GitHub Actions. A `vX.Y.Z` (or

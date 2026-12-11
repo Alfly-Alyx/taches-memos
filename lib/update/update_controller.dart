@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 
 import '../energy/foreground_work.dart';
 import 'version.dart';
+import '../diag/usage_journal.dart';
 
 /// Publication plus récente trouvée sur GitHub.
 class AvailableUpdate {
@@ -181,15 +182,21 @@ class UpdateController extends ChangeNotifier {
       if (found == null) {
         update = null;
         status = UpdateStatus.upToDate;
+        UsageJournal.log('maj', {'resultat': 'a_jour'});
         notifyListeners();
         return;
       }
       update = found;
       status = UpdateStatus.available;
+      UsageJournal.log('maj', {
+        'resultat': 'disponible',
+        'nouvelle': found.version,
+      });
       notifyListeners();
       if (autoDownload) await download();
     } catch (e) {
       // Pas de réseau ou GitHub indisponible : nouvel essai plus tard.
+      UsageJournal.log('maj', {'resultat': 'echec'});
       status = update == null ? UpdateStatus.idle : UpdateStatus.available;
       error = tr('Recherche impossible : {e}', {'e': e});
       notifyListeners();

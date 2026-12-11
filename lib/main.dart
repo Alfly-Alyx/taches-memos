@@ -11,12 +11,14 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'ai/ai_controller.dart';
 import 'ai/model_manager.dart';
 import 'data/database.dart';
+import 'diag/usage_journal.dart';
 import 'energy/energy_monitor.dart';
 import 'state/app_state.dart';
 import 'sync/account.dart';
 import 'sync/sync_controller.dart';
 import 'ui/app.dart';
 import 'update/update_controller.dart';
+import 'update/version.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,8 +40,46 @@ Future<void> main() async {
   final state = AppState(db);
   await state.load();
 
+  // Journal d'utilisation (chiffres seulement), lisible par adb sur
+  // Android : dossier de l'appli dans le stockage partagé.
+  Directory? journalBase;
+  if (Platform.isAndroid) {
+    try {
+      journalBase = await getExternalStorageDirectory();
+    } catch (_) {}
+  }
+  await UsageJournal.open(
+    Directory(p.join((journalBase ?? dir).path, 'journal')),
+    version: appVersion,
+  );
+  unawaited(
+    UsageJournal.logDevice('lancement', {
+      'version': appVersion,
+      'systeme': Platform.operatingSystem,
+      'coeurs': Platform.numberOfProcessors,
+    }),
+  );
+
   final energy = EnergyMonitor();
   await energy.start();
+  energy.addListener(
+    () => UsageJournal.log('energie', energy.state.toJournal()),
+  );
+  AppLifecycleListener(
+    onStateChange: (s) {
+      if (s == AppLifecycleState.resumed ||
+          s == AppLifecycleState.paused ||
+          s == AppLifecycleState.detached) {
+        unawaited(UsageJournal.logDevice('cycle', {'etat': s.name}));
+      }
+    },
+  );
+  // Relevé toutes les 15 minutes tant que l'appli tourne (au premier plan,
+  // ou en arrière-plan pendant un calcul) ; rien quand Android la gèle.
+  Timer.periodic(
+    const Duration(minutes: 15),
+    (_) => UsageJournal.logDevice('releve', energy.state.toJournal()),
+  );
   final sync = SyncController(
     db: db,
     state: state,

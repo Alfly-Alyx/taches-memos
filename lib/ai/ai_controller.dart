@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../data/database.dart';
+import '../diag/usage_journal.dart';
 import '../energy/energy_monitor.dart';
 import '../energy/foreground_work.dart';
 import '../energy/energy_policy.dart';
@@ -308,12 +309,26 @@ class AiController extends ChangeNotifier {
     busy = true;
     lastError = null;
     notifyListeners();
+    final sw = Stopwatch()..start();
+    final cpu0 = UsageJournal.cpuMs();
+    var ok = false;
     try {
-      return await action(assistant);
+      final r = await action(assistant);
+      ok = true;
+      return r;
     } catch (e) {
       lastError = e is AiException ? e.message : '$e';
       rethrow;
     } finally {
+      final cpu1 = UsageJournal.cpuMs();
+      unawaited(
+        UsageJournal.logDevice('ia_demande', {
+          'ok': ok,
+          'duree_ms': sw.elapsedMilliseconds,
+          if (cpu0 != null && cpu1 != null) 'cpu_ms_demande': cpu1 - cpu0,
+          ...energy.state.toJournal(),
+        }),
+      );
       busy = false;
       _armIdle();
       notifyListeners();
@@ -444,8 +459,13 @@ class AiController extends ChangeNotifier {
           _notify();
           continue;
         }
+        final cpu0 = UsageJournal.cpuMs();
+        final sw = Stopwatch()..start();
+        await UsageJournal.logDevice('ia_tache_debut', {
+          'file': _queue.length,
+          ...energy.state.toJournal(),
+        });
         try {
-          final sw = Stopwatch()..start();
           final s = await assistant.suggest(
             task,
             state.openTasks,
@@ -456,10 +476,23 @@ class AiController extends ChangeNotifier {
           _runDone++;
           _runTime += sw.elapsed;
           _notify();
+          final cpu1 = UsageJournal.cpuMs();
+          await UsageJournal.logDevice('ia_tache_fin', {
+            'ok': true,
+            'duree_ms': sw.elapsedMilliseconds,
+            if (cpu0 != null && cpu1 != null) 'cpu_tache_ms': cpu1 - cpu0,
+            'file': _queue.length,
+            ...energy.state.toJournal(),
+          });
         } catch (e) {
           // La tâche reste dans la file : nouvel essai au prochain créneau.
           lastError = e is AiException ? e.message : '$e';
           debugPrint('IA de fond : échec pour une tâche : $lastError');
+          UsageJournal.log('ia_tache_fin', {
+            'ok': false,
+            'duree_ms': sw.elapsedMilliseconds,
+            'erreur': e.runtimeType.toString(),
+          });
           failed = true;
           _stalled = true;
           _notify();

@@ -255,6 +255,24 @@ Program Files** (droits d'administrateur demandés). Une ancienne
 installation dans `%LOCALAPPDATA%\Programs\TachesMemos` est retirée
 automatiquement ; les données restent dans `%APPDATA%\fr.alyx\taches_memos`.
 
+## Journal d'utilisation
+
+L'appli tient un journal local de son fonctionnement, pour mesurer la
+batterie et la vitesse de l'IA sur la durée (les statistiques d'Android
+repartent à zéro après une charge complète ou un redémarrage). Il ne
+contient que des chiffres et des états : début et fin de chaque analyse
+par l'IA, durée, temps processeur, jetons, batterie, température, courant,
+état thermique, en charge ou non, appli affichée ou non, chargement et
+libération du modèle, recherche de mise à jour. Jamais le titre ni le
+contenu d'une tâche ou d'un mémo. Rien n'est envoyé.
+
+- Android : `/sdcard/Android/data/fr.alyx.taches_memos/files/journal/utilisation.jsonl`
+  (`adb pull`, puis `adb shell rm` pour repartir de zéro).
+- Windows : `journal\utilisation.jsonl` dans le dossier de données de l'appli.
+
+Il repart à zéro à chaque nouvelle version ; au-delà de 50 Mo, la moitié la
+plus ancienne est retirée.
+
 ## Mises à jour
 
 L'appli consulte les *Releases* du dépôt (sans compte, une seule requête) :
