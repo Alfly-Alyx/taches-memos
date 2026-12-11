@@ -17,6 +17,10 @@ encore en développement. Gardez une copie de ce qui est important.
   « Nouvelle tâche ».
 - Android : l'IA utilise les instructions de calcul rapides des téléphones
   récents.
+- Durées, échéances et importances proposées plus justes : la durée compte
+  le trajet (sortie, visite, achat en magasin) ; « rdv dentiste » sans date
+  veut dire prendre le rendez-vous ; sorties, loisirs et achats d'objets
+  sans urgence passent en importance basse.
 
 ## Correctifs de la 0.2.4
 
@@ -119,6 +123,10 @@ Keep a copy of anything important.
   time left), or why it is paused.
 - The "Update" banner is at the bottom, just above the "New task" field.
 - Android: the AI uses the fast computing instructions of recent phones.
+- More accurate durations, due dates and importance: the duration includes
+  travel (outing, visit, shopping); "dentist appt" with no date means booking
+  the appointment; outings, hobbies and non-urgent purchases of objects get
+  low importance.
 
 ## Fixes in 0.2.4
 
