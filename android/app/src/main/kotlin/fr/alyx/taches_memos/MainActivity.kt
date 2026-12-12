@@ -15,6 +15,22 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
+     * Retour après une mise en veille avec le clavier ouvert : Android ne
+     * renvoyait pas les marges de la fenêtre et la page restait réduite de
+     * moitié, comme si le clavier était encore là (Pixel 8, 12/12/2026). On
+     * les redemande au retour et quand la fenêtre reprend le focus.
+     */
+    override fun onResume() {
+        super.onResume()
+        window?.decorView?.requestApplyInsets()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window?.decorView?.requestApplyInsets()
+    }
+
+    /**
      * Android 13 et plus : la notification « travail en cours » du service
      * au premier plan (IA, téléchargement) est masquée sans cette
      * autorisation. Demandée une seule fois, au premier lancement.

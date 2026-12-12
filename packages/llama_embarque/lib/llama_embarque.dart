@@ -75,6 +75,7 @@ class LlamaStats {
     this.threads = 0,
     this.decodeMs = 0,
     this.samplingMs = 0,
+    this.grammarRetries = 0,
   });
 
   final int promptTokens;
@@ -94,6 +95,10 @@ class LlamaStats {
   /// jetons (grammaire comprise), en millisecondes.
   final int decodeMs;
   final int samplingMs;
+
+  /// Jetons tirés une seconde fois, la grammaire appliquée à tout le
+  /// vocabulaire (le premier tirage, libre, ne convenait pas).
+  final int grammarRetries;
 
   /// Jetons produits par seconde (un jeton vaut environ 0,75 mot).
   double get tokensPerSecond =>
@@ -199,7 +204,7 @@ class LlamaEmbarque {
 
   LlamaStats stats(int handle) {
     return using((arena) {
-      final s = arena<Int64>(8);
+      final s = arena<Int64>(9);
       _stats(Pointer<_Moteur>.fromAddress(handle), s);
       return LlamaStats(
         promptTokens: s[0],
@@ -210,6 +215,7 @@ class LlamaEmbarque {
         threads: s[5],
         decodeMs: s[6],
         samplingMs: s[7],
+        grammarRetries: s[8],
       );
     });
   }

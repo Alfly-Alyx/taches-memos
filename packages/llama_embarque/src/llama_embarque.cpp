@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <clocale>
 #include <cstdlib>
 #include <cstring>
@@ -243,7 +244,8 @@ struct le_moteur {
   // puis fils de calcul utilisés
   // puis, pendant l'écriture : ms de calcul (modèle) et ms de tirage du
   // jeton (grammaire comprise)
-  int64_t stats[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+  // puis nombre de jetons retirés avec la grammaire
+  int64_t stats[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
   // Consigne déjà lue (message système) : ses jetons et l'état du modèle
   // juste après eux. Les analyses de fond envoient la même consigne pour
   // chaque tâche ; la relire coûtait 64 % du calcul (Pixel 8, 11/12/2026).
@@ -440,18 +442,22 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     return nullptr;
   }
 
-  // 3. Échantillonneur : grammaire éventuelle, puis tirage.
-  llama_sampler* ech =
-      llama_sampler_chain_init(llama_sampler_chain_default_params());
+  // 3. Échantillonneur : tirage libre, puis grammaire éventuelle à part.
+  // Appliquer la grammaire à tout le vocabulaire (~248 000 jetons pour
+  // Qwen3.5) coûtait 74 à 121 ms par jeton, 35 à 50 % de l'écriture (Pixel 8,
+  // 12/12/2026). On tire d'abord sans elle, puis on vérifie le seul jeton
+  // tiré ; s'il ne convient pas, on retire avec la grammaire sur tout le
+  // vocabulaire (méthode de llama.cpp, common/sampling.cpp).
+  llama_sampler* grammaire_s = nullptr;
   if (grammaire != nullptr && *grammaire != '\0') {
-    llama_sampler* g = llama_sampler_init_grammar(m->vocab, grammaire, "root");
-    if (g == nullptr) {
-      llama_sampler_free(ech);
+    grammaire_s = llama_sampler_init_grammar(m->vocab, grammaire, "root");
+    if (grammaire_s == nullptr) {
       ecrire_erreur(erreur, taille_erreur, "Grammaire de sortie invalide.");
       return nullptr;
     }
-    llama_sampler_chain_add(ech, g);
   }
+  llama_sampler* ech =
+      llama_sampler_chain_init(llama_sampler_chain_default_params());
   if (temperature <= 0.0f) {
     llama_sampler_chain_add(ech, llama_sampler_init_greedy());
   } else {
@@ -461,6 +467,37 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     llama_sampler_chain_add(ech, llama_sampler_init_temp(temperature));
     llama_sampler_chain_add(ech, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
   }
+  const int32_t n_vocab = llama_vocab_n_tokens(m->vocab);
+  std::vector<llama_token_data> candidats(static_cast<size_t>(n_vocab));
+  int64_t retirages = 0;
+  auto tirer = [&]() -> llama_token {
+    const float* logits = llama_get_logits_ith(m->contexte, -1);
+    auto remplir = [&]() {
+      for (int32_t t = 0; t < n_vocab; ++t) {
+        candidats[t] = llama_token_data{t, logits[t], 0.0f};
+      }
+      return llama_token_data_array{candidats.data(), candidats.size(), -1,
+                                    false};
+    };
+    llama_token_data_array tous = remplir();
+    llama_sampler_apply(ech, &tous);
+    llama_token choisi = tous.data[tous.selected].id;
+    if (grammaire_s != nullptr) {
+      llama_token_data seul{choisi, 1.0f, 0.0f};
+      llama_token_data_array un{&seul, 1, -1, false};
+      llama_sampler_apply(grammaire_s, &un);
+      if (!std::isfinite(seul.logit)) {
+        ++retirages;
+        tous = remplir();
+        llama_sampler_apply(grammaire_s, &tous);
+        llama_sampler_apply(ech, &tous);
+        choisi = tous.data[tous.selected].id;
+      }
+      llama_sampler_accept(grammaire_s, choisi);
+    }
+    llama_sampler_accept(ech, choisi);
+    return choisi;
+  };
 
   // 4. Lecture de l'invite par lots, puis génération jeton par jeton.
   llama_memory_t memoire = llama_get_memory(m->contexte);
@@ -509,6 +546,25 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
         opt.fils > 0 ? std::min(opt.fils, m->n_fils) : m->n_fils;
     int32_t n = coeurs_de_calcul(maximum, masque);
     if (!opt.epingle) std::memset(masque, 0, sizeof(masque));
+#if defined(__ANDROID__)
+    // Le fil appelant calcule aussi (fil 0) : même restriction. Dart peut
+    // faire tourner l'isolat sur un autre fil d'un appel à l'autre.
+    if (n > 0) {
+      cpu_set_t ens;
+      CPU_ZERO(&ens);
+      bool vide = true;
+      for (int i = 0; i < GGML_MAX_N_THREADS && i < CPU_SETSIZE; ++i) {
+        if (masque[i]) {
+          CPU_SET(i, &ens);
+          vide = false;
+        }
+      }
+      if (vide) {
+        for (int i = 0; i < 64 && i < CPU_SETSIZE; ++i) CPU_SET(i, &ens);
+      }
+      sched_setaffinity(0, sizeof(ens), &ens);
+    }
+#endif
     if (n > 0 && (n != m->n_actifs || opt.prio != m->prio ||
                   opt.poll != m->poll ||
                   std::memcmp(masque, m->masque, sizeof(masque)) != 0)) {
@@ -532,25 +588,6 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
       }
     }
     n_fils = m->n_actifs;
-#if defined(__ANDROID__)
-    // Le fil appelant calcule aussi (fil 0) : même restriction. Dart peut
-    // faire tourner l'isolat sur un autre fil d'un appel à l'autre.
-    if (n > 0) {
-      cpu_set_t ens;
-      CPU_ZERO(&ens);
-      bool vide = true;
-      for (int i = 0; i < GGML_MAX_N_THREADS && i < CPU_SETSIZE; ++i) {
-        if (m->masque[i]) {
-          CPU_SET(i, &ens);
-          vide = false;
-        }
-      }
-      if (vide) {
-        for (int i = 0; i < 64 && i < CPU_SETSIZE; ++i) CPU_SET(i, &ens);
-      }
-      sched_setaffinity(0, sizeof(ens), &ens);
-    }
-#endif
   }
   llama_set_n_threads(m->contexte, n_fils, n_fils);
 
@@ -605,7 +642,7 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
       break;
     }
     const auto ta = horloge::now();
-    llama_token suivant = llama_sampler_sample(ech, m->contexte, -1);
+    llama_token suivant = tirer();
     const auto tb = horloge::now();
     duree_tirage += tb - ta;
     if (llama_vocab_is_eog(m->vocab, suivant)) break;
@@ -622,6 +659,7 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     }
   }
   llama_sampler_free(ech);
+  if (grammaire_s != nullptr) llama_sampler_free(grammaire_s);
   const auto t2 = horloge::now();
 
   if (!ok) {
@@ -640,6 +678,7 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   m->stats[5] = n_fils;
   m->stats[6] = ms(duree_calcul);
   m->stats[7] = ms(duree_tirage);
+  m->stats[8] = retirages;
   char* sortie = static_cast<char*>(std::malloc(reponse.size() + 1));
   if (sortie == nullptr) {
     ecrire_erreur(erreur, taille_erreur, "Mémoire insuffisante.");
@@ -654,7 +693,7 @@ void le_liberer_texte(char* texte) { std::free(texte); }
 
 void le_statistiques(le_moteur* m, int64_t* sortie) {
   if (m == nullptr || sortie == nullptr) return;
-  for (int i = 0; i < 8; ++i) sortie[i] = m->stats[i];
+  for (int i = 0; i < 9; ++i) sortie[i] = m->stats[i];
 }
 
 void le_decharger(le_moteur* m) {
