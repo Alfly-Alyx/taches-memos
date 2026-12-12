@@ -195,6 +195,8 @@ class EmbeddedEngine implements AiEngine {
         'ecriture_calcul_ms': s[6],
         'ecriture_tirage_ms': s[7],
         'retirages_grammaire': s[8],
+        'consigne_origine': const ['aucune', 'memoire', 'fichier'][s[9]],
+        'consigne_enregistree': s[10] == 1,
         'jetons_generes': s[1],
         'invite_ms': s[2],
         'generation_ms': s[3],
@@ -372,6 +374,8 @@ class _Worker {
                   s.decodeMs,
                   s.samplingMs,
                   s.grammarRetries,
+                  s.cacheSource,
+                  s.cacheWritten ? 1 : 0,
                 ],
               },
             ]);

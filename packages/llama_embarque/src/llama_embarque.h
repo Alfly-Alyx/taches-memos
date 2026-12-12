@@ -40,13 +40,14 @@ LE_API char* le_generer(le_moteur* moteur, const char* systeme,
 
 LE_API void le_liberer_texte(char* texte);
 
-// Mesures de la dernière génération réussie, dans [sortie] (4 valeurs) :
+// Mesures de la dernière génération réussie, dans [sortie] :
 // jetons lus (invite), jetons produits, durée de lecture de l'invite et
 // durée de production, en millisecondes, puis jetons de la consigne repris
 // de l'appel précédent (non relus), fils de calcul utilisés, puis, pendant
 // l'écriture, ms de calcul du modèle et ms de tirage des jetons (grammaire
-// comprise), puis nombre de jetons retirés avec la grammaire. Écrit 9
-// valeurs.
+// comprise), puis nombre de jetons retirés avec la grammaire, provenance
+// de la consigne reprise (0 aucune, 1 mémoire, 2 fichier) et 1 si la
+// consigne vient d'être enregistrée dans un fichier. Écrit 11 valeurs.
 LE_API void le_statistiques(le_moteur* moteur, int64_t* sortie);
 
 // Libère le modèle et toute la mémoire associée.

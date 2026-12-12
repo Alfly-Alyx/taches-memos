@@ -76,6 +76,8 @@ class LlamaStats {
     this.decodeMs = 0,
     this.samplingMs = 0,
     this.grammarRetries = 0,
+    this.cacheSource = 0,
+    this.cacheWritten = false,
   });
 
   final int promptTokens;
@@ -99,6 +101,15 @@ class LlamaStats {
   /// Jetons tirés une seconde fois, la grammaire appliquée à tout le
   /// vocabulaire (le premier tirage, libre, ne convenait pas).
   final int grammarRetries;
+
+  /// Provenance de la consigne reprise : 0 aucune (lue en entier),
+  /// 1 mémoire (appel précédent), 2 fichier (enregistrée lors d'un
+  /// chargement précédent du modèle).
+  final int cacheSource;
+
+  /// La consigne lue en entier a été enregistrée dans un fichier, pour les
+  /// prochains chargements du modèle.
+  final bool cacheWritten;
 
   /// Jetons produits par seconde (un jeton vaut environ 0,75 mot).
   double get tokensPerSecond =>
@@ -204,7 +215,7 @@ class LlamaEmbarque {
 
   LlamaStats stats(int handle) {
     return using((arena) {
-      final s = arena<Int64>(9);
+      final s = arena<Int64>(11);
       _stats(Pointer<_Moteur>.fromAddress(handle), s);
       return LlamaStats(
         promptTokens: s[0],
@@ -216,6 +227,8 @@ class LlamaEmbarque {
         decodeMs: s[6],
         samplingMs: s[7],
         grammarRetries: s[8],
+        cacheSource: s[9],
+        cacheWritten: s[10] != 0,
       );
     });
   }
