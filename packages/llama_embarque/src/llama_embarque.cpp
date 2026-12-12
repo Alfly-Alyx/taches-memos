@@ -540,7 +540,10 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
       CPU_ZERO(&ens);
       bool vide = true;
       for (int i = 0; i < GGML_MAX_N_THREADS && i < CPU_SETSIZE; ++i) {
-        if (m->masque[i]) CPU_SET(i, &ens), vide = false;
+        if (m->masque[i]) {
+          CPU_SET(i, &ens);
+          vide = false;
+        }
       }
       if (vide) {
         for (int i = 0; i < 64 && i < CPU_SETSIZE; ++i) CPU_SET(i, &ens);
