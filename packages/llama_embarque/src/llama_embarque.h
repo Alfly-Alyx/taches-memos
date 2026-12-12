@@ -45,7 +45,8 @@ LE_API void le_liberer_texte(char* texte);
 // durée de production, en millisecondes, puis jetons de la consigne repris
 // de l'appel précédent (non relus), fils de calcul utilisés, puis, pendant
 // l'écriture, ms de calcul du modèle et ms de tirage des jetons (grammaire
-// comprise). Écrit 8 valeurs.
+// comprise), puis nombre de jetons retirés avec la grammaire. Écrit 9
+// valeurs.
 LE_API void le_statistiques(le_moteur* moteur, int64_t* sortie);
 
 // Libère le modèle et toute la mémoire associée.

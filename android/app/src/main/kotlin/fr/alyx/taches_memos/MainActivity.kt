@@ -4,7 +4,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -12,6 +15,46 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         demanderNotifications()
+    }
+
+    /**
+     * Retour après un passage en arrière-plan avec le clavier ouvert : la
+     * page restait réduite de moitié, comme si le clavier était encore là
+     * (Pixel 8, 12/12/2026). Le clavier se ferme pendant que l'appli est
+     * arrêtée ; l'animation de fermeture n'arrive pas à son terme et Flutter
+     * garde les anciennes marges. Au retour, on redonne directement à la
+     * vue Flutter les marges actuelles de la fenêtre.
+     */
+    override fun onResume() {
+        super.onResume()
+        rafraichirMarges()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) rafraichirMarges()
+    }
+
+    private fun rafraichirMarges() {
+        val decor = window?.decorView ?: return
+        decor.requestApplyInsets()
+        decor.postDelayed({
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val vue = trouverFlutterView(decor)
+                val marges = vue?.rootWindowInsets
+                if (vue != null && marges != null) vue.onApplyWindowInsets(marges)
+            }
+        }, 300)
+    }
+
+    private fun trouverFlutterView(v: View): FlutterView? {
+        if (v is FlutterView) return v
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) {
+                trouverFlutterView(v.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
     }
 
     /**
