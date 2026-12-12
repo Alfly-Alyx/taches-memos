@@ -75,24 +75,62 @@ bool processeur_compatible() {
 #endif
 }
 
-// Fils de calcul pour CE calcul, au plus [maximum]. Android range l'appli
-// dans un groupe de cœurs selon son état : à l'écran tous les cœurs, avec
-// le service de fond (écran éteint) tous sauf le plus grand, en arrière-plan
-// les petits seulement (relevé adb 12/12/2026 : Pixel 9 « foreground » =
-// cpu 0-6, soit 4 petits A520 + 3 A720 ; Pixel 8 = 0-7, 4 petits + 4 A715).
-// Les fils s'attendent à chaque étape : un fil posé sur un petit cœur
-// ralentit tous les autres. On en met donc autant que de cœurs non petits
-// permis (Pixel 9 écran éteint : 3 au lieu de 4), ou, s'il n'y a que des
-// petits cœurs, autant que de petits cœurs.
-int32_t fils_utiles(int32_t maximum) {
+// Cœurs de calcul pour CE calcul, au plus [maximum] : remplit [masque]
+// (GGML_MAX_N_THREADS cases) et renvoie leur nombre, 0 si on ne sait pas
+// (alors : [maximum] fils, placés par le système).
+//
+// Android range l'appli dans un groupe de cœurs selon son état : à l'écran
+// tous les cœurs, avec le service de fond tous sauf le plus grand, en
+// arrière-plan les petits seulement (relevé adb 12/12/2026 : Pixel 9
+// « foreground » = cpu 0-6, soit 4 petits A520 + 3 A720 ; Pixel 8 = 0-7,
+// 4 petits A510 + 4 A715). Les fils s'attendent à chaque étape de
+// l'écriture d'un jeton : un seul fil posé sur un petit cœur impose son
+// rythme aux autres (Pixel 8 écran éteint sur batterie, 12/12/2026 :
+// 0,6-0,9 jeton/s au lieu de 4,6, un fil occupé et trois en attente). On
+// garde donc les fils sur les cœurs non petits permis (Pixel 9 écran
+// éteint : 3), ou, s'il n'y a que des petits cœurs, sur ceux-là.
+//
+// Les cœurs permis se lisent sur le fil principal de l'appli
+// (/proc/self/status) : les fils de calcul, eux, sont restreints par nous.
+int32_t coeurs_de_calcul(int32_t maximum, bool* masque) {
+  std::memset(masque, 0, GGML_MAX_N_THREADS * sizeof(bool));
 #if defined(__ANDROID__)
-  cpu_set_t permis;
-  CPU_ZERO(&permis);
-  if (sched_getaffinity(0, sizeof(permis), &permis) != 0) return maximum;
-  long freq[CPU_SETSIZE];
+  bool permis[GGML_MAX_N_THREADS] = {false};
+  bool lu = false;
+  if (FILE* f = std::fopen("/proc/self/status", "r")) {
+    char ligne[512];
+    while (std::fgets(ligne, sizeof(ligne), f) != nullptr) {
+      if (std::strncmp(ligne, "Cpus_allowed_list:", 18) != 0) continue;
+      const char* c = ligne + 18;
+      while (*c != '\0' && *c != '\n') {
+        while (*c == ' ' || *c == '\t' || *c == ',') ++c;
+        if (*c < '0' || *c > '9') break;
+        char* fin = nullptr;
+        long a = std::strtol(c, &fin, 10);
+        long b = a;
+        c = fin;
+        if (*c == '-') b = std::strtol(c + 1, &fin, 10), c = fin;
+        for (long i = a; i <= b && i < GGML_MAX_N_THREADS; ++i) {
+          if (i >= 0) permis[i] = lu = true;
+        }
+      }
+      break;
+    }
+    std::fclose(f);
+  }
+  if (!lu) {
+    cpu_set_t ens;
+    CPU_ZERO(&ens);
+    if (sched_getaffinity(0, sizeof(ens), &ens) != 0) return 0;
+    for (int i = 0; i < GGML_MAX_N_THREADS && i < CPU_SETSIZE; ++i) {
+      if (CPU_ISSET(i, &ens)) permis[i] = lu = true;
+    }
+    if (!lu) return 0;
+  }
+  long freq[GGML_MAX_N_THREADS] = {0};
   int n = 0;
   long fmin = 0, fmax = 0;
-  for (; n < CPU_SETSIZE; ++n) {
+  for (; n < GGML_MAX_N_THREADS; ++n) {
     char chemin[96];
     std::snprintf(chemin, sizeof(chemin),
                   "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", n);
@@ -105,21 +143,31 @@ int32_t fils_utiles(int32_t maximum) {
     if (v > 0 && (fmin == 0 || v < fmin)) fmin = v;
     if (v > fmax) fmax = v;
   }
-  if (n == 0) return maximum;
-  int grands = 0, petits = 0;
+  if (n == 0) return 0;
+  // Cœurs non petits permis, les plus rapides d'abord (le plus grand n'est
+  // permis qu'à l'écran).
+  std::vector<int> grands, petits;
   for (int i = 0; i < n; ++i) {
-    if (!CPU_ISSET(i, &permis)) continue;
+    if (!permis[i]) continue;
     if (fmin < fmax && freq[i] == fmin) {
-      ++petits;
+      petits.push_back(i);
     } else {
-      ++grands;
+      grands.push_back(i);
     }
   }
-  int32_t r = grands > 0 ? grands : petits;
-  if (r <= 0) return maximum;
-  return std::min(r, maximum);
+  std::vector<int>& choix = grands.empty() ? petits : grands;
+  std::stable_sort(choix.begin(), choix.end(),
+                   [&](int a, int b) { return freq[a] > freq[b]; });
+  int32_t r = 0;
+  for (int c : choix) {
+    if (r >= maximum) break;
+    masque[c] = true;
+    ++r;
+  }
+  return r;
 #else
-  return maximum;
+  (void)maximum;
+  return 0;
 #endif
 }
 
@@ -143,7 +191,9 @@ struct le_moteur {
   // Fils de calcul en priorité basse : l'ordinateur reste fluide pendant
   // que l'IA travaille (demande d'Alyx, 06/12/2026).
   ggml_threadpool* fils = nullptr;
-  int32_t n_fils = 1;  // taille de la réserve de fils
+  int32_t n_fils = 1;  // fils demandés au chargement (maximum)
+  int32_t n_actifs = 0;  // fils de la réserve actuelle
+  bool masque[GGML_MAX_N_THREADS] = {false};  // cœurs de la réserve actuelle
   std::string gabarit;
   int32_t taille_lot = 512;
   std::mutex occupe;
@@ -226,6 +276,7 @@ le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
         fils > 0 ? fils : static_cast<int>(pc.n_threads));
     parametres.prio = GGML_SCHED_PRIO_LOW;
     m->n_fils = parametres.n_threads;
+    m->n_actifs = parametres.n_threads;
     m->fils = ggml_threadpool_new(&parametres);
     if (m->fils != nullptr) llama_attach_threadpool(contexte, m->fils, m->fils);
   }
@@ -404,7 +455,44 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     return r;
   };
 
-  const int32_t n_fils = fils_utiles(m->n_fils);
+  // Fils posés sur les bons cœurs ; la réserve est refaite quand les cœurs
+  // permis changent (appli affichée, service de fond, arrière-plan).
+  int32_t n_fils = m->n_actifs;
+  {
+    bool masque[GGML_MAX_N_THREADS];
+    const int32_t n = coeurs_de_calcul(m->n_fils, masque);
+    if (n > 0 && (n != m->n_actifs ||
+                  std::memcmp(masque, m->masque, sizeof(masque)) != 0)) {
+      ggml_threadpool_params p = ggml_threadpool_params_default(n);
+      std::memcpy(p.cpumask, masque, sizeof(masque));
+      p.strict_cpu = false;  // chaque fil sur l'un de ces cœurs
+      p.prio = GGML_SCHED_PRIO_LOW;
+      ggml_threadpool* nouvelle = ggml_threadpool_new(&p);
+      if (nouvelle != nullptr) {
+        if (m->fils != nullptr) {
+          llama_detach_threadpool(m->contexte);
+          ggml_threadpool_free(m->fils);
+        }
+        m->fils = nouvelle;
+        llama_attach_threadpool(m->contexte, nouvelle, nouvelle);
+        m->n_actifs = n;
+        std::memcpy(m->masque, masque, sizeof(masque));
+      }
+    }
+    n_fils = m->n_actifs;
+#if defined(__ANDROID__)
+    // Le fil appelant calcule aussi (fil 0) : même restriction. Dart peut
+    // faire tourner l'isolat sur un autre fil d'un appel à l'autre.
+    if (n > 0) {
+      cpu_set_t ens;
+      CPU_ZERO(&ens);
+      for (int i = 0; i < GGML_MAX_N_THREADS && i < CPU_SETSIZE; ++i) {
+        if (m->masque[i]) CPU_SET(i, &ens);
+      }
+      sched_setaffinity(0, sizeof(ens), &ens);
+    }
+#endif
+  }
   llama_set_n_threads(m->contexte, n_fils, n_fils);
 
   using horloge = std::chrono::steady_clock;
