@@ -194,6 +194,7 @@ class EmbeddedEngine implements AiEngine {
         'fils': s[5],
         'ecriture_calcul_ms': s[6],
         'ecriture_tirage_ms': s[7],
+        'retirages_grammaire': s[8],
         'jetons_generes': s[1],
         'invite_ms': s[2],
         'generation_ms': s[3],
@@ -370,6 +371,7 @@ class _Worker {
                   s.threads,
                   s.decodeMs,
                   s.samplingMs,
+                  s.grammarRetries,
                 ],
               },
             ]);
