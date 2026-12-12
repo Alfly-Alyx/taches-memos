@@ -15,6 +15,18 @@ on:
         description: 'Options --dart-define supplémentaires (banc : BANC_MODELES, BANC_CATEGORIES…)'
         required: false
         default: ''
+      windows:
+        description: "Compiler aussi l'application Windows"
+        type: boolean
+        required: false
+        default: false
+
+# Dépôt privé (12/12/2026) : minutes de CI comptées (Windows compte double).
+# Un nouveau lancement sur la même branche (et, en lancement manuel, avec
+# les mêmes réglages) arrête le précédent, sauf pour les étiquettes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.cible }}-${{ inputs.options }}-${{ inputs.windows }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   FLUTTER_VERSION: '3.50.1'
@@ -90,6 +102,8 @@ jobs:
   android:
     name: APK Android
     needs: tests
+    # Pas sur main (déjà compilé dans la PR, recompilé par l'étiquette).
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -166,6 +180,10 @@ jobs:
   windows:
     name: Application Windows
     needs: tests
+    # Étiquettes, main après fusion, ou lancement manuel avec « windows ».
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
