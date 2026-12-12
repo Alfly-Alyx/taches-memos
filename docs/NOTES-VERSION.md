@@ -5,6 +5,19 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.8
+
+- L'IA écrit ses réponses plus vite : le choix de chaque mot ne vérifie
+  plus tout le vocabulaire du modèle, seulement le mot choisi (Pixel 8,
+  écran éteint : environ 30 s par tâche, 5 à 5,5 mots-jetons par seconde ;
+  le choix des mots prenait 9 à 16 s par tâche, il prend moins d'une
+  demi-seconde). Qualité des propositions inchangée ou meilleure (banc :
+  97 %).
+- Android : le calcul peut passer d'un cœur rapide à un autre si l'un est
+  occupé par une autre appli.
+- Android : après une mise en veille avec le clavier ouvert, la page ne
+  reste plus réduite de moitié au retour.
+
 ## Nouveautés de la 0.2.7
 
 - L'IA analyse chaque tâche environ deux fois plus vite : les consignes,
@@ -145,6 +158,18 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.8
+
+- The AI writes its answers faster: choosing each word no longer checks the
+  model's whole vocabulary, only the chosen word (Pixel 8, screen off: about
+  30 s per task, 5 to 5.5 tokens per second; word choice took 9 to 16 s per
+  task, it now takes under half a second). Suggestion quality unchanged or
+  better (benchmark: 97%).
+- Android: computing can move from one fast core to another when another
+  app keeps one busy.
+- Android: after going to sleep with the keyboard open, the page no longer
+  stays half-height when you come back.
 
 ## New in 0.2.7
 
