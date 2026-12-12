@@ -22,6 +22,7 @@ class AiRunStats {
     required this.promptMs,
     required this.generationMs,
     this.cachedTokens = 0,
+    this.threads = 0,
   });
 
   final int promptTokens;
@@ -31,6 +32,9 @@ class AiRunStats {
 
   /// Jetons de la consigne repris de l'appel précédent (non relus).
   final int cachedTokens;
+
+  /// Fils de calcul utilisés pour cet appel.
+  final int threads;
 
   double get tokensPerSecond =>
       generationMs <= 0 ? 0 : generatedTokens * 1000 / generationMs;
@@ -182,6 +186,7 @@ class EmbeddedEngine implements AiEngine {
         promptMs: s[2],
         generationMs: s[3],
         cachedTokens: s[4],
+        threads: s[5],
       );
       UsageJournal.log('ia_appel', {
         'jetons_invite': s[0],
