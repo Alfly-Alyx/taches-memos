@@ -53,6 +53,16 @@ class FakeEngine implements AiEngine {
 final today = DateTime(2026, 12, 1);
 
 void main() {
+  test('analyse coupée par le schéma : phrases complètes ou « … »', () {
+    const a =
+        'La tâche demande peu de temps. Rien ne presse, cela peut attendre. '
+        'Il faut raisonnablement l\'avoir fait d';
+    expect(completeSentences(a, a.length), endsWith('cela peut attendre.'));
+    expect(completeSentences('Court.', 320), 'Court.');
+    final b = List.filled(80, 'mot').join(' ');
+    expect(completeSentences(b, b.length), endsWith('mot…'));
+  });
+
   group('repères de dates', () {
     test(
       'chaque jour de la semaine une fois, semaine prochaine, fin du mois',

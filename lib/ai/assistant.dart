@@ -173,6 +173,19 @@ DateTime _easterSunday(int y) {
   return DateTime(y, month, day);
 }
 
+/// Texte coupé par la longueur maximale du schéma ([max] caractères) :
+/// on garde les phrases complètes, sinon on termine par « … » (Pixel 8 et 9,
+/// 12/12/2026 : analyse « ranger le garage » coupée en pleine phrase).
+String completeSentences(String text, int max) {
+  if (text.length < max - 1) return text;
+  final end = RegExp(r'[.!?…](?=\s|$)').allMatches(text).lastOrNull;
+  if (end != null && end.end >= text.length ~/ 3) {
+    return text.substring(0, end.end).trimRight();
+  }
+  final space = text.lastIndexOf(' ');
+  return '${(space > 0 ? text.substring(0, space) : text).trimRight()}…';
+}
+
 /// Consigne générale. Les titres restent dans la langue du texte de
 /// l'utilisateur ; les explications suivent la langue de l'interface.
 String get _system =>
@@ -325,7 +338,7 @@ ${list.isEmpty ? '(aucune)' : list}''';
           ? (rules.estimateMinutes ?? minutes)
           : null,
       dependsOn: deps.toList(),
-      reason: (j['analyse'] as String? ?? '').trim(),
+      reason: completeSentences((j['analyse'] as String? ?? '').trim(), 320),
       byAi: true,
     );
   }
