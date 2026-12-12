@@ -15,6 +15,9 @@ class _FakeGitHub {
   List<Map<String, dynamic>> releases = [];
   final requests = <String>[];
 
+  /// Code de la liste des versions (404 : dépôt privé).
+  int releasesStatus = HttpStatus.ok;
+
   Uri get base => Uri.parse('http://127.0.0.1:${server.port}');
 
   Future<void> start() async {
@@ -22,7 +25,10 @@ class _FakeGitHub {
     server.listen((req) async {
       requests.add(req.uri.path);
       final path = req.uri.path;
-      if (path == '/repos/$updateRepository/releases') {
+      if (path == '/repos/$updateRepository/releases' &&
+          releasesStatus != HttpStatus.ok) {
+        req.response.statusCode = releasesStatus;
+      } else if (path == '/repos/$updateRepository/releases') {
         req.response.headers.contentType = ContentType.json;
         req.response.write(jsonEncode(releases));
       } else if (path.startsWith('/redirige/')) {
@@ -200,6 +206,53 @@ void main() {
       c.dispose();
       await UsageJournal.closeCurrent();
     });
+
+    test(
+      'dépôt privé (404) : pas une erreur, nouvel essai le lendemain',
+      () async {
+        gh.releasesStatus = HttpStatus.notFound;
+        final j = await UsageJournal.open(
+          Directory('${dir.path}/journal'),
+          version: '0.2.9',
+        );
+        var now = DateTime(2026, 12, 12, 22);
+        final c = UpdateController(
+          directory: Directory('${dir.path}/maj'),
+          currentVersion: '0.1.0',
+          api: gh.base,
+          platform: 'android',
+          clock: () => now,
+        );
+        int checks() => gh.requests
+            .where((r) => r == '/repos/$updateRepository/releases')
+            .length;
+        await c.check();
+        expect(c.unavailable, isTrue);
+        expect(c.status, UpdateStatus.idle);
+        expect(c.error, 'mises à jour non publiées');
+        // Une heure plus tard : pas de nouvel essai.
+        now = now.add(const Duration(hours: 2));
+        await c.checkIfDue();
+        expect(checks(), 1);
+        // Le lendemain : nouvel essai ; le dépôt est redevenu public.
+        gh.releasesStatus = HttpStatus.ok;
+        now = now.add(const Duration(hours: 23));
+        await c.checkIfDue();
+        expect(checks(), 2);
+        expect(c.unavailable, isFalse);
+        expect(c.status, UpdateStatus.upToDate);
+        await j.flush();
+        final maj = j.file
+            .readAsLinesSync()
+            .map((l) => jsonDecode(l) as Map<String, dynamic>)
+            .where((l) => l['e'] == 'maj')
+            .toList();
+        expect(maj.first['resultat'], 'indisponible');
+        expect(maj.first['code'], 404);
+        c.dispose();
+        await UsageJournal.closeCurrent();
+      },
+    );
 
     test('Android : rien n\'est téléchargé avant « Mettre à jour »', () async {
       gh.release('v0.2.0', {

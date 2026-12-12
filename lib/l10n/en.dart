@@ -468,6 +468,7 @@ const Map<String, String> enStrings = {
   'Version {appVersion} · {error}': 'Version {appVersion} · {error}',
   'Mises à jour': 'Updates',
   'Recherche impossible : {e}': 'Check failed: {e}',
+  'mises à jour non publiées': 'updates not published',
   'Fichier reçu altéré (empreinte différente) : il a été supprimé.':
       'Downloaded file is corrupted (checksum mismatch): it was deleted.',
   'Téléchargement de la mise à jour impossible : {e}':

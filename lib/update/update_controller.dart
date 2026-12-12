@@ -93,6 +93,10 @@ class UpdateController extends ChangeNotifier {
   /// Android : au plus une recherche par heure, et seulement quand l'appli
   /// est affichée (demande, 11/12/2026).
   static const visibleCheckEvery = Duration(hours: 1);
+
+  /// Liste des versions introuvable (dépôt passé en privé le 12/12/2026) :
+  /// on réessaie une fois par jour seulement.
+  static const unavailableCheckEvery = Duration(hours: 24);
   static const _visibleTick = Duration(minutes: 5);
 
   UpdateStatus status = UpdateStatus.idle;
@@ -100,6 +104,10 @@ class UpdateController extends ChangeNotifier {
   int received = 0;
   String? error;
   DateTime? lastCheck;
+
+  /// La liste des versions répond « introuvable » (404) : dépôt privé ou
+  /// supprimé. Ce n'est pas une panne ; l'appli le dit sans alerte.
+  bool unavailable = false;
   Timer? _timer;
   DateTime? _lastAttempt;
   bool _visible = true;
@@ -149,7 +157,8 @@ class UpdateController extends ChangeNotifier {
   Future<void> checkIfDue() async {
     if (!supported || !_visible) return;
     final last = _lastAttempt;
-    if (last != null && _now().difference(last) < visibleCheckEvery) return;
+    final every = unavailable ? unavailableCheckEvery : visibleCheckEvery;
+    if (last != null && _now().difference(last) < every) return;
     await check();
   }
 
@@ -179,6 +188,7 @@ class UpdateController extends ChangeNotifier {
     try {
       final found = await _latest(client);
       lastCheck = _now();
+      unavailable = false;
       if (found == null) {
         update = null;
         status = UpdateStatus.upToDate;
@@ -195,6 +205,16 @@ class UpdateController extends ChangeNotifier {
       notifyListeners();
       if (autoDownload) await download();
     } catch (e) {
+      if (e is _HttpStatus && e.code == HttpStatus.notFound) {
+        // Liste des versions introuvable : dépôt privé (choix,
+        // 12/12/2026). Pas une erreur de l'appareil.
+        unavailable = true;
+        UsageJournal.log('maj', {'resultat': 'indisponible', 'code': e.code});
+        status = update == null ? UpdateStatus.idle : UpdateStatus.available;
+        error = tr('mises à jour non publiées');
+        notifyListeners();
+        return;
+      }
       // Pas de réseau ou GitHub indisponible : nouvel essai plus tard.
       final cause = e.toString();
       UsageJournal.log('maj', {
@@ -391,12 +411,21 @@ class UpdateController extends ChangeNotifier {
       }
       if (res.statusCode != HttpStatus.ok) {
         await res.drain<void>();
-        throw HttpException('code ${res.statusCode}');
+        throw _HttpStatus(res.statusCode);
       }
       return res;
     }
     throw HttpException(tr('trop de redirections'));
   }
+}
+
+/// Réponse HTTP autre que 200.
+class _HttpStatus implements Exception {
+  const _HttpStatus(this.code);
+  final int code;
+
+  @override
+  String toString() => 'HttpException: code $code';
 }
 
 class _UpdateFailure implements Exception {
