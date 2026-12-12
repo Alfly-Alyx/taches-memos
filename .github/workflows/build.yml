@@ -6,6 +6,15 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      cible:
+        description: "Programme à compiler dans l'APK (ex. test_mesures/banc_main.dart) ; vide = l'appli"
+        required: false
+        default: ''
+      options:
+        description: 'Options --dart-define supplémentaires (banc : BANC_MODELES, BANC_CATEGORIES…)'
+        required: false
+        default: ''
 
 env:
   FLUTTER_VERSION: '3.50.1'
@@ -117,10 +126,15 @@ jobs:
           fi
       # Jusqu'à 3 essais espacés si un dépôt Maven refuse (HTTP 429) : le
       # refus est en général passager.
+      # Lancement manuel avec une cible : programme de mesure ou banc de
+      # qualité à la place de l'appli (même identifiant, même modèle), pour
+      # l'essayer sur un téléphone sans PC de compilation.
       - shell: bash
         run: |
+          CIBLE_FLAGS=""
+          if [ -n "$CIBLE" ]; then CIBLE_FLAGS="-t $CIBLE"; fi
           for essai in 1 2 3; do
-            if flutter build apk --release --target-platform android-arm64 $VERSION_FLAGS ${{ env.OAUTH_DEFINES }}; then
+            if flutter build apk --release --target-platform android-arm64 $VERSION_FLAGS ${{ env.OAUTH_DEFINES }} $CIBLE_FLAGS $CIBLE_OPTIONS; then
               exit 0
             fi
             echo "::warning::Compilation APK échouée (essai $essai), nouvel essai dans 90 s."
@@ -131,6 +145,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CIBLE: ${{ inputs.cible }}
+          CIBLE_OPTIONS: ${{ inputs.options }}
       - uses: actions/upload-artifact@v4
         with:
           name: taches-memos-android

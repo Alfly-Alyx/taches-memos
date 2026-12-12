@@ -5,6 +5,22 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.7
+
+- L'IA analyse chaque tâche environ deux fois plus vite : les consignes,
+  identiques d'une tâche à l'autre, sont gardées en mémoire au lieu d'être
+  relues à chaque fois (Pixel 8 : 21 à 34 s par tâche au lieu d'environ
+  70 s). Moins de calcul, donc moins de batterie.
+- Android : le calcul est attaché aux cœurs rapides qu'Android laisse à
+  l'appli ; un cœur lent ne freine plus les autres. Écran éteint, l'IA
+  écrit jusqu'à 4 fois plus vite (Pixel 8 et Pixel 9).
+- L'explication de l'IA, si elle est trop longue, s'arrête sur une phrase
+  complète.
+- Le message « Tâche supprimée / Annuler » se ferme après 10 s ; il pouvait
+  rester affiché et cacher le champ « Nouvelle tâche ».
+- Journal d'utilisation : la cause d'une recherche de mise à jour échouée
+  est notée.
+
 ## Nouveautés de la 0.2.6
 
 - Android : l'appli cherche les mises à jour quand elle est affichée, au
@@ -129,6 +145,20 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.7
+
+- The AI analyzes each task about twice as fast: its instructions, the same
+  for every task, are kept in memory instead of being read again each time
+  (Pixel 8: 21 to 34 s per task instead of about 70 s). Less computing, so
+  less battery.
+- Android: computing is pinned to the fast cores Android grants the app; a
+  slow core no longer holds the others back. With the screen off, the AI
+  writes up to 4 times faster (Pixel 8 and Pixel 9).
+- The AI's explanation, when too long, ends on a complete sentence.
+- The "Task deleted / Undo" message closes after 10 s; it could stay on
+  screen and hide the "New task" field.
+- Usage log: the cause of a failed update check is recorded.
 
 ## New in 0.2.6
 

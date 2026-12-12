@@ -196,7 +196,12 @@ class UpdateController extends ChangeNotifier {
       if (autoDownload) await download();
     } catch (e) {
       // Pas de réseau ou GitHub indisponible : nouvel essai plus tard.
-      UsageJournal.log('maj', {'resultat': 'echec'});
+      final cause = e.toString();
+      UsageJournal.log('maj', {
+        'resultat': 'echec',
+        'erreur': e.runtimeType.toString(),
+        'detail': cause.length > 300 ? cause.substring(0, 300) : cause,
+      });
       status = update == null ? UpdateStatus.idle : UpdateStatus.available;
       error = tr('Recherche impossible : {e}', {'e': e});
       notifyListeners();

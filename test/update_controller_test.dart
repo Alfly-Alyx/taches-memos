@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:taches_memos/diag/usage_journal.dart';
 import 'package:taches_memos/update/update_controller.dart';
 import 'package:taches_memos/update/version.dart';
 
@@ -173,6 +174,32 @@ void main() {
         c.dispose();
       },
     );
+
+    test('échec de recherche : la cause est notée dans le journal', () async {
+      final j = await UsageJournal.open(
+        Directory('${dir.path}/journal'),
+        version: '0.2.7',
+      );
+      final c = UpdateController(
+        directory: Directory('${dir.path}/maj'),
+        currentVersion: '0.1.0',
+        // Port fermé : connexion refusée.
+        api: Uri.parse('http://127.0.0.1:1'),
+        platform: 'android',
+      );
+      await c.check();
+      expect(c.status, UpdateStatus.idle);
+      await j.flush();
+      final ligne = j.file
+          .readAsLinesSync()
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .singleWhere((l) => l['e'] == 'maj');
+      expect(ligne['resultat'], 'echec');
+      expect(ligne['erreur'], isNotEmpty);
+      expect(ligne['detail'], isNotEmpty);
+      c.dispose();
+      await UsageJournal.closeCurrent();
+    });
 
     test('Android : rien n\'est téléchargé avant « Mettre à jour »', () async {
       gh.release('v0.2.0', {
