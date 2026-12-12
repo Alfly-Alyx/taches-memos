@@ -145,8 +145,7 @@ int32_t coeurs_de_calcul(int32_t maximum, bool* masque) {
     if (v > fmax) fmax = v;
   }
   if (n == 0) return 0;
-  // Cœurs non petits permis, les plus rapides d'abord (le plus grand n'est
-  // permis qu'à l'écran).
+  // Cœurs non petits permis (le plus grand n'est permis qu'à l'écran).
   std::vector<int> grands, petits;
   for (int i = 0; i < n; ++i) {
     if (!permis[i]) continue;
@@ -156,16 +155,13 @@ int32_t coeurs_de_calcul(int32_t maximum, bool* masque) {
       grands.push_back(i);
     }
   }
-  std::vector<int>& choix = grands.empty() ? petits : grands;
-  std::stable_sort(choix.begin(), choix.end(),
-                   [&](int a, int b) { return freq[a] > freq[b]; });
-  int32_t r = 0;
-  for (int c : choix) {
-    if (r >= maximum) break;
-    masque[c] = true;
-    ++r;
-  }
-  return r;
+  // Tous les cœurs de la classe choisie vont dans le masque, même s'il y a
+  // moins de fils : un fil gêné par un autre programme peut changer de
+  // cœur (banc Pixel 8 écran allumé, 12/12/2026 : 4 fils fixés sur 4 des 5
+  // cœurs rapides, 2 cas sur 16 à 0,5-2 jetons/s).
+  const std::vector<int>& choix = grands.empty() ? petits : grands;
+  for (int c : choix) masque[c] = true;
+  return std::min(static_cast<int32_t>(choix.size()), maximum);
 #else
   (void)maximum;
   return 0;
