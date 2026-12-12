@@ -368,8 +368,11 @@ void showUndoDelete(
   // « Nouvelle tâche » (Pixel 8, 12/12/2026). Fermé après 10 s dans tous
   // les cas.
   var closed = false;
-  shown.closed.then((_) => closed = true);
-  Timer(const Duration(seconds: 10), () {
+  final timer = Timer(const Duration(seconds: 10), () {
     if (!closed && messenger.mounted) messenger.hideCurrentSnackBar();
+  });
+  shown.closed.then((_) {
+    closed = true;
+    timer.cancel();
   });
 }
