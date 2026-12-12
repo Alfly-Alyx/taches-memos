@@ -18,8 +18,6 @@ encore en développement. Gardez une copie de ce qui est important.
   complète.
 - Le message « Tâche supprimée / Annuler » se ferme après 10 s ; il pouvait
   rester affiché et cacher le champ « Nouvelle tâche ».
-- Android : après une mise en veille avec le clavier ouvert, le champ de
-  saisie est quitté (la page pouvait rester réduite).
 - Journal d'utilisation : la cause d'une recherche de mise à jour échouée
   est notée.
 
@@ -160,8 +158,6 @@ Keep a copy of anything important.
 - The AI's explanation, when too long, ends on a complete sentence.
 - The "Task deleted / Undo" message closes after 10 s; it could stay on
   screen and hide the "New task" field.
-- Android: after going to sleep with the keyboard open, the input field is
-  left (the page could stay shrunk).
 - Usage log: the cause of a failed update check is recorded.
 
 ## New in 0.2.6
