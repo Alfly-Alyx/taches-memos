@@ -5,6 +5,12 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.10
+
+- La recherche de mises à jour n'affiche plus d'erreur quand les versions
+  ne sont pas publiques : l'appli indique « mises à jour non publiées » et
+  ne réessaie qu'une fois par jour.
+
 ## Nouveautés de la 0.2.9
 
 - L'IA reprend plus vite après une pause : les consignes déjà lues sont
@@ -169,6 +175,11 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.10
+
+- The update check no longer shows an error when releases are not public:
+  the app says "updates not published" and tries again only once a day.
 
 ## New in 0.2.9
 

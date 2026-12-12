@@ -180,9 +180,11 @@ jobs:
   windows:
     name: Application Windows
     needs: tests
-    # Étiquettes, main après fusion, ou lancement manuel avec « windows ».
+    # Étiquettes de version, ou lancement manuel avec « windows ». Pas sur
+    # main après fusion : l'étiquette suit chaque fusion de version et les
+    # minutes Windows comptent double (dépôt privé).
     if: >-
-      github.event_name == 'push' ||
+      startsWith(github.ref, 'refs/tags/') ||
       (github.event_name == 'workflow_dispatch' && inputs.windows)
     runs-on: windows-latest
     steps:
