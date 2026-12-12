@@ -201,6 +201,11 @@ class ModelManager extends ChangeNotifier {
       final file = File(f);
       if (await file.exists()) await file.delete();
     }
+    // Consigne gardée par le moteur d'un chargement à l'autre.
+    final consigne = Directory(p.join(directory.path, 'consigne'));
+    try {
+      if (await consigne.exists()) await consigne.delete(recursive: true);
+    } catch (_) {}
     status = ModelStatus.absent;
     received = 0;
     error = null;

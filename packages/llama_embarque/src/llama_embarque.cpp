@@ -6,6 +6,7 @@
 #include <clocale>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <new>
 #include <string>
@@ -234,6 +235,10 @@ struct le_moteur {
   int prio = GGML_SCHED_PRIO_LOW;
   int poll = -1;
   std::string gabarit;
+  // Dossier où l'état après la consigne est gardé d'un chargement du modèle
+  // à l'autre (vide : pas de fichier), et identité du modèle pour le nom.
+  std::string dossier_consigne;
+  std::string identite;
   int32_t taille_lot = 512;
   std::mutex occupe;
   // jetons lus, produits, ms lecture, ms production, jetons repris du cache
@@ -241,7 +246,9 @@ struct le_moteur {
   // puis, pendant l'écriture : ms de calcul (modèle) et ms de tirage du
   // jeton (grammaire comprise)
   // puis nombre de jetons retirés avec la grammaire
-  int64_t stats[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+  // puis origine de la consigne reprise (0 aucune, 1 mémoire, 2 fichier) et
+  // 1 si la consigne a été écrite dans un fichier
+  int64_t stats[11] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   // Consigne déjà lue (message système) : ses jetons et l'état du modèle
   // juste après eux. Les analyses de fond envoient la même consigne pour
   // chaque tâche ; la relire coûtait 64 % du calcul (Pixel 8, 11/12/2026).
@@ -260,6 +267,42 @@ bool commence_par(const std::vector<llama_token>& jetons,
                   const std::vector<llama_token>& debut) {
   return !debut.empty() && debut.size() < jetons.size() &&
          std::equal(debut.begin(), debut.end(), jetons.begin());
+}
+// Empreinte FNV-1a 64 bits : nom du fichier de la consigne gardée.
+uint64_t empreinte(const std::string& sel,
+                   const std::vector<llama_token>& jetons) {
+  uint64_t h = 1469598103934665603ULL;
+  auto ajouter = [&](const void* p, size_t n) {
+    const auto* o = static_cast<const unsigned char*>(p);
+    for (size_t i = 0; i < n; ++i) {
+      h ^= o[i];
+      h *= 1099511628211ULL;
+    }
+  };
+  ajouter(sel.data(), sel.size());
+  ajouter(jetons.data(), jetons.size() * sizeof(llama_token));
+  return h;
+}
+
+std::string chemin_consigne(const le_moteur* m,
+                            const std::vector<llama_token>& jetons) {
+  char nom[48];
+  std::snprintf(nom, sizeof(nom), "consigne-%016llx.etat",
+                static_cast<unsigned long long>(empreinte(m->identite, jetons)));
+  return (std::filesystem::u8path(m->dossier_consigne) / nom).u8string();
+}
+
+// Garde seulement [garde] parmi les fichiers de consigne du dossier (la
+// consigne change chaque jour avec le calendrier).
+void nettoyer_consignes(const std::string& dossier, const std::string& garde) {
+  std::error_code ec;
+  for (const auto& e :
+       std::filesystem::directory_iterator(std::filesystem::u8path(dossier), ec)) {
+    const std::string nom = e.path().filename().u8string();
+    if (nom.rfind("consigne-", 0) == 0 && e.path().u8string() != garde) {
+      std::filesystem::remove(e.path(), ec);
+    }
+  }
 }
 }  // namespace
 
@@ -327,6 +370,19 @@ le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
   m->lot = llama_batch_ext_init(contexte);
   const char* gabarit = llama_model_chat_template(modele, nullptr);
   m->gabarit = gabarit != nullptr ? gabarit : "chatml";
+  {
+    std::error_code ec;
+    const std::filesystem::path modele_p = std::filesystem::u8path(chemin_modele);
+    const std::filesystem::path dossier = modele_p.parent_path() / "consigne";
+    std::filesystem::create_directories(dossier, ec);
+    if (!ec) m->dossier_consigne = dossier.u8string();
+    char desc[128] = {0};
+    llama_model_desc(modele, desc, sizeof(desc));
+    m->identite = std::string(LE_LLAMA_CPP_VERSION) + "|" + desc + "|" +
+                  std::to_string(llama_model_n_params(modele)) + "|" +
+                  modele_p.filename().u8string() + "|" +
+                  std::to_string(llama_n_ctx(contexte));
+  }
   return m;
 }
 
@@ -510,6 +566,50 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
       llama_memory_clear(memoire, true);
     }
   }
+  // Pas en mémoire (modèle rechargé) : peut-être dans un fichier.
+  int64_t origine = repris > 0 ? 1 : 0;
+  int64_t ecrite = 0;
+  // Temps de lecture du fichier, compté avec la lecture de l'invite.
+  std::chrono::steady_clock::duration duree_fichier{0};
+  std::string fichier;
+  if (!systeme_jetons.empty() && !m->dossier_consigne.empty()) {
+    fichier = chemin_consigne(m, systeme_jetons);
+  }
+  if (repris == 0 && !fichier.empty()) {
+    std::error_code ec;
+    if (std::filesystem::exists(std::filesystem::u8path(fichier), ec)) {
+      const auto debut_fichier = std::chrono::steady_clock::now();
+      std::vector<llama_token> lus(systeme_jetons.size() + 1);
+      size_t n_lus = 0;
+      if (llama_state_seq_load_file(m->contexte, fichier.c_str(), 0,
+                                    lus.data(), lus.size(), &n_lus) > 0 &&
+          n_lus == systeme_jetons.size() &&
+          std::equal(systeme_jetons.begin(), systeme_jetons.end(),
+                     lus.begin())) {
+        repris = static_cast<int32_t>(n_lus);
+        pos = repris;
+        origine = 2;
+        // Gardée aussi en mémoire pour les tâches suivantes.
+        try {
+          const size_t taille = llama_state_seq_get_size(m->contexte, 0);
+          m->etat_prefixe.resize(taille);
+          if (llama_state_seq_get_data(m->contexte, m->etat_prefixe.data(),
+                                       taille, 0) == taille) {
+            m->prefixe = systeme_jetons;
+          } else {
+            m->etat_prefixe.clear();
+          }
+        } catch (const std::bad_alloc&) {
+          m->etat_prefixe.clear();
+          m->etat_prefixe.shrink_to_fit();
+        }
+      } else {
+        llama_memory_clear(memoire, true);
+        std::filesystem::remove(std::filesystem::u8path(fichier), ec);
+      }
+      duree_fichier = std::chrono::steady_clock::now() - debut_fichier;
+    }
+  }
   // Consigne nouvelle : elle sera lue en premier, puis gardée.
   int32_t a_garder = 0;
   if (repris == 0 && !systeme_jetons.empty()) {
@@ -626,6 +726,14 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
           m->etat_prefixe.shrink_to_fit();
         }
       }
+      // Et dans un fichier, pour le prochain chargement du modèle.
+      if (!fichier.empty() &&
+          llama_state_seq_save_file(m->contexte, fichier.c_str(), 0,
+                                    systeme_jetons.data(),
+                                    systeme_jetons.size()) > 0) {
+        ecrite = 1;
+        nettoyer_consignes(m->dossier_consigne, fichier);
+      }
     }
   }
 
@@ -668,13 +776,15 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   };
   m->stats[0] = n_invite;
   m->stats[1] = produits;
-  m->stats[2] = ms(t1 - t0);
+  m->stats[2] = ms(t1 - t0 + duree_fichier);
   m->stats[3] = ms(t2 - t1);
   m->stats[4] = repris;
   m->stats[5] = n_fils;
   m->stats[6] = ms(duree_calcul);
   m->stats[7] = ms(duree_tirage);
   m->stats[8] = retirages;
+  m->stats[9] = origine;
+  m->stats[10] = ecrite;
   char* sortie = static_cast<char*>(std::malloc(reponse.size() + 1));
   if (sortie == nullptr) {
     ecrire_erreur(erreur, taille_erreur, "Mémoire insuffisante.");
@@ -689,7 +799,7 @@ void le_liberer_texte(char* texte) { std::free(texte); }
 
 void le_statistiques(le_moteur* m, int64_t* sortie) {
   if (m == nullptr || sortie == nullptr) return;
-  for (int i = 0; i < 9; ++i) sortie[i] = m->stats[i];
+  for (int i = 0; i < 11; ++i) sortie[i] = m->stats[i];
 }
 
 void le_decharger(le_moteur* m) {

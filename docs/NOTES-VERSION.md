@@ -5,6 +5,17 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.9
+
+- L'IA reprend plus vite après une pause : les consignes déjà lues sont
+  gardées dans un fichier, et ne sont plus relues en entier quand le
+  modèle est rechargé (après quelques minutes sans calcul, ou quand
+  l'appli a été fermée). Sur un Pixel 8 écran éteint, la première tâche
+  analysée ensuite lit son invite en 6 à 8 s au lieu de 47 s, soit 24 à
+  29 s au total au lieu de 72 s.
+- Android : après avoir quitté l'appli par le bouton Accueil avec le
+  clavier ouvert, la page ne reste plus réduite de moitié au retour.
+
 ## Nouveautés de la 0.2.8
 
 - L'IA écrit ses réponses plus vite : le choix de chaque mot ne vérifie
@@ -158,6 +169,17 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.9
+
+- The AI resumes faster after a pause: instructions it has already read
+  are kept in a file, and are no longer read again in full when the model
+  is reloaded (after a few minutes without computing, or when the app was
+  closed). On a Pixel 8 with the screen off, the first task analyzed
+  afterwards reads its prompt in 6 to 8 s instead of 47 s, 24 to 29 s in
+  total instead of 72 s.
+- Android: after leaving the app with the Home button while the keyboard
+  was open, the page no longer stays half-height when you come back.
 
 ## New in 0.2.8
 

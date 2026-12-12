@@ -4,8 +4,11 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
@@ -20,31 +23,74 @@ class MainActivity : FlutterActivity() {
     /**
      * Retour après un passage en arrière-plan avec le clavier ouvert : la
      * page restait réduite de moitié, comme si le clavier était encore là
-     * (Pixel 8, 12/12/2026). Le clavier se ferme pendant que l'appli est
-     * arrêtée ; l'animation de fermeture n'arrive pas à son terme et Flutter
-     * garde les anciennes marges. Au retour, on redonne directement à la
-     * vue Flutter les marges actuelles de la fenêtre.
+     * (Pixel 8, 12/12/2026). Après HOME, le clavier disparaît pendant que
+     * l'appli n'a plus la main sur lui ; au retour, la fenêtre le croit
+     * encore affiché (marges du clavier non nulles alors qu'il est fermé)
+     * et Flutter garde ces marges. Au retour du fond, on referme donc ce
+     * clavier fantôme, puis on redonne à la vue Flutter les marges
+     * actuelles de la fenêtre. Lignes « MargesClavier » dans logcat.
      */
+    private var retourDuFond = false
+
+    override fun onPause() {
+        super.onPause()
+        noterMarges("pause")
+    }
+
     override fun onResume() {
         super.onResume()
-        rafraichirMarges()
+        retourDuFond = true
+        rafraichirMarges("reprise")
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) rafraichirMarges()
+        if (!hasFocus) return
+        if (retourDuFond) {
+            retourDuFond = false
+            fermerClavierFantome()
+        }
+        rafraichirMarges("focus")
     }
 
-    private fun rafraichirMarges() {
+    /** Le champ a perdu le focus en passant au fond : pas de clavier. */
+    private fun fermerClavierFantome() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val marges = window?.decorView?.rootWindowInsets ?: return
+        if (!marges.isVisible(WindowInsets.Type.ime())) return
+        noterMarges("clavier fantome : fermeture")
+        window?.insetsController?.hide(WindowInsets.Type.ime())
+    }
+
+    private fun rafraichirMarges(raison: String) {
         val decor = window?.decorView ?: return
+        noterMarges(raison)
         decor.requestApplyInsets()
-        decor.postDelayed({
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val vue = trouverFlutterView(decor)
-                val marges = vue?.rootWindowInsets
-                if (vue != null && marges != null) vue.onApplyWindowInsets(marges)
-            }
-        }, 300)
+        for (delai in longArrayOf(300, 1000)) {
+            decor.postDelayed({
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val vue = trouverFlutterView(decor)
+                    val marges = vue?.rootWindowInsets
+                    noterMarges("$raison +$delai ms, vue ${vue != null}")
+                    if (vue != null && marges != null) {
+                        vue.onApplyWindowInsets(marges)
+                    }
+                }
+            }, delai)
+        }
+    }
+
+    private fun noterMarges(raison: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val marges = window?.decorView?.rootWindowInsets
+        val clavier = marges?.getInsets(WindowInsets.Type.ime())
+        val imm = getSystemService(InputMethodManager::class.java)
+        Log.i(
+            "MargesClavier",
+            "$raison : clavier visible=${marges?.isVisible(WindowInsets.Type.ime())}" +
+                " bas=${clavier?.bottom} saisie=${imm?.isAcceptingText}" +
+                " focus=${hasWindowFocus()}",
+        )
     }
 
     private fun trouverFlutterView(v: View): FlutterView? {
