@@ -18,6 +18,12 @@
 #include <sys/auxv.h>
 #endif
 
+#if defined(__ANDROID__)
+#include <sched.h>
+
+#include <cstdio>
+#endif
+
 #ifndef LE_LLAMA_CPP_VERSION
 #define LE_LLAMA_CPP_VERSION "inconnue"
 #endif
@@ -69,6 +75,54 @@ bool processeur_compatible() {
 #endif
 }
 
+// Fils de calcul pour CE calcul, au plus [maximum]. Android range l'appli
+// dans un groupe de cœurs selon son état : à l'écran tous les cœurs, avec
+// le service de fond (écran éteint) tous sauf le plus grand, en arrière-plan
+// les petits seulement (relevé adb 12/12/2026 : Pixel 9 « foreground » =
+// cpu 0-6, soit 4 petits A520 + 3 A720 ; Pixel 8 = 0-7, 4 petits + 4 A715).
+// Les fils s'attendent à chaque étape : un fil posé sur un petit cœur
+// ralentit tous les autres. On en met donc autant que de cœurs non petits
+// permis (Pixel 9 écran éteint : 3 au lieu de 4), ou, s'il n'y a que des
+// petits cœurs, autant que de petits cœurs.
+int32_t fils_utiles(int32_t maximum) {
+#if defined(__ANDROID__)
+  cpu_set_t permis;
+  CPU_ZERO(&permis);
+  if (sched_getaffinity(0, sizeof(permis), &permis) != 0) return maximum;
+  long freq[CPU_SETSIZE];
+  int n = 0;
+  long fmin = 0, fmax = 0;
+  for (; n < CPU_SETSIZE; ++n) {
+    char chemin[96];
+    std::snprintf(chemin, sizeof(chemin),
+                  "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", n);
+    FILE* f = std::fopen(chemin, "r");
+    if (f == nullptr) break;
+    long v = 0;
+    if (std::fscanf(f, "%ld", &v) != 1) v = 0;
+    std::fclose(f);
+    freq[n] = v;
+    if (v > 0 && (fmin == 0 || v < fmin)) fmin = v;
+    if (v > fmax) fmax = v;
+  }
+  if (n == 0) return maximum;
+  int grands = 0, petits = 0;
+  for (int i = 0; i < n; ++i) {
+    if (!CPU_ISSET(i, &permis)) continue;
+    if (fmin < fmax && freq[i] == fmin) {
+      ++petits;
+    } else {
+      ++grands;
+    }
+  }
+  int32_t r = grands > 0 ? grands : petits;
+  if (r <= 0) return maximum;
+  return std::min(r, maximum);
+#else
+  return maximum;
+#endif
+}
+
 std::once_flag g_init;
 
 void initialiser() {
@@ -89,11 +143,13 @@ struct le_moteur {
   // Fils de calcul en priorité basse : l'ordinateur reste fluide pendant
   // que l'IA travaille (demande d'Alyx, 06/12/2026).
   ggml_threadpool* fils = nullptr;
+  int32_t n_fils = 1;  // taille de la réserve de fils
   std::string gabarit;
   int32_t taille_lot = 512;
   std::mutex occupe;
   // jetons lus, produits, ms lecture, ms production, jetons repris du cache
-  int64_t stats[5] = {0, 0, 0, 0, 0};
+  // puis fils de calcul utilisés
+  int64_t stats[6] = {0, 0, 0, 0, 0, 0};
   // Consigne déjà lue (message système) : ses jetons et l'état du modèle
   // juste après eux. Les analyses de fond envoient la même consigne pour
   // chaque tâche ; la relire coûtait 64 % du calcul (Pixel 8, 11/12/2026).
@@ -169,6 +225,7 @@ le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
     ggml_threadpool_params parametres = ggml_threadpool_params_default(
         fils > 0 ? fils : static_cast<int>(pc.n_threads));
     parametres.prio = GGML_SCHED_PRIO_LOW;
+    m->n_fils = parametres.n_threads;
     m->fils = ggml_threadpool_new(&parametres);
     if (m->fils != nullptr) llama_attach_threadpool(contexte, m->fils, m->fils);
   }
@@ -347,6 +404,9 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     return r;
   };
 
+  const int32_t n_fils = fils_utiles(m->n_fils);
+  llama_set_n_threads(m->contexte, n_fils, n_fils);
+
   using horloge = std::chrono::steady_clock;
   const auto t0 = horloge::now();
   std::string reponse;
@@ -425,6 +485,7 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   m->stats[2] = ms(t1 - t0);
   m->stats[3] = ms(t2 - t1);
   m->stats[4] = repris;
+  m->stats[5] = n_fils;
   char* sortie = static_cast<char*>(std::malloc(reponse.size() + 1));
   if (sortie == nullptr) {
     ecrire_erreur(erreur, taille_erreur, "Mémoire insuffisante.");
@@ -439,7 +500,7 @@ void le_liberer_texte(char* texte) { std::free(texte); }
 
 void le_statistiques(le_moteur* m, int64_t* sortie) {
   if (m == nullptr || sortie == nullptr) return;
-  for (int i = 0; i < 5; ++i) sortie[i] = m->stats[i];
+  for (int i = 0; i < 6; ++i) sortie[i] = m->stats[i];
 }
 
 void le_decharger(le_moteur* m) {

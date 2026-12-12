@@ -187,6 +187,7 @@ class EmbeddedEngine implements AiEngine {
       UsageJournal.log('ia_appel', {
         'jetons_invite': s[0],
         'jetons_repris': s[4],
+        'fils': s[5],
         'jetons_generes': s[1],
         'invite_ms': s[2],
         'generation_ms': s[3],
@@ -360,6 +361,7 @@ class _Worker {
                   s.promptMs,
                   s.generationMs,
                   s.cachedTokens,
+                  s.threads,
                 ],
               },
             ]);
