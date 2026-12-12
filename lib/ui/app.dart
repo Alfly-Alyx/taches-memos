@@ -73,6 +73,13 @@ class _TachesMemosAppState extends State<TachesMemosApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     widget.updates?.setVisible(state == AppLifecycleState.resumed);
+    // Mise en veille avec le clavier ouvert : au retour, la page restait
+    // réduite comme si le clavier était là (Pixel 8, 12/12/2026). Le champ
+    // perd le focus quand l'appli passe en arrière-plan.
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
   }
 
   @override
