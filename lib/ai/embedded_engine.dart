@@ -192,6 +192,8 @@ class EmbeddedEngine implements AiEngine {
         'jetons_invite': s[0],
         'jetons_repris': s[4],
         'fils': s[5],
+        'ecriture_calcul_ms': s[6],
+        'ecriture_tirage_ms': s[7],
         'jetons_generes': s[1],
         'invite_ms': s[2],
         'generation_ms': s[3],
@@ -366,6 +368,8 @@ class _Worker {
                   s.generationMs,
                   s.cachedTokens,
                   s.threads,
+                  s.decodeMs,
+                  s.samplingMs,
                 ],
               },
             ]);

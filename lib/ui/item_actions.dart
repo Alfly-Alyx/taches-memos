@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/l10n/tr.dart';
 
@@ -346,19 +348,28 @@ void showUndoDelete(
   String text, {
   List<Item> alsoRemove = const [],
 }) {
-  messenger
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(text),
-        duration: const Duration(seconds: 8),
-        action: SnackBarAction(
-          label: tr('Annuler'),
-          onPressed: () async {
-            await state.undoDelete(batch);
-            if (alsoRemove.isNotEmpty) await state.deleteItems(alsoRemove);
-          },
-        ),
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  final shown = messenger.showSnackBar(
+    SnackBar(
+      content: Text(text),
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(
+        label: tr('Annuler'),
+        onPressed: () async {
+          await state.undoDelete(batch);
+          if (alsoRemove.isNotEmpty) await state.deleteItems(alsoRemove);
+        },
       ),
-    );
+    ),
+  );
+  // Avec l'accessibilité active (TalkBack, outils de test), Flutter garde
+  // un message à bouton jusqu'à ce qu'on le ferme : il masquait le champ
+  // « Nouvelle tâche » (Pixel 8, 12/12/2026). Fermé après 10 s dans tous
+  // les cas.
+  var closed = false;
+  shown.closed.then((_) => closed = true);
+  Timer(const Duration(seconds: 10), () {
+    if (!closed && messenger.mounted) messenger.hideCurrentSnackBar();
+  });
 }

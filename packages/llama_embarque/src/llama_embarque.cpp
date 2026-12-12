@@ -183,6 +183,46 @@ void initialiser() {
 
 }  // namespace
 
+// Réglages d'essai (versions de test) : fichier texte facultatif, posé par
+// adb dans le dossier de l'appli, lu à chaque calcul. Lignes « clé=valeur » :
+// prio=basse|normale (classe des fils), fils=N (au plus), epingle=0 (fils
+// laissés au système), poll=N (attente active des fils, 0-100). Sans
+// fichier : réglages de l'appli.
+struct options_essai {
+  int prio = GGML_SCHED_PRIO_LOW;
+  int fils = 0;
+  bool epingle = true;
+  int poll = -1;  // -1 : valeur de llama.cpp
+};
+
+options_essai lire_options_essai() {
+  options_essai o;
+#if defined(__ANDROID__)
+  FILE* f = std::fopen(
+      "/storage/emulated/0/Android/data/fr.alyx.taches_memos/files/"
+      "ia-essai.txt",
+      "r");
+  if (f == nullptr) return o;
+  char ligne[128];
+  while (std::fgets(ligne, sizeof(ligne), f) != nullptr) {
+    char cle[32] = {0}, val[32] = {0};
+    if (std::sscanf(ligne, " %31[^= ] = %31s", cle, val) != 2) continue;
+    const std::string k = cle, v = val;
+    if (k == "prio") {
+      o.prio = v == "normale" ? GGML_SCHED_PRIO_NORMAL : GGML_SCHED_PRIO_LOW;
+    } else if (k == "fils") {
+      o.fils = std::atoi(val);
+    } else if (k == "epingle") {
+      o.epingle = v != "0";
+    } else if (k == "poll") {
+      o.poll = std::max(0, std::min(100, std::atoi(val)));
+    }
+  }
+  std::fclose(f);
+#endif
+  return o;
+}
+
 struct le_moteur {
   llama_model* modele = nullptr;
   llama_context* contexte = nullptr;
@@ -194,12 +234,16 @@ struct le_moteur {
   int32_t n_fils = 1;  // fils demandés au chargement (maximum)
   int32_t n_actifs = 0;  // fils de la réserve actuelle
   bool masque[GGML_MAX_N_THREADS] = {false};  // cœurs de la réserve actuelle
+  int prio = GGML_SCHED_PRIO_LOW;
+  int poll = -1;
   std::string gabarit;
   int32_t taille_lot = 512;
   std::mutex occupe;
   // jetons lus, produits, ms lecture, ms production, jetons repris du cache
   // puis fils de calcul utilisés
-  int64_t stats[6] = {0, 0, 0, 0, 0, 0};
+  // puis, pendant l'écriture : ms de calcul (modèle) et ms de tirage du
+  // jeton (grammaire comprise)
+  int64_t stats[8] = {0, 0, 0, 0, 0, 0, 0, 0};
   // Consigne déjà lue (message système) : ses jetons et l'état du modèle
   // juste après eux. Les analyses de fond envoient la même consigne pour
   // chaque tâche ; la relire coûtait 64 % du calcul (Pixel 8, 11/12/2026).
@@ -457,16 +501,22 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
 
   // Fils posés sur les bons cœurs ; la réserve est refaite quand les cœurs
   // permis changent (appli affichée, service de fond, arrière-plan).
+  const options_essai opt = lire_options_essai();
   int32_t n_fils = m->n_actifs;
   {
     bool masque[GGML_MAX_N_THREADS];
-    const int32_t n = coeurs_de_calcul(m->n_fils, masque);
-    if (n > 0 && (n != m->n_actifs ||
+    const int32_t maximum =
+        opt.fils > 0 ? std::min(opt.fils, m->n_fils) : m->n_fils;
+    int32_t n = coeurs_de_calcul(maximum, masque);
+    if (!opt.epingle) std::memset(masque, 0, sizeof(masque));
+    if (n > 0 && (n != m->n_actifs || opt.prio != m->prio ||
+                  opt.poll != m->poll ||
                   std::memcmp(masque, m->masque, sizeof(masque)) != 0)) {
       ggml_threadpool_params p = ggml_threadpool_params_default(n);
       std::memcpy(p.cpumask, masque, sizeof(masque));
       p.strict_cpu = false;  // chaque fil sur l'un de ces cœurs
-      p.prio = GGML_SCHED_PRIO_LOW;
+      p.prio = static_cast<ggml_sched_priority>(opt.prio);
+      if (opt.poll >= 0) p.poll = static_cast<uint32_t>(opt.poll);
       ggml_threadpool* nouvelle = ggml_threadpool_new(&p);
       if (nouvelle != nullptr) {
         if (m->fils != nullptr) {
@@ -476,6 +526,8 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
         m->fils = nouvelle;
         llama_attach_threadpool(m->contexte, nouvelle, nouvelle);
         m->n_actifs = n;
+        m->prio = opt.prio;
+        m->poll = opt.poll;
         std::memcpy(m->masque, masque, sizeof(masque));
       }
     }
@@ -486,8 +538,12 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     if (n > 0) {
       cpu_set_t ens;
       CPU_ZERO(&ens);
+      bool vide = true;
       for (int i = 0; i < GGML_MAX_N_THREADS && i < CPU_SETSIZE; ++i) {
-        if (m->masque[i]) CPU_SET(i, &ens);
+        if (m->masque[i]) CPU_SET(i, &ens), vide = false;
+      }
+      if (vide) {
+        for (int i = 0; i < 64 && i < CPU_SETSIZE; ++i) CPU_SET(i, &ens);
       }
       sched_setaffinity(0, sizeof(ens), &ens);
     }
@@ -538,13 +594,17 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   }
 
   const auto t1 = horloge::now();
+  horloge::duration duree_tirage{0}, duree_calcul{0};
   for (int32_t i = 0; ok && i < max_jetons; ++i) {
     if (annuler != nullptr && *annuler != 0) {
       ok = false;
       motif = "Génération annulée.";
       break;
     }
+    const auto ta = horloge::now();
     llama_token suivant = llama_sampler_sample(ech, m->contexte, -1);
+    const auto tb = horloge::now();
+    duree_tirage += tb - ta;
     if (llama_vocab_is_eog(m->vocab, suivant)) break;
     char morceau[256];
     const int32_t lg = llama_token_to_piece(m->vocab, suivant, morceau,
@@ -552,6 +612,7 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     if (lg > 0) reponse.append(morceau, lg);
     ++produits;
     const int32_t r = traiter(&suivant, 1);
+    duree_calcul += horloge::now() - tb;
     if (r != 0) {
       ok = false;
       motif = "Échec du calcul (code " + std::to_string(r) + ").";
@@ -574,6 +635,8 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   m->stats[3] = ms(t2 - t1);
   m->stats[4] = repris;
   m->stats[5] = n_fils;
+  m->stats[6] = ms(duree_calcul);
+  m->stats[7] = ms(duree_tirage);
   char* sortie = static_cast<char*>(std::malloc(reponse.size() + 1));
   if (sortie == nullptr) {
     ecrire_erreur(erreur, taille_erreur, "Mémoire insuffisante.");
@@ -588,7 +651,7 @@ void le_liberer_texte(char* texte) { std::free(texte); }
 
 void le_statistiques(le_moteur* m, int64_t* sortie) {
   if (m == nullptr || sortie == nullptr) return;
-  for (int i = 0; i < 6; ++i) sortie[i] = m->stats[i];
+  for (int i = 0; i < 8; ++i) sortie[i] = m->stats[i];
 }
 
 void le_decharger(le_moteur* m) {

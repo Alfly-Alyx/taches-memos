@@ -73,6 +73,8 @@ class LlamaStats {
     required this.generationMs,
     this.cachedTokens = 0,
     this.threads = 0,
+    this.decodeMs = 0,
+    this.samplingMs = 0,
   });
 
   final int promptTokens;
@@ -87,6 +89,11 @@ class LlamaStats {
   /// Fils de calcul utilisés (Android : selon les cœurs que le système
   /// laisse à l'appli à ce moment).
   final int threads;
+
+  /// Pendant l'écriture : temps de calcul du modèle et temps de tirage des
+  /// jetons (grammaire comprise), en millisecondes.
+  final int decodeMs;
+  final int samplingMs;
 
   /// Jetons produits par seconde (un jeton vaut environ 0,75 mot).
   double get tokensPerSecond =>
@@ -192,7 +199,7 @@ class LlamaEmbarque {
 
   LlamaStats stats(int handle) {
     return using((arena) {
-      final s = arena<Int64>(6);
+      final s = arena<Int64>(8);
       _stats(Pointer<_Moteur>.fromAddress(handle), s);
       return LlamaStats(
         promptTokens: s[0],
@@ -201,6 +208,8 @@ class LlamaEmbarque {
         generationMs: s[3],
         cachedTokens: s[4],
         threads: s[5],
+        decodeMs: s[6],
+        samplingMs: s[7],
       );
     });
   }
