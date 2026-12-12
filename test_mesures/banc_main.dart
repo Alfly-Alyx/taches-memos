@@ -63,12 +63,14 @@ const modelesDuBanc = [
     [],
     spec: ModelSpec.qwen3b,
   ),
-  ModeleBanc('qwen35-4b', 'Qwen3.5 4B', 'Apache-2.0', [
-    'unsloth/Qwen3.5-4B-GGUF',
-    'Qwen/Qwen3.5-4B-GGUF',
-    'ggml-org/Qwen3.5-4B-GGUF',
-    'bartowski/Qwen_Qwen3.5-4B-GGUF',
-  ]),
+  // Modèle actuel de l'appli : le fichier déjà téléchargé dans ia/ sert.
+  ModeleBanc(
+    'qwen35-4b',
+    'Qwen3.5 4B (actuel)',
+    'Apache-2.0',
+    [],
+    spec: ModelSpec.qwen35_4b,
+  ),
   ModeleBanc('gemma4-e4b', 'Gemma 4 E4B', 'Apache-2.0', [
     'unsloth/gemma-4-E4B-it-GGUF',
     'ggml-org/gemma-4-E4B-it-GGUF',
@@ -236,12 +238,13 @@ Future<Map<String, Object?>> _passer(
         if (s != null && r.erreur == null) {
           genJetons += s.generatedTokens;
           genMs += s.generationMs;
-          invJetons += s.promptTokens;
+          invJetons += s.promptTokens - s.cachedTokens;
           invMs += s.promptMs;
         }
         log(
           '  ${r.id} ${(r.score * 100).round()} % en '
           '${sec(Duration(milliseconds: r.ms))} s'
+          '${s == null ? '' : ' (invite ${s.promptTokens} jetons dont ${s.cachedTokens} repris, lue en ${sec(Duration(milliseconds: s.promptMs))} s ; ${s.generatedTokens} produits en ${sec(Duration(milliseconds: s.generationMs))} s ; ${s.threads} fils)'}'
           '${r.erreur == null ? '' : ' — erreur : ${r.erreur}'}',
         );
       },

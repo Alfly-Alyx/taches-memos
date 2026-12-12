@@ -639,7 +639,44 @@ final _casAlyx11 = <Cas>[
       Verif('pas haute', s.importance != Importance.high),
     ],
   ),
+  // Comparaison Pixel 8 / Pixel 9 du 11/12/2026 au soir (0.2.6, mêmes
+  // 9 tâches) : les deux téléphones ont proposé le jour même (11/12), et
+  // le Pixel 8 « haute », en inventant une activité prévue.
+  _suggestion(
+    'S16',
+    'Équipement de loisir sans date d\'activité : ni aujourd\'hui ni haute',
+    _alyx12('b9'),
+    _autresAlyx12('b9'),
+    jour: DateTime(2026, 12, 11),
+    (s, _) => [
+      Verif(
+        'échéance dans 3 jours à 4 semaines',
+        _entre(s.dueDate, '2026-12-14', '2027-01-08'),
+      ),
+      Verif('pas haute', s.importance != Importance.high),
+      Verif('aucune dépendance', s.dependsOn.isEmpty),
+    ],
+  ),
 ];
+
+// Les 9 tâches recréées à l'identique sur les deux Pixel le 11/12/2026
+// (titres tapés par adb, donc sans accents).
+final _tachesAlyx12 = [
+  _tache('b1', 'revoir mamie'),
+  _tache('b2', 'achat croquette'),
+  _tache('b3', 'rdv dentiste'),
+  _tache('b4', 'achat pelle'),
+  _tache('b5', 'aller au parc'),
+  _tache('b6', 'prendre rdv dentiste'),
+  _tache('b7', 'achat poche poubelle'),
+  _tache('b8', 'preparation voyage turquie'),
+  _tache('b9', 'trouver sac a dos de randonnee'),
+];
+
+List<Item> _autresAlyx12(String id) =>
+    _tachesAlyx12.where((t) => t.id != id).toList();
+
+Item _alyx12(String id) => _tachesAlyx12.firstWhere((t) => t.id == id);
 
 // ------------------------------------------------------------ Reformuler
 
