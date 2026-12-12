@@ -264,13 +264,15 @@ class Assistant {
     for (var i = 0; i < candidates.length; i++) {
       list.writeln('${i + 1}. ${candidates[i].title}');
     }
-    final prompt =
+    // Consigne et calendrier d'abord, identiques pour toutes les tâches
+    // d'une même journée : le moteur les garde lus d'une tâche à l'autre
+    // au lieu de les relire (64 % du calcul, Pixel 8, 11/12/2026).
+    final system =
         '''
+$_system
+
 ${calendarText(today)}
-Tâche : « ${task.title} »
-${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}
-Autres tâches en cours :
-${list.isEmpty ? '(aucune)' : list}
+
 Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou « rendez-vous » sans date ni heure, il veut dire PRENDRE ce rendez-vous (appeler ou réserver en ligne), pas y aller. « Voir », « revoir » ou « aller voir » quelqu'un veut dire lui rendre visite.
 Réponds dans cet ordre :
 - analyse : deux phrases courtes : ce que la tâche demande vraiment et ce qui se passe si elle attend, puis pour quand il faut raisonnablement l'avoir faite ;
@@ -278,8 +280,14 @@ Réponds dans cet ordre :
 - importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le texte parle de douleur, de panne ou d'urgence ;
 - duree_minutes : temps total estimé pour CETTE tâche, trajet aller-retour compris quand il faut se déplacer, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne, prendre un rendez-vous par téléphone ou en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; acheter un ou deux articles dans un commerce proche 20 à 30 ; comparer et acheter un objet en ligne 30 à 45 ; acheter un objet dans un magasin spécialisé (bricolage, jardinerie) 45 à 60 ; faire toutes les courses de la semaine 60 ; aller à un rendez-vous (médecin, dentiste) 90 ; une sortie ou une promenade (parc, balade) 60 à 120 ; rendre visite à un proche 120 à 180 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
 - depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune.''';
+    final prompt =
+        '''
+Tâche : « ${task.title} »
+${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}
+Autres tâches en cours :
+${list.isEmpty ? '(aucune)' : list}''';
     final raw = await e.complete(
-      system: _system,
+      system: system,
       user: prompt,
       jsonSchema: _suggestSchema,
       maxTokens: 400,

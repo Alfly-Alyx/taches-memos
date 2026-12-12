@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,12 @@
 #if defined(__ANDROID__) && defined(__aarch64__)
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
+#endif
+
+#if defined(__ANDROID__)
+#include <sched.h>
+
+#include <cstdio>
 #endif
 
 #ifndef LE_LLAMA_CPP_VERSION
@@ -68,6 +75,54 @@ bool processeur_compatible() {
 #endif
 }
 
+// Fils de calcul pour CE calcul, au plus [maximum]. Android range l'appli
+// dans un groupe de cœurs selon son état : à l'écran tous les cœurs, avec
+// le service de fond (écran éteint) tous sauf le plus grand, en arrière-plan
+// les petits seulement (relevé adb 12/12/2026 : Pixel 9 « foreground » =
+// cpu 0-6, soit 4 petits A520 + 3 A720 ; Pixel 8 = 0-7, 4 petits + 4 A715).
+// Les fils s'attendent à chaque étape : un fil posé sur un petit cœur
+// ralentit tous les autres. On en met donc autant que de cœurs non petits
+// permis (Pixel 9 écran éteint : 3 au lieu de 4), ou, s'il n'y a que des
+// petits cœurs, autant que de petits cœurs.
+int32_t fils_utiles(int32_t maximum) {
+#if defined(__ANDROID__)
+  cpu_set_t permis;
+  CPU_ZERO(&permis);
+  if (sched_getaffinity(0, sizeof(permis), &permis) != 0) return maximum;
+  long freq[CPU_SETSIZE];
+  int n = 0;
+  long fmin = 0, fmax = 0;
+  for (; n < CPU_SETSIZE; ++n) {
+    char chemin[96];
+    std::snprintf(chemin, sizeof(chemin),
+                  "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", n);
+    FILE* f = std::fopen(chemin, "r");
+    if (f == nullptr) break;
+    long v = 0;
+    if (std::fscanf(f, "%ld", &v) != 1) v = 0;
+    std::fclose(f);
+    freq[n] = v;
+    if (v > 0 && (fmin == 0 || v < fmin)) fmin = v;
+    if (v > fmax) fmax = v;
+  }
+  if (n == 0) return maximum;
+  int grands = 0, petits = 0;
+  for (int i = 0; i < n; ++i) {
+    if (!CPU_ISSET(i, &permis)) continue;
+    if (fmin < fmax && freq[i] == fmin) {
+      ++petits;
+    } else {
+      ++grands;
+    }
+  }
+  int32_t r = grands > 0 ? grands : petits;
+  if (r <= 0) return maximum;
+  return std::min(r, maximum);
+#else
+  return maximum;
+#endif
+}
+
 std::once_flag g_init;
 
 void initialiser() {
@@ -88,11 +143,33 @@ struct le_moteur {
   // Fils de calcul en priorité basse : l'ordinateur reste fluide pendant
   // que l'IA travaille (demande d'Alyx, 06/12/2026).
   ggml_threadpool* fils = nullptr;
+  int32_t n_fils = 1;  // taille de la réserve de fils
   std::string gabarit;
   int32_t taille_lot = 512;
   std::mutex occupe;
-  int64_t stats[4] = {0, 0, 0, 0};
+  // jetons lus, produits, ms lecture, ms production, jetons repris du cache
+  // puis fils de calcul utilisés
+  int64_t stats[6] = {0, 0, 0, 0, 0, 0};
+  // Consigne déjà lue (message système) : ses jetons et l'état du modèle
+  // juste après eux. Les analyses de fond envoient la même consigne pour
+  // chaque tâche ; la relire coûtait 64 % du calcul (Pixel 8, 11/12/2026).
+  // Une copie de l'état fonctionne aussi pour les modèles hybrides
+  // (Qwen3.5), dont la mémoire récurrente ne se coupe pas en cours de
+  // séquence.
+  std::vector<llama_token> prefixe;
+  std::vector<uint8_t> etat_prefixe;
 };
+
+namespace {
+// En dessous, recopier l'état ne fait pas gagner de temps.
+constexpr size_t kPrefixeMin = 256;
+
+bool commence_par(const std::vector<llama_token>& jetons,
+                  const std::vector<llama_token>& debut) {
+  return !debut.empty() && debut.size() < jetons.size() &&
+         std::equal(debut.begin(), debut.end(), jetons.begin());
+}
+}  // namespace
 
 extern "C" {
 
@@ -148,6 +225,7 @@ le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
     ggml_threadpool_params parametres = ggml_threadpool_params_default(
         fils > 0 ? fils : static_cast<int>(pc.n_threads));
     parametres.prio = GGML_SCHED_PRIO_LOW;
+    m->n_fils = parametres.n_threads;
     m->fils = ggml_threadpool_new(&parametres);
     if (m->fils != nullptr) llama_attach_threadpool(contexte, m->fils, m->fils);
   }
@@ -179,7 +257,10 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
       2 * (std::strlen(messages[0].content) + std::strlen(messages[1].content)) +
       512);
   std::string invite;
+  std::string debut_systeme;  // texte de l'invite jusqu'à la fin du système
   if (m->gabarit.find("<|turn>") != std::string::npos) {
+    debut_systeme = std::string("<|turn>system\n") + messages[0].content +
+                    "<turn|>\n";
     // Gemma 4 : format absent de la liste intégrée de llama.cpp. Réponse
     // directe, sans phase de réflexion (canal « thought » vide).
     invite = std::string("<|turn>system\n") + messages[0].content +
@@ -201,6 +282,17 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
       return nullptr;
     }
     invite.assign(tampon.data(), n);
+    std::vector<char> tampon_sys(2 * std::strlen(messages[0].content) + 512);
+    int32_t ns = llama_chat_apply_template(
+        m->gabarit.c_str(), messages, 1, false, tampon_sys.data(),
+        static_cast<int32_t>(tampon_sys.size()));
+    if (ns > static_cast<int32_t>(tampon_sys.size())) {
+      tampon_sys.resize(ns);
+      ns = llama_chat_apply_template(m->gabarit.c_str(), messages, 1, false,
+                                     tampon_sys.data(),
+                                     static_cast<int32_t>(tampon_sys.size()));
+    }
+    if (ns > 0) debut_systeme.assign(tampon_sys.data(), ns);
     // Qwen3 / Qwen3.5 : réponse directe, sans phase de réflexion (bloc
     // <think> vide, comme enable_thinking=false).
     if (m->gabarit.find("<|im_start|>") != std::string::npos &&
@@ -223,6 +315,25 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
                      n_invite, true, true) < 0) {
     ecrire_erreur(erreur, taille_erreur, "Texte impossible à découper.");
     return nullptr;
+  }
+  // Jetons du message système seul, s'ils forment bien le début de
+  // l'invite (sinon, pas de reprise).
+  std::vector<llama_token> systeme_jetons;
+  if (!debut_systeme.empty() &&
+      invite.compare(0, debut_systeme.size(), debut_systeme) == 0) {
+    const int32_t ns = -llama_tokenize(
+        m->vocab, debut_systeme.c_str(),
+        static_cast<int32_t>(debut_systeme.size()), nullptr, 0, true, true);
+    if (ns > 0) {
+      systeme_jetons.resize(ns);
+      if (llama_tokenize(m->vocab, debut_systeme.c_str(),
+                         static_cast<int32_t>(debut_systeme.size()),
+                         systeme_jetons.data(), ns, true, true) < 0 ||
+          systeme_jetons.size() < kPrefixeMin ||
+          !commence_par(jetons, systeme_jetons)) {
+        systeme_jetons.clear();
+      }
+    }
   }
   const int32_t n_ctx = static_cast<int32_t>(llama_n_ctx(m->contexte));
   if (max_jetons <= 0) max_jetons = 512;
@@ -257,8 +368,27 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   }
 
   // 4. Lecture de l'invite par lots, puis génération jeton par jeton.
-  llama_memory_clear(llama_get_memory(m->contexte), true);
+  llama_memory_t memoire = llama_get_memory(m->contexte);
+  llama_memory_clear(memoire, true);
   llama_pos pos = 0;
+  int32_t repris = 0;
+  if (!systeme_jetons.empty() && systeme_jetons == m->prefixe &&
+      !m->etat_prefixe.empty()) {
+    if (llama_state_seq_set_data(m->contexte, m->etat_prefixe.data(),
+                                 m->etat_prefixe.size(), 0) > 0) {
+      repris = static_cast<int32_t>(m->prefixe.size());
+      pos = repris;
+    } else {
+      llama_memory_clear(memoire, true);
+    }
+  }
+  // Consigne nouvelle : elle sera lue en premier, puis gardée.
+  int32_t a_garder = 0;
+  if (repris == 0 && !systeme_jetons.empty()) {
+    a_garder = static_cast<int32_t>(systeme_jetons.size());
+    m->prefixe.clear();
+    m->etat_prefixe.clear();
+  }
   auto traiter = [&](const llama_token* t, int32_t nb) -> int32_t {
     llama_batch_ext_clear(m->lot);
     int32_t dernier = -1;
@@ -274,24 +404,48 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     return r;
   };
 
+  const int32_t n_fils = fils_utiles(m->n_fils);
+  llama_set_n_threads(m->contexte, n_fils, n_fils);
+
   using horloge = std::chrono::steady_clock;
   const auto t0 = horloge::now();
   std::string reponse;
   int32_t produits = 0;
   bool ok = true;
   std::string motif;
-  for (int32_t debut = 0; debut < n_invite; debut += m->taille_lot) {
+  for (int32_t debut = repris; debut < n_invite;) {
     if (annuler != nullptr && *annuler != 0) {
       ok = false;
       motif = "Génération annulée.";
       break;
     }
-    const int32_t nb = std::min(m->taille_lot, n_invite - debut);
+    int32_t nb = std::min(m->taille_lot, n_invite - debut);
+    // Le dernier lot de la consigne s'arrête pile à sa fin, pour en
+    // copier l'état.
+    if (a_garder > debut) nb = std::min(nb, a_garder - debut);
     const int32_t r = traiter(jetons.data() + debut, nb);
     if (r != 0) {
       ok = false;
       motif = "Échec du calcul (code " + std::to_string(r) + ").";
       break;
+    }
+    debut += nb;
+    if (debut == a_garder) {
+      const size_t taille = llama_state_seq_get_size(m->contexte, 0);
+      if (taille > 0) {
+        try {
+          m->etat_prefixe.resize(taille);
+          if (llama_state_seq_get_data(m->contexte, m->etat_prefixe.data(),
+                                       taille, 0) == taille) {
+            m->prefixe = systeme_jetons;
+          } else {
+            m->etat_prefixe.clear();
+          }
+        } catch (const std::bad_alloc&) {
+          m->etat_prefixe.clear();
+          m->etat_prefixe.shrink_to_fit();
+        }
+      }
     }
   }
 
@@ -330,6 +484,8 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   m->stats[1] = produits;
   m->stats[2] = ms(t1 - t0);
   m->stats[3] = ms(t2 - t1);
+  m->stats[4] = repris;
+  m->stats[5] = n_fils;
   char* sortie = static_cast<char*>(std::malloc(reponse.size() + 1));
   if (sortie == nullptr) {
     ecrire_erreur(erreur, taille_erreur, "Mémoire insuffisante.");
@@ -344,7 +500,7 @@ void le_liberer_texte(char* texte) { std::free(texte); }
 
 void le_statistiques(le_moteur* m, int64_t* sortie) {
   if (m == nullptr || sortie == nullptr) return;
-  for (int i = 0; i < 4; ++i) sortie[i] = m->stats[i];
+  for (int i = 0; i < 6; ++i) sortie[i] = m->stats[i];
 }
 
 void le_decharger(le_moteur* m) {
