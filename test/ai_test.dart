@@ -19,6 +19,7 @@ class FakeEngine implements AiEngine {
 
   final List<Object> responses;
   final prompts = <String>[];
+  final systems = <String>[];
   int unloads = 0;
 
   /// Si défini, chaque réponse attend ce signal (calcul « en cours »).
@@ -39,6 +40,7 @@ class FakeEngine implements AiEngine {
     double temperature = 0.2,
   }) async {
     prompts.add(user);
+    systems.add(system);
     if (gate != null) await gate!.future;
     final r = responses.removeAt(0);
     return r is String ? r : jsonEncode(r);
@@ -161,7 +163,10 @@ void main() {
         },
       ]);
       final r = await Assistant(engine).suggest(b, s.openTasks, today);
-      expect(engine.prompts.single, contains('mardi 2026-12-01'));
+      // Calendrier dans la consigne (commune aux tâches du jour, gardée
+      // lue par le moteur), la tâche et la liste dans le message.
+      expect(engine.systems.single, contains('mardi 2026-12-01'));
+      expect(engine.prompts.single, isNot(contains('mardi 2026-12-01')));
       expect(engine.prompts.single, contains('1. Commander les pièces'));
       expect(r.byAi, isTrue);
       expect(r.dueDate, '2026-12-10');

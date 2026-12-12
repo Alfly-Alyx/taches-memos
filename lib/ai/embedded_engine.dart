@@ -21,6 +21,7 @@ class AiRunStats {
     required this.generatedTokens,
     required this.promptMs,
     required this.generationMs,
+    this.cachedTokens = 0,
   });
 
   final int promptTokens;
@@ -28,10 +29,14 @@ class AiRunStats {
   final int promptMs;
   final int generationMs;
 
+  /// Jetons de la consigne repris de l'appel précédent (non relus).
+  final int cachedTokens;
+
   double get tokensPerSecond =>
       generationMs <= 0 ? 0 : generatedTokens * 1000 / generationMs;
-  double get promptTokensPerSecond =>
-      promptMs <= 0 ? 0 : promptTokens * 1000 / promptMs;
+  double get promptTokensPerSecond => promptMs <= 0
+      ? 0
+      : (promptTokens - cachedTokens) * 1000 / promptMs;
 }
 
 /// IA intégrée à l'application : llama.cpp compilé dans l'appli
@@ -177,9 +182,11 @@ class EmbeddedEngine implements AiEngine {
         generatedTokens: s[1],
         promptMs: s[2],
         generationMs: s[3],
+        cachedTokens: s[4],
       );
       UsageJournal.log('ia_appel', {
         'jetons_invite': s[0],
+        'jetons_repris': s[4],
         'jetons_generes': s[1],
         'invite_ms': s[2],
         'generation_ms': s[3],
@@ -352,6 +359,7 @@ class _Worker {
                   s.generatedTokens,
                   s.promptMs,
                   s.generationMs,
+                  s.cachedTokens,
                 ],
               },
             ]);

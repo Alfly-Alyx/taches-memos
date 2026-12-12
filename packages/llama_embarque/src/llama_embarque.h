@@ -42,7 +42,8 @@ LE_API void le_liberer_texte(char* texte);
 
 // Mesures de la dernière génération réussie, dans [sortie] (4 valeurs) :
 // jetons lus (invite), jetons produits, durée de lecture de l'invite et
-// durée de production, en millisecondes.
+// durée de production, en millisecondes, puis jetons de la consigne repris
+// de l'appel précédent (non relus). Écrit 5 valeurs.
 LE_API void le_statistiques(le_moteur* moteur, int64_t* sortie);
 
 // Libère le modèle et toute la mémoire associée.
