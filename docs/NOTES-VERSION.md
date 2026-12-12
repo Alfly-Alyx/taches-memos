@@ -5,6 +5,18 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.7
+
+- L'IA analyse chaque tâche environ deux fois plus vite : les consignes,
+  identiques d'une tâche à l'autre, sont gardées en mémoire au lieu d'être
+  relues à chaque fois (Pixel 8 : 21 à 34 s par tâche au lieu d'environ
+  70 s). Moins de calcul, donc moins de batterie.
+- Android : le calcul utilise seulement les cœurs rapides qu'Android laisse
+  à l'appli ; un cœur lent ne freine plus les autres (Pixel 9 écran
+  éteint).
+- Journal d'utilisation : la cause d'une recherche de mise à jour échouée
+  est notée.
+
 ## Nouveautés de la 0.2.6
 
 - Android : l'appli cherche les mises à jour quand elle est affichée, au
@@ -129,6 +141,16 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.7
+
+- The AI analyzes each task about twice as fast: its instructions, the same
+  for every task, are kept in memory instead of being read again each time
+  (Pixel 8: 21 to 34 s per task instead of about 70 s). Less computing, so
+  less battery.
+- Android: computing uses only the fast cores Android grants the app; a slow
+  core no longer holds the others back (Pixel 9 with the screen off).
+- Usage log: the cause of a failed update check is recorded.
 
 ## New in 0.2.6
 
