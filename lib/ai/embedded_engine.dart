@@ -34,9 +34,8 @@ class AiRunStats {
 
   double get tokensPerSecond =>
       generationMs <= 0 ? 0 : generatedTokens * 1000 / generationMs;
-  double get promptTokensPerSecond => promptMs <= 0
-      ? 0
-      : (promptTokens - cachedTokens) * 1000 / promptMs;
+  double get promptTokensPerSecond =>
+      promptMs <= 0 ? 0 : (promptTokens - cachedTokens) * 1000 / promptMs;
 }
 
 /// IA intégrée à l'application : llama.cpp compilé dans l'appli

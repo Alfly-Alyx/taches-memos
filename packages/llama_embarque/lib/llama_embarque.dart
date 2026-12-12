@@ -93,9 +93,8 @@ class LlamaStats {
       generationMs <= 0 ? 0 : generatedTokens * 1000 / generationMs;
 
   /// Jetons de l'invite lus par seconde.
-  double get promptTokensPerSecond => promptMs <= 0
-      ? 0
-      : (promptTokens - cachedTokens) * 1000 / promptMs;
+  double get promptTokensPerSecond =>
+      promptMs <= 0 ? 0 : (promptTokens - cachedTokens) * 1000 / promptMs;
 }
 
 /// Bibliothèque native chargée.

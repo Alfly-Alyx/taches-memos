@@ -267,7 +267,8 @@ class Assistant {
     // Consigne et calendrier d'abord, identiques pour toutes les tâches
     // d'une même journée : le moteur les garde lus d'une tâche à l'autre
     // au lieu de les relire (64 % du calcul, Pixel 8, 11/12/2026).
-    final system = '''
+    final system =
+        '''
 $_system
 
 ${calendarText(today)}
