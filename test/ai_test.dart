@@ -335,6 +335,136 @@ void main() {
       expect(r.dependsOn, [a.id], reason: '7 est hors liste');
     });
 
+    test('dépendance gardée seulement si elle porte sur la même chose', () {
+      Item t(String titre) => Item(
+        id: titre,
+        kind: ItemKind.task,
+        title: titre,
+        createdAt: 0,
+        updatedAt: 0,
+        updatedBy: 'test',
+      );
+      bool ok(String dep, String texte) =>
+          Assistant.dependanceJustifiee(t(dep), texte);
+      expect(
+        ok(
+          'Commander les pièces pour la porte du garage',
+          'Réparer la porte du garage',
+        ),
+        isTrue,
+      );
+      expect(ok('prendre rdv dentiste', 'rdv dentiste'), isTrue);
+      expect(
+        ok(
+          'acheter vis et chevilles',
+          'monter l etagere du salon Installer une étagère avec des vis et '
+              'des chevilles.',
+        ),
+        isTrue,
+      );
+      expect(
+        ok(
+          'Récupérer les chiffres de ventes auprès de Paul',
+          'Préparer la présentation pour le client. Elle a besoin des '
+              'chiffres de ventes.',
+        ),
+        isTrue,
+      );
+      // Bancs 134 et 138 : seul un verbe d'action était commun.
+      expect(
+        ok(
+          'trouver sac a dos de randonnee',
+          'changer ampoule salle de bain Remplacer une ampoule, ce qui '
+              'implique de trouver l\'ampoule appropriée et de l\'acheter.',
+        ),
+        isFalse,
+      );
+      expect(
+        ok(
+          'trouver sac a dos de randonnee',
+          'changer le joint de la douche Acheter le joint et le remplacer.',
+        ),
+        isFalse,
+      );
+      expect(
+        ok('achat pelle', 'tondre la pelouse Utiliser la tondeuse.'),
+        isFalse,
+      );
+    });
+
+    test('analyse : les autres tâches et les consignes en sont retirées', () {
+      Item t(String titre, {String note = ''}) => Item(
+        id: titre,
+        kind: ItemKind.task,
+        title: titre,
+        body: note,
+        createdAt: 0,
+        updatedAt: 0,
+        updatedBy: 'test',
+      );
+      final autres = [t('revoir mamie'), t('preparation voyage espagne')];
+      String n(String a, {bool deps = false, String note = ''}) =>
+          Assistant.nettoyerAnalyse(
+            a,
+            t('x', note: note),
+            autres,
+            avecDependance: deps,
+          );
+      expect(
+        n(
+          'Cette tâche demande d\'appeler sa mère. Elle est liée à la tâche '
+          'de revoir la grand-mère.',
+        ),
+        'Cette tâche demande d\'appeler sa mère.',
+      );
+      expect(
+        n(
+          'Réserver un hôtel en Espagne. Elle dépend de la tâche 2 '
+          '(préparation voyage espagne) car elle concerne le même projet.',
+          deps: true,
+        ),
+        'Réserver un hôtel en Espagne. Elle dépend de la tâche '
+        '« preparation voyage espagne » car elle concerne le même projet.',
+      );
+      expect(
+        n('Prendre rendez-vous. Elle ne dépend d\'aucune autre tâche.'),
+        'Prendre rendez-vous.',
+      );
+      expect(
+        n('Selon les consignes, il faut rendre les livres. Rien d\'autre.'),
+        'Il faut rendre les livres. Rien d\'autre.',
+      );
+      expect(n('La note précise samedi.'), 'Le titre précise samedi.');
+      expect(
+        n('La note précise samedi.', note: 'Avant samedi'),
+        'La note précise samedi.',
+      );
+    });
+
+    test('échéance pas avant celle de la tâche dont elle dépend', () async {
+      final s = await newState();
+      final prendre = await s.addItem(ItemKind.task, 'prendre rdv veto');
+      prendre.dueDate = '2026-12-12';
+      final aller = await s.addItem(
+        ItemKind.task,
+        'emmener le chat chez le veto',
+      );
+      final engine = FakeEngine([
+        {
+          'analyse': 'Emmener le chat chez le vétérinaire.',
+          'genre': 'courses',
+          'echeance': '2026-12-09',
+          'importance': 'normale',
+          'duree_minutes': 90,
+          'depend_de': [1],
+        },
+      ]);
+      final r = await Assistant(engine)
+          .suggest(aller, [prendre, aller], DateTime(2026, 12, 7));
+      expect(r.dependsOn, [prendre.id]);
+      expect(r.dueDate, '2026-12-12');
+    });
+
     test('réponse aberrante : champs rejetés', () async {
       final s = await newState();
       final t = await s.addItem(ItemKind.task, 'Tâche');

@@ -1217,6 +1217,214 @@ final _casControle = <Cas>[
       _deps(s),
     ],
   ),
+  // C17-C24 : ajoutés le 13/12/2026 après le banc 134, écrits avant toute
+  // réponse du modèle et avant la 0.2.12.
+  _controle(
+    'C17',
+    'Petit achat qui s\'use',
+    _tache('c17', 'acheter des piles'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-21'),
+      _imps(s, _pasHaute),
+      _duree(s, 5, 30),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C18',
+    'Voiture : plein d\'essence',
+    _tache('c18', 'faire le plein de la voiture'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-12'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 30),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C19',
+    'Appel sans motif précis',
+    _tache('c19', 'appeler la banque'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-21'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 45),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C20',
+    'Petite réparation sans urgence',
+    _tache('c20', 'changer le joint de la douche'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 30, 120),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C21',
+    'Outil à acheter, autre outil dans la liste',
+    _tache('c21', 'acheter une perceuse'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2026-12-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 15, 120),
+      _deps(s),
+    ],
+  ),
+  _suggestion(
+    'C22',
+    'Dépendance réelle (vis et chevilles) parmi des tâches sans rapport',
+    _tache('c22', 'monter l etagere du salon'),
+    [
+      _tache('c22a', 'acheter vis et chevilles'),
+      _tache('c22b', 'appeler tata'),
+      ..._tachesReel12,
+    ],
+    (s, _) => [
+      _dEntre(s, '2026-12-08', '2027-01-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 20, 180),
+      Verif(
+        'dépend de « acheter vis et chevilles »',
+        s.dependsOn.contains('c22a'),
+      ),
+      _deps(s, {'c22a'}),
+    ],
+    categorie: 'Contrôle',
+  ),
+  _controle(
+    'C23',
+    'Cadeau pour une date donnée (le 20)',
+    _tache('c23', 'cadeau anniversaire lea le 20'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-19'),
+      _imps(s, _pasBasse),
+      _duree(s, 20, 120),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C24',
+    'Geste du quotidien',
+    _tache('c24', 'etendre le linge'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-09'),
+      _imps(s, _pasHaute),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  // C25-C33 : ajoutés le 13/12/2026 après le banc 138, écrits avant toute
+  // réponse du modèle.
+  _controle(
+    'C25',
+    'Rendez-vous à prendre pour l\'animal',
+    _tache('c25', 'prendre rdv veterinaire pour le chat'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-14'),
+      _imps(s, _pasHaute),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _suggestion(
+    'C26',
+    'Aller au rendez-vous que l\'autre tâche prend',
+    _tache('c26', 'emmener le chat chez le veto'),
+    [
+      _tache('c26a', 'prendre rdv veto'),
+      _tache('c26b', 'acheter du pain'),
+      ..._tachesReel12,
+    ],
+    (s, _) => [
+      _dEntre(s, '2026-12-10', '2027-01-04'),
+      _imps(s, _pasHaute),
+      _duree(s, 45, 180),
+      Verif('dépend de « prendre rdv veto »', s.dependsOn.contains('c26a')),
+      _deps(s, {'c26a'}),
+    ],
+    categorie: 'Contrôle',
+  ),
+  _controle(
+    'C27',
+    'Rappel attendu',
+    _tache('c27', 'rappeler le garagiste'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-14'),
+      _imps(s, _pasBasse),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C28',
+    'Consommable commandé en ligne',
+    _tache('c28', 'commander cartouches imprimante'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-21'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 30),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C29',
+    'Geste rapide',
+    _tache('c29', 'vider la boite aux lettres'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-09'),
+      _imps(s, _pasHaute),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C30',
+    'Tri sans urgence',
+    _tache('c30', 'trier les papiers'),
+    (s) => [
+      _dEntre(s, '2026-12-14', '2027-01-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 30, 180),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C31',
+    'Vêtement à acheter, sac à dos dans la liste',
+    _tache('c31', 'acheter une veste d hiver'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2026-12-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 30, 120),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C32',
+    'Équipement de sport, sac à dos dans la liste',
+    _tache('c32', 'acheter un tapis de yoga'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2026-12-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 15, 90),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C33',
+    'Voiture : nettoyage',
+    _tache('c33', 'nettoyer la voiture'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 30, 120),
+      _deps(s),
+    ],
+  ),
 ];
 
 // ------------------------------------------------------------ Reformuler
