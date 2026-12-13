@@ -501,15 +501,15 @@ $_system
 
 ${calendarText(today)}
 
-Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou « rendez-vous » sans date ni heure, il veut dire PRENDRE ce rendez-vous (appeler ou réserver en ligne), pas y aller ; SAUF si une des autres tâches est déjà « prendre rdv » ou « prendre rendez-vous » pour la même chose : alors ce titre veut dire Y ALLER (durée d'un rendez-vous) et il dépend de cette autre tâche. « Voir », « revoir » ou « aller voir » quelqu'un veut dire lui rendre visite. « Trouver » un objet (sac, cadeau, outil) veut dire le choisir et l'acheter, sauf s'il est perdu.
+Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou « rendez-vous » sans date ni heure, il veut dire PRENDRE ce rendez-vous (appeler ou réserver en ligne), pas y aller ; SAUF si une des autres tâches est déjà « prendre rdv » ou « prendre rendez-vous » pour la même chose : alors ce titre veut dire Y ALLER (durée d'un rendez-vous) et il dépend de cette autre tâche. « Voir », « revoir » ou « aller voir » quelqu'un veut dire lui rendre visite. « Trouver » un objet (sac, cadeau, outil) veut dire le choisir et l'acheter.
 N'invente rien : aucun fait, aucune date, aucun événement ni aucune personne que le titre ou la note ne donne pas.
 Réponds dans cet ordre :
 - analyse : une ou deux phrases courtes sur CETTE tâche seulement, tirées uniquement du titre et de la note : ce que la tâche demande vraiment. Sans date ni délai, sans citer les autres tâches, sauf celle dont elle dépend, ni ces consignes ;
-- genre : urgence (fuite, panne, sécurité, date limite très proche) ; geste_quotidien (vider le lave-vaisselle, lancer une lessive, sortir les poubelles, arroser les plantes) ; courses (nourriture, animal, produits ménagers ou d'hygiène : tout ce qui s'use et se rachète) ; prendre_rdv (appeler ou réserver un rendez-vous, une table, une place) ; demarche (papiers, facture, abonnement, banque, cadeau sans date) ; visite (rendre visite ou téléphoner à un proche) ; achat_objet (objet qui ne se consomme pas : outil, meuble, appareil, vêtement, équipement) ; entretien (ménage de fond, jardin, voiture, mises à jour, petites réparations ; un achat n'est jamais de l'entretien) ; aller_rdv (aller à un rendez-vous qu'une autre tâche doit d'abord prendre) ; rangement_loisir (rangement, tri, loisir, sortie, projet personnel, voyage sans date, « un jour ») ; evenement (préparer une fête, Noël, un échange de cadeaux, un anniversaire) ; date_donnee (le titre ou la note donne une date ou un jour) ;
+- genre : urgence (fuite, panne, sécurité, date limite très proche) ; geste_quotidien (petite tâche ménagère qui revient souvent : vider le lave-vaisselle, lancer une lessive, sortir les poubelles, arroser les plantes) ; courses (acheter ce qui s'use et se rachète : nourriture, carburant, animal, produits ménagers ou d'hygiène) ; prendre_rdv (appeler ou réserver un rendez-vous, une table, une place) ; demarche (papiers, facture, abonnement, banque, cadeau sans date) ; visite (rendre visite ou téléphoner à un proche) ; achat_objet (acheter ou choisir un objet qui dure : outil, meuble, appareil, vêtement, sac, équipement) ; entretien (ménage de fond, jardin, voiture, mises à jour, petites réparations ; un achat n'est jamais de l'entretien) ; aller_rdv (aller à un rendez-vous qu'une autre tâche doit d'abord prendre) ; rangement_loisir (rangement, tri, loisir, sortie, projet personnel, voyage sans date, « un jour ») ; evenement (préparer une fête, Noël, un échange de cadeaux, un anniversaire) ; date_donnee (le titre ou la note donne une date ou un jour) ;
 - echeance : AAAA-MM-JJ, toujours. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; un message ou une préparation « pour samedi » = au plus tard la veille). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est 3 à 7 jours AVANT l'événement. Sinon, une date dans la fourchette du genre : urgence ${d(0)} ou ${d(1)} ; geste_quotidien du ${d(0)} au ${d(2)} ; courses et prendre_rdv du ${d(1)} au ${d(5)} ; demarche et visite du ${d(7)} au ${d(14)} ; achat_objet, entretien et aller_rdv du ${d(7)} au ${d(21)} ; rangement_loisir du ${d(21)} au ${d(42)}. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
 - importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, ranger le garage, la cave ou une pièce, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le titre ou la note signale une urgence. Préparer un voyage ou un projet sans date est normal ;
-- duree_minutes : temps total estimé pour CETTE tâche, trajet aller-retour compris quand il faut se déplacer, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne, prendre un rendez-vous par téléphone ou en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; acheter un ou deux articles dans un commerce proche 20 à 30 ; comparer et acheter un objet en ligne 30 à 45 ; acheter un objet dans un magasin spécialisé (bricolage, jardinerie) 45 à 60 ; faire toutes les courses de la semaine 60 ; aller à un rendez-vous (médecin, dentiste) 90 ; une sortie ou une promenade (parc, balade) 60 à 120 ; rendre visite à un proche 120 à 180 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
-- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier, rendez-vous à prendre avant d'y aller) ; une tâche sans rapport, ou qui peut simplement se faire en même temps (même magasin, même sortie), n'en fait jamais partie ; souvent aucune.''';
+- duree_minutes : temps total estimé pour CETTE tâche, trajet aller-retour compris quand il faut se déplacer, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne, prendre un rendez-vous par téléphone ou en ligne 10 ; passer un coup de fil, même à un proche, ou commander un article déjà choisi 15 ; acheter un ou deux articles dans un commerce proche 20 à 30 ; comparer et acheter un objet en ligne 30 à 45 ; acheter un objet dans un magasin spécialisé (bricolage, jardinerie) 45 à 60 ; faire toutes les courses de la semaine 60 ; aller à un rendez-vous (médecin, dentiste) 90 ; une sortie ou une promenade (parc, balade) 60 à 120 ; rendre visite à un proche 120 à 180 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
+- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier, rendez-vous à prendre avant d'y aller) ; elle porte sur le même objet, la même personne ou le même projet, un mot en commun ne suffit pas ; une tâche sans rapport, ou qui peut simplement se faire en même temps (même magasin, même sortie), n'en fait jamais partie ; souvent aucune.''';
     final hints = suggestionHints(task, candidates, today);
     final prompt =
         '''
@@ -542,9 +542,19 @@ ${list.isEmpty ? '(aucune)' : list}''';
     }
     var minutes = j['duree_minutes'] is int ? j['duree_minutes'] as int : null;
     if (minutes != null && (minutes < 5 || minutes > 480)) minutes = null;
+    // Une dépendance n'est gardée que si elle porte sur la même chose que
+    // la tâche : un mot porteur de sens commun avec son titre, sa note ou
+    // l'analyse du modèle. Bancs 134 et 138 : l'ampoule puis le joint de
+    // douche dépendaient de « trouver sac a dos de randonnee » parce que
+    // l'analyse parlait de trouver ou d'acheter la pièce.
+    final texteTache =
+        '${task.title} ${task.body} ${j['analyse'] is String ? j['analyse'] : ''}';
     final deps = <String>{};
     for (final n in (j['depend_de'] as List? ?? const [])) {
-      if (n is int && n >= 1 && n <= candidates.length) {
+      if (n is int &&
+          n >= 1 &&
+          n <= candidates.length &&
+          dependanceJustifiee(candidates[n - 1], texteTache)) {
         deps.add(candidates[n - 1].id);
       }
     }
@@ -567,9 +577,11 @@ ${list.isEmpty ? '(aucune)' : list}''';
         eviterFeries: _sansFerie.contains(genre),
       );
     }
-    final analyse = completeSentences(
-      (j['analyse'] as String? ?? '').trim(),
-      320,
+    final analyse = nettoyerAnalyse(
+      completeSentences((j['analyse'] as String? ?? '').trim(), 320),
+      task,
+      candidates,
+      avecDependance: deps.isNotEmpty,
     );
     final phrase = parGenre || genre == 'aller_rdv'
         ? quand(genre!)
@@ -590,6 +602,20 @@ ${list.isEmpty ? '(aucune)' : list}''';
       if (due == null || due.compareTo(veille) > 0) due = veille;
     } else {
       due = rules.dueDate ?? due;
+    }
+    // Pas avant une tâche dont elle dépend et qui a déjà une échéance
+    // (banc 140 : aller chez le vétérinaire le jour où l'on prend le
+    // rendez-vous), sauf si le texte fixe lui-même la date.
+    if (due != null &&
+        pour == null &&
+        rules.dueDate == null &&
+        !hasDateCue('${task.title} ${task.body}')) {
+      for (final c in candidates) {
+        final d = c.dueDate;
+        if (deps.contains(c.id) && d != null && d.compareTo(due!) > 0) {
+          due = d;
+        }
+      }
     }
     return TaskSuggestion(
       dueDate: task.dueDate == null ? due : null,
@@ -884,8 +910,191 @@ $text
     caseSensitive: false,
   );
 
+  /// Analyse du modèle débarrassée de ce qui parle des autres tâches ou
+  /// des consignes au lieu de la tâche (banc 140 : « Elle est liée à la
+  /// tâche de revoir la grand-mère » pour « appeler maman », « liée à
+  /// l'achat de croquettes » pour le vétérinaire, « Selon les
+  /// consignes… », « la tâche 8 », « la note précise » sans note). La
+  /// première phrase reste ; une phrase sur la dépendance reste quand la
+  /// tâche en a une.
+  static String nettoyerAnalyse(
+    String analyse,
+    Item task,
+    List<Item> candidates, {
+    required bool avecDependance,
+  }) {
+    var a = analyse;
+    final consignes = RegExp(
+      r'^selon (les|ces) consignes\s*,?\s*',
+      caseSensitive: false,
+    ).firstMatch(a);
+    if (consignes != null && consignes.end < a.length) {
+      a = a.substring(consignes.end);
+      a = a[0].toUpperCase() + a.substring(1);
+    }
+    a = a.replaceAllMapped(RegExp(r't[âa]che (\d+)(\s*\([^)]*\))?'), (m) {
+      final n = int.parse(m[1]!);
+      return n >= 1 && n <= candidates.length
+          ? 'tâche « ${candidates[n - 1].title} »'
+          : m[0]!;
+    });
+    if (task.body.trim().isEmpty) {
+      a = a
+          .replaceAll(RegExp(r'\bLa note\b'), 'Le titre')
+          .replaceAll(RegExp(r'\bla note\b'), 'le titre');
+    }
+    final phrases = a.split(RegExp(r'(?<=[.!?])\s+'));
+    final autres = RegExp(
+      r'li[ée]e?s? (à|a|aux) |d[ée]pend|autres? t[âa]ches?|consigne',
+      caseSensitive: false,
+    );
+    final dependance = RegExp(r'd[ée]pend', caseSensitive: false);
+    final negation = RegExp(r'ne d[ée]pend|aucune', caseSensitive: false);
+    final gardees = <String>[];
+    for (var i = 0; i < phrases.length; i++) {
+      final p = phrases[i];
+      final garder =
+          i == 0 ||
+          !autres.hasMatch(p) ||
+          (avecDependance && dependance.hasMatch(p) && !negation.hasMatch(p));
+      if (garder) gardees.add(p);
+    }
+    return gardees.join(' ').trim();
+  }
+
   /// Vrai si le texte contient un repère de temps (date, jour, urgence…).
   static bool hasDateCue(String text) => _dateCue.hasMatch(text);
+
+  /// Débuts de mots (5 lettres au plus) qui ne disent pas sur quoi porte
+  /// une tâche : verbes d'action, mots de liaison, mots des analyses.
+  static const _debutsVides = {
+    'achat',
+    'achet',
+    'prend',
+    'pris',
+    'trouv',
+    'retro',
+    'cherc',
+    'aller',
+    'allez',
+    'appel',
+    'rappe',
+    'envoy',
+    'prepa',
+    'comma',
+    'chang',
+    'rempl',
+    'repar',
+    'range',
+    'netto',
+    'payer',
+    'paiem',
+    'reser',
+    'revoi',
+    'voir',
+    'mettr',
+    'deman',
+    'recup',
+    'insta',
+    'monte',
+    'termi',
+    'finir',
+    'utili',
+    'effec',
+    'organ',
+    'gerer',
+    'impli',
+    'consi',
+    'perme',
+    'besoi',
+    'depen',
+    'tache',
+    'autre',
+    'faire',
+    'fait',
+    'faut',
+    'doit',
+    'doive',
+    'avoir',
+    'etre',
+    'sont',
+    'peut',
+    'pour',
+    'avec',
+    'dans',
+    'chez',
+    'sans',
+    'avant',
+    'apres',
+    'sous',
+    'vers',
+    'entre',
+    'cette',
+    'cela',
+    'elle',
+    'elles',
+    'leur',
+    'tous',
+    'tout',
+    'toute',
+    'plus',
+    'moins',
+    'tres',
+    'aussi',
+    'deja',
+    'encor',
+    'celle',
+    'celui',
+    'ceux',
+    'quelq',
+    'chose',
+    'objet',
+    'actio',
+    'activ',
+    'coura',
+
+    'suppo',
+    'proba',
+    'afin',
+    'dont',
+    'with',
+    'from',
+    'befor',
+    'after',
+    'this',
+    'that',
+    'task',
+    'order',
+
+    'repla',
+    'find',
+    'call',
+    'book',
+    'send',
+    'clean',
+    'pick',
+    'fetch',
+    'make',
+    'take',
+    'buyin',
+    'getti',
+  };
+
+  static Set<String> _debuts(String texte) => {
+    for (final m in _plie(texte).split(' '))
+      if (m.length >= 4)
+        if (m.substring(0, m.length < 5 ? m.length : 5) case final d
+            when !_debutsVides.contains(d))
+          d,
+  };
+
+  /// Vrai si [dep] porte sur la même chose que [texte] (titre, note et
+  /// analyse de la tâche) : au moins un début de mot porteur de sens en
+  /// commun (« porte du garage », « dentiste », « chiffres »).
+  static bool dependanceJustifiee(Item dep, String texte) =>
+      _debuts('${dep.title} ${dep.body}')
+          .intersection(_debuts(texte))
+          .isNotEmpty;
 
   static String? _validDate(Object? v, DateTime today) {
     if (v is! String) return null;

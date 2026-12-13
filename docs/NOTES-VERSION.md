@@ -5,6 +5,21 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.12
+
+- L'IA ne relie plus deux tâches parce qu'elles ont un mot en commun
+  (une ampoule à changer ne dépend plus d'un sac à dos à trouver) : une
+  dépendance porte sur le même objet, la même personne ou le même projet.
+- Un objet à acheter qui dure (sac, outil, vêtement) n'est plus classé en
+  course courante, et une tâche ménagère (changer les draps) non plus.
+- L'explication n'invente plus qu'un objet à trouver est perdu, et ne
+  parle plus des autres tâches ni des consignes de l'IA (sauf de la tâche
+  dont elle dépend, nommée par son titre).
+- Une tâche n'est plus prévue avant celle dont elle dépend (aller chez le
+  vétérinaire, pas avant le jour prévu pour prendre le rendez-vous).
+- Le plein d'essence est une course courante ; un simple appel, même à
+  un proche, compte un quart d'heure et non la durée d'une visite.
+
 ## Nouveautés de la 0.2.11
 
 - L'IA classe chaque tâche dans un genre (course courante, rendez-vous à
@@ -213,6 +228,22 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.12
+
+- The AI no longer links two tasks because they share a word (a light
+  bulb to change no longer depends on a backpack to find): a dependency
+  is about the same item, person or project.
+- A lasting item to buy (bag, tool, clothing) is no longer filed as
+  everyday shopping, and neither is a household chore (changing the
+  sheets).
+- The explanation no longer makes up that an item to find is lost, and
+  no longer talks about other tasks or the AI's instructions (except the
+  task it depends on, named by its title).
+- A task is no longer planned before the task it depends on (taking the
+  cat to the vet, not before the day planned to book the appointment).
+- Filling up the car is everyday shopping; a simple call, even to a
+  relative, counts a quarter of an hour, not the length of a visit.
 
 ## New in 0.2.11
 
