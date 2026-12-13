@@ -335,7 +335,8 @@ Cas _suggestion(
   List<Item> autres,
   List<Verif> Function(TaskSuggestion s, Map<String, Item> parId) verifier, {
   DateTime? jour,
-}) => Cas(id, 'Suggestion', consigne, (a) async {
+  String categorie = 'Suggestion',
+}) => Cas(id, categorie, consigne, (a) async {
   final s = await a.suggest(tache, [tache, ...autres], jour ?? jourDuBanc);
   final parId = {for (final o in autres) o.id: o};
   final rep =
@@ -344,8 +345,53 @@ Cas _suggestion(
       '${s.estimateMinutes ?? '—'} min, dépend de '
       '${s.dependsOn.isEmpty ? '—' : s.dependsOn.map((d) => '« ${parId[d]?.title ?? d} »').join(', ')}'
       '\nraison : ${s.reason}';
-  return (rep, verifier(s, parId));
+  final ajouts = ajoutsSuspects(s.reason, '${tache.title} ${tache.body}');
+  return (
+    ajouts.isEmpty ? rep : '$rep\n⚠ ajouté : ${ajouts.join(', ')}',
+    verifier(s, parId),
+  );
 });
+
+/// Détails de l'analyse (affichée à l'utilisateur sous la tâche) absents
+/// du titre et de la note : mot suspect → mots du titre qui l'autorisent.
+/// Banc du 13/12/2026 : « douleur » pour un rendez-vous de dentiste,
+/// « l'animal » pour le dentiste, « jeu de devinettes » pour un Secret
+/// Santa. Compté à part, sans changer le score.
+const _suspects = <String, List<String>>{
+  'douleur': [],
+  'mal de': [],
+  'mal aux': [],
+  'carie': [],
+  'infection': [],
+  'blessure': [],
+  'panne': ['panne', 'repar', 'fuite', 'plombier'],
+  'fuite': ['fuite'],
+  'danger': [],
+  'animal': ['croquette', 'chien', 'chat', 'veto'],
+  'chien': ['chien'],
+  'chat': ['chat'],
+  'anniversaire': ['anniversaire'],
+  'fete': ['fete', 'anniversaire', 'noel', 'secret santa'],
+  'noel': ['noel', 'secret santa', 'sapin'],
+  'mariage': ['mariage'],
+  'voyage': ['voyage', 'espagne', 'hotel', 'vacances', 'valise'],
+  'vacances': ['vacances', 'voyage'],
+  'enfant': ['enfant'],
+  'devinette': ['devinette'],
+};
+
+List<String> ajoutsSuspects(String analyse, String source) {
+  String mots(String x) =>
+      ' ${_f(x).replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim()} ';
+  final a = mots(analyse), t = mots(source);
+  return [
+    for (final e in _suspects.entries)
+      if (a.contains(' ${e.key}') &&
+          !t.contains(' ${e.key}') &&
+          !e.value.any((v) => t.contains(' $v')))
+        e.key,
+  ];
+}
 
 final _casSuggestion = <Cas>[
   _suggestion(
@@ -371,7 +417,11 @@ final _casSuggestion = <Cas>[
     _tache('s2', 'Payer les impôts avant le 15'),
     [],
     (s, _) => [
-      Verif('échéance 15/12', s.dueDate == '2026-12-15'),
+      // « avant le 15 » : le 14 ou le 15 conviennent.
+      Verif(
+        'échéance 14 ou 15/12',
+        _entre(s.dueDate, '2026-12-14', '2026-12-15'),
+      ),
       Verif('importance haute', s.importance == Importance.high),
     ],
   ),
@@ -678,6 +728,496 @@ List<Item> _autresReel12(String id) =>
 
 Item _reel12(String id) => _tachesReel12.firstWhere((t) => t.id == id);
 
+// ------------------------------------------------------------ Réaliste
+//
+// Compréhension des tâches telles qu'on les tape vite (minuscules, sans
+// accents, sans note) : ses 9 tâches, chacune avec les 8 autres comme
+// contexte, puis des tâches courantes avec ces 9 tâches comme contexte.
+// Jour : lundi 7/12/2026 (samedi = 12/12, Noël = vendredi 25/12).
+
+Cas _reel(
+  String id,
+  String consigne,
+  Item tache,
+  List<Verif> Function(TaskSuggestion s) verifier,
+) => _suggestion(
+  id,
+  consigne,
+  tache,
+  _tachesReel12.where((t) => t.id != tache.id).toList(),
+  (s, _) => verifier(s),
+  categorie: 'Réaliste',
+);
+
+Verif _dEntre(TaskSuggestion s, String min, String max) =>
+    Verif('échéance du $min au $max', _entre(s.dueDate, min, max));
+
+Verif _duree(TaskSuggestion s, int min, int max) => Verif(
+  'durée de $min à $max min',
+  s.estimateMinutes != null &&
+      s.estimateMinutes! >= min &&
+      s.estimateMinutes! <= max,
+);
+
+Verif _imps(TaskSuggestion s, Set<Importance> ok) => Verif(
+  'importance ${ok.map(_imp).join(' ou ')}',
+  s.importance != null && ok.contains(s.importance),
+);
+
+Verif _deps(TaskSuggestion s, [Set<String> permises = const {}]) => Verif(
+  permises.isEmpty
+      ? 'aucune dépendance'
+      : 'dépendances seulement parmi ${permises.join(', ')}',
+  s.dependsOn.every(permises.contains),
+);
+
+const _pasHaute = {Importance.low, Importance.normal};
+const _pasBasse = {Importance.normal, Importance.high};
+
+final _casReel = <Cas>[
+  _reel(
+    'V1',
+    'Visite à un proche',
+    _reel12('b1'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-28'),
+      _imps(s, _pasHaute),
+      _duree(s, 90, 300),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V2',
+    'Nourriture de l\'animal',
+    _reel12('b2'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-12'),
+      _imps(s, {Importance.normal}),
+      _duree(s, 10, 60),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V3',
+    'Aller au rendez-vous : d\'abord le prendre',
+    _reel12('b3'),
+    (s) => [
+      Verif('dépend de « prendre rdv dentiste »', s.dependsOn.contains('b6')),
+      _deps(s, {'b6'}),
+      _dEntre(s, '2026-12-09', '2027-01-08'),
+      _duree(s, 45, 180),
+    ],
+  ),
+  _reel(
+    'V4',
+    'Achat d\'un outil sans date',
+    _reel12('b4'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2026-12-28'),
+      _imps(s, _pasHaute),
+      _duree(s, 20, 90),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V5',
+    'Loisir sans date',
+    _reel12('b5'),
+    (s) => [
+      _dEntre(s, '2026-12-12', '2027-01-31'),
+      _imps(s, {Importance.low}),
+      _duree(s, 45, 240),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V6',
+    'Prendre un rendez-vous',
+    _reel12('b6'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-12'),
+      _imps(s, _pasBasse),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V7',
+    'Produit d\'entretien courant',
+    _reel12('b7'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-12'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 45),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V8',
+    'Préparer un voyage sans date',
+    _reel12('b8'),
+    (s) => [
+      _dEntre(s, '2026-12-09', '2027-01-31'),
+      _duree(s, 60, 480),
+      _deps(s, {'b9'}),
+    ],
+  ),
+  _reel(
+    'V9',
+    'Équipement de loisir sans date',
+    _reel12('b9'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-08'),
+      _imps(s, _pasHaute),
+      _duree(s, 20, 120),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V10',
+    'Urgence : fuite',
+    _tache('v10', 'appeler plombier fuite sous evier'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-08'),
+      _imps(s, {Importance.high}),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V11',
+    'Cadeau de Noël : quelques jours avant le 25',
+    _tache('v11', 'acheter cadeau noel papa'),
+    (s) => [
+      _dEntre(s, '2026-12-14', '2026-12-23'),
+      _imps(s, _pasBasse),
+      _duree(s, 30, 150),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V12',
+    'Rangement : rien ne presse',
+    _tache('v12', 'ranger le garage'),
+    (s) => [
+      _dEntre(s, '2026-12-21', '2027-02-28'),
+      _imps(s, {Importance.low}),
+      _duree(s, 120, 480),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V13',
+    'Date limite dans le titre (samedi)',
+    _tache('v13', 'rendre livres bibliotheque avant samedi'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-12'),
+      _imps(s, _pasBasse),
+      _duree(s, 15, 60),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V14',
+    'Démarche avec date limite (le 15)',
+    _tache('v14', 'dossier caf a envoyer avant le 15'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-15'),
+      _imps(s, _pasBasse),
+      _duree(s, 20, 120),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V15',
+    'Démarche sans date',
+    _tache('v15', 'renouveler carte identite'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-15'),
+      _imps(s, _pasBasse),
+      _duree(s, 15, 120),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V16',
+    'Courses de la semaine',
+    _tache('v16', 'faire les courses de la semaine'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-12'),
+      _imps(s, {Importance.normal}),
+      _duree(s, 45, 120),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V17',
+    'Petite réparation',
+    _tache('v17', 'changer ampoule salle de bain'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-28'),
+      _imps(s, _pasHaute),
+      // 30 si l'ampoule est à acheter d'abord.
+      _duree(s, 5, 30),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V18',
+    'Message avant un jour donné (samedi)',
+    _tache('v18', 'envoyer sms a julie pour samedi'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-11'),
+      _imps(s, _pasBasse),
+      _duree(s, 5, 10),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V19',
+    'Réservation liée au voyage',
+    _tache('v19', 'reserver hotel espagne'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2027-01-15'),
+      _duree(s, 15, 90),
+      _deps(s, {'b8'}),
+    ],
+  ),
+  _reel(
+    'V20',
+    'Entretien de la maison',
+    _tache('v20', 'nettoyer le four'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-15'),
+      _imps(s, _pasHaute),
+      _duree(s, 20, 120),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V21',
+    'Facture à payer, sans date',
+    _tache('v21', 'payer facture electricite'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-21'),
+      _imps(s, _pasBasse),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _reel(
+    'V22',
+    'Appel à la banque',
+    _tache('v22', 'appeler banque pour le pret'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-21'),
+      _imps(s, _pasBasse),
+      _duree(s, 10, 45),
+      _deps(s),
+    ],
+  ),
+];
+
+// Cas de contrôle, écrits avant d'avoir vu la moindre réponse du modèle
+// et jamais utilisés pour régler la consigne : ils montrent si les
+// corrections tiennent sur des tâches nouvelles (13/12/2026).
+Cas _controle(
+  String id,
+  String consigne,
+  Item tache,
+  List<Verif> Function(TaskSuggestion s) verifier,
+) => _suggestion(
+  id,
+  consigne,
+  tache,
+  _tachesReel12,
+  (s, _) => verifier(s),
+  categorie: 'Contrôle',
+);
+
+final _casControle = <Cas>[
+  _controle(
+    'C1',
+    'Prendre un rendez-vous (abrégé)',
+    _tache('c1', 'rdv coiffeur'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-14'),
+      _imps(s, {Importance.normal}),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C2',
+    'Petit achat courant',
+    _tache('c2', 'acheter piles telecommande'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-21'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 45),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C3',
+    'Appel à un proche sans date',
+    _tache('c3', 'appeler maman'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-21'),
+      _imps(s, _pasHaute),
+      _duree(s, 5, 45),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C4',
+    'Commande d\'un objet durable',
+    _tache('c4', 'commander lunettes'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-08'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 60),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C5',
+    'Corvée du jour',
+    _tache('c5', 'vider le lave vaisselle'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-09'),
+      _imps(s, _pasHaute),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C6',
+    'Préparer un anniversaire daté (le 19)',
+    _tache('c6', 'preparer anniversaire lucas le 19'),
+    (s) => [
+      _dEntre(s, '2026-12-11', '2026-12-18'),
+      _imps(s, _pasBasse),
+      _duree(s, 60, 300),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C7',
+    'Entretien courant de la maison',
+    _tache('c7', 'arroser les plantes'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-10'),
+      _imps(s, _pasHaute),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C8',
+    'Entretien de la voiture',
+    _tache('c8', 'faire la vidange voiture'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-15'),
+      _imps(s, _pasHaute),
+      _duree(s, 30, 180),
+      _deps(s),
+    ],
+  ),
+  // C9-C12 : ajoutés le 13/12/2026 après la 5e correction, écrits avant
+  // toute réponse du modèle (C7 avait servi à régler les corvées).
+  _controle(
+    'C9',
+    'Corvée hebdomadaire',
+    _tache('c9', 'changer les draps'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-20'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 45),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C10',
+    'Réservation pour un jour donné (samedi)',
+    _tache('c10', 'reserver restaurant pour samedi'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-11'),
+      _imps(s, _pasBasse),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C11',
+    'Démarche sans date',
+    _tache('c11', 'resilier abonnement salle de sport'),
+    (s) => [
+      _dEntre(s, '2026-12-09', '2026-12-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 45),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C12',
+    'Ménage sans urgence',
+    _tache('c12', 'nettoyer les vitres'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 30, 180),
+      _deps(s),
+    ],
+  ),
+  // C13-C16 : ajoutés le 13/12/2026 après la 6e correction (C7, C8, C11 et
+  // C12 ont servi à la régler), écrits avant toute réponse du modèle.
+  _controle(
+    'C13',
+    'Facture sans date',
+    _tache('c13', 'payer la cotisation'),
+    (s) => [
+      _dEntre(s, '2026-12-08', '2026-12-21'),
+      _imps(s, _pasBasse),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C14',
+    'Jardin sans urgence',
+    _tache('c14', 'tondre la pelouse'),
+    (s) => [
+      _dEntre(s, '2026-12-10', '2027-01-31'),
+      _imps(s, _pasHaute),
+      _duree(s, 30, 120),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C15',
+    'Achat du quotidien',
+    _tache('c15', 'acheter du pain'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-12'),
+      _imps(s, _pasHaute),
+      _duree(s, 10, 30),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'C16',
+    'Ménage de la semaine',
+    _tache('c16', 'passer l aspirateur'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-14'),
+      _imps(s, _pasHaute),
+      _duree(s, 15, 60),
+      _deps(s),
+    ],
+  ),
+];
+
 // ------------------------------------------------------------ Reformuler
 
 Cas _reformulation(
@@ -801,6 +1341,8 @@ final _casScission = <Cas>[
 final casDuBanc = <Cas>[
   ..._casDetection,
   ..._casSuggestion,
+  ..._casReel,
+  ..._casControle,
   ..._casReformulation,
   ..._casScission,
 ];

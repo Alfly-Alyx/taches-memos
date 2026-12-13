@@ -159,6 +159,71 @@ void main() {
   });
 
   group('assistant', () {
+    test('indices : rdv déjà à prendre, « pour samedi »', () async {
+      final s = await newState();
+      final rdv = await s.addItem(ItemKind.task, 'rdv dentiste');
+      final prendre = await s.addItem(
+        ItemKind.task,
+        'Prendre rendez-vous dentiste',
+      );
+      final sms = await s.addItem(
+        ItemKind.task,
+        'envoyer sms a julie pour samedi',
+      );
+      final lundi = DateTime(2026, 12, 7);
+      expect(
+        suggestionHints(rdv, [sms, prendre], lundi).single,
+        allOf(contains('n° 2'), contains('ALLER')),
+      );
+      expect(suggestionHints(prendre, [rdv], lundi), isEmpty);
+      expect(
+        suggestionHints(sms, [rdv], lundi).single,
+        allOf(contains('vendredi 2026-12-11'), isNot(contains('2026-12-12'))),
+      );
+      // Jour nommé dans la note, que les règles ne lisent pas.
+      final pres = await s.addItem(
+        ItemKind.task,
+        'Préparer la présentation pour le client',
+        body: 'Présentation vendredi à 14 h.',
+      );
+      expect(
+        suggestionHints(pres, [], lundi).single,
+        contains('« vendredi » = le vendredi 2026-12-11'),
+      );
+      final ambigu = await s.addItem(ItemKind.task, 'appeler lundi prochain');
+      expect(suggestionHints(ambigu, [], lundi), isEmpty);
+      final engine = FakeEngine([
+        {
+          'echeance': '2026-12-10',
+          'importance': 'normale',
+          'duree_minutes': 90,
+          'depend_de': [1],
+          'analyse': 'Y aller.',
+        },
+      ]);
+      final r = await Assistant(engine).suggest(rdv, [rdv, prendre], lundi);
+      expect(engine.prompts.single, contains('À savoir : La tâche n° 1'));
+      expect(r.dependsOn, [prendre.id]);
+      // Les règles lisent « samedi » comme le samedi lui-même : la date
+      // retenue est ramenée à la veille, mais une date plus tôt est gardée.
+      for (final (rendue, attendue) in [
+        ('2026-12-12', '2026-12-11'),
+        ('2026-12-09', '2026-12-09'),
+      ]) {
+        final e = FakeEngine([
+          {
+            'echeance': rendue,
+            'importance': 'normale',
+            'duree_minutes': 5,
+            'depend_de': <int>[],
+            'analyse': 'Prévenir Julie.',
+          },
+        ]);
+        final p = await Assistant(e).suggest(sms, [sms], lundi);
+        expect(p.dueDate, attendue);
+      }
+    });
+
     test('suggestion validée : date, bornes, dépendances connues', () async {
       final s = await newState();
       final a = await s.addItem(ItemKind.task, 'Commander les pièces');

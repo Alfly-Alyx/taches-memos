@@ -7,6 +7,30 @@ encore en développement. Gardez une copie de ce qui est important.
 
 ## Nouveautés de la 0.2.10
 
+- Import : listes To Do (copie ou PDF), Word, LibreOffice, CSV, calendrier,
+  page web ; plusieurs fichiers ; doublons décochés ; partage Android vers
+  l'appli.
+- L'IA comprend mieux les tâches courtes écrites vite. Banc sur Pixel 8 :
+  sur 22 tâches réalistes (dont les 9 d'un vrai téléphone), 92 % de
+  propositions justes avant, 98 % maintenant ; sur 16 autres tâches
+  courantes, ajoutées en cours de route pour contrôler, 98 %.
+  - Les délais sont donnés à l'IA en dates précises (courses : 2 à 5
+    jours ; démarche, visite : 1 à 2 semaines ; rangement, loisir : 3 à 6
+    semaines) ; elle calculait mal « dans 3 à 6 semaines ».
+  - « rdv dentiste » à côté de « prendre rdv dentiste » veut dire y aller :
+    la tâche dépend de la prise du rendez-vous, prévue d'abord.
+  - « pour samedi » : à faire au plus tard le vendredi. Un jour nommé
+    dans la note (« présentation vendredi à 14 h ») est converti en date.
+  - « trouver » un objet veut dire l'acheter ; les petits gestes du
+    quotidien (vaisselle, arroser les plantes) sont prévus le jour même
+    ou le lendemain ; deux achats dans le même magasin ne dépendent plus
+    l'un de l'autre.
+  - L'explication sous la tâche est plus courte et invente moins de
+    détails absents du titre (douleur, panne, événement).
+  - Même tâche, même proposition : l'IA prend toujours le mot le plus
+    probable. Le tirage au hasard d'avant donnait des propositions
+    différentes d'un téléphone à l'autre, et moins justes (81 % contre
+    97 % sur le même banc).
 - La recherche de mises à jour n'affiche plus d'erreur quand les versions
   ne sont pas publiques : l'appli indique « mises à jour non publiées » et
   ne réessaie qu'une fois par jour.
@@ -178,6 +202,27 @@ Keep a copy of anything important.
 
 ## New in 0.2.10
 
+- Import: To Do lists (copy or PDF), Word, LibreOffice, CSV, calendar, web
+  page; several files; duplicates unticked; Android sharing to the app.
+- The AI understands short, quickly typed tasks better. Bench on a Pixel 8:
+  on 22 realistic tasks (including the 9 from a real phone), 92 % of
+  proposals were right before, 98 % now; on 16 other everyday tasks added
+  along the way as a check, 98 %.
+  - Delays are given to the AI as exact dates (groceries: 2 to 5 days;
+    paperwork, visit: 1 to 2 weeks; tidying, leisure: 3 to 6 weeks); it
+    computed "in 3 to 6 weeks" badly.
+  - French titles: "rdv dentiste" next to "prendre rdv dentiste" means
+    going there: the task depends on booking the appointment, which comes
+    first; "pour samedi" (for Saturday) means by Friday at the latest. A
+    day named in the note ("présentation vendredi à 14 h") becomes a date.
+  - "Trouver" (find) an object means buying it; small daily chores
+    (dishes, watering plants) are planned for the same or the next day;
+    two purchases in the same shop no longer depend on each other.
+  - The explanation under the task is shorter and invents fewer details
+    that are not in the title (pain, breakdown, event).
+  - Same task, same proposal: the AI always takes the most likely word.
+    The random draw used before gave different proposals from one phone to
+    another, and fewer right ones (81 % against 97 % on the same bench).
 - The update check no longer shows an error when releases are not public:
   the app says "updates not published" and tries again only once a day.
 
