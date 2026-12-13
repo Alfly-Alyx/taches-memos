@@ -344,6 +344,7 @@ Cas _suggestion(
       '${s.importance == null ? '—' : _imp(s.importance!)}, durée '
       '${s.estimateMinutes ?? '—'} min, dépend de '
       '${s.dependsOn.isEmpty ? '—' : s.dependsOn.map((d) => '« ${parId[d]?.title ?? d} »').join(', ')}'
+      '${s.genre == null ? '' : ', genre ${s.genre}'}'
       '\nraison : ${s.reason}';
   final ajouts = ajoutsSuspects(s.reason, '${tache.title} ${tache.body}');
   return (

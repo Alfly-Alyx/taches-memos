@@ -5,6 +5,20 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.11
+
+- L'IA classe chaque tâche dans un genre (course courante, rendez-vous à
+  prendre, démarche, entretien, loisir…) et l'appli ramène l'échéance
+  dans la fourchette de ce genre quand le texte ne donne pas de date :
+  plus de four à nettoyer pour le surlendemain ni de sac poubelle à
+  acheter dans deux semaines.
+- L'explication sous la tâche dit ce que la tâche demande, puis le délai
+  retenu (« Entretien : d'ici une à trois semaines. ») : elle ne peut
+  plus annoncer une autre date que celle proposée.
+- Une échéance d'achat ou de démarche ne tombe plus un jour férié.
+- Noël (« secret santa », cadeau de Noël) : préparation prévue quelques
+  jours avant le 25.
+
 ## Nouveautés de la 0.2.10
 
 - Import : listes To Do (copie ou PDF), Word, LibreOffice, CSV, calendrier,
@@ -199,6 +213,20 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.11
+
+- The AI puts each task in a kind (everyday shopping, appointment to
+  book, paperwork, upkeep, leisure…) and the app keeps the due date within
+  the range of that kind when the text gives no date: no more oven to
+  clean in two days or bin bags to buy in two weeks.
+- The explanation under the task says what the task asks, then the delay
+  used ("Upkeep: within one to three weeks."): it can no longer announce
+  another date than the one proposed.
+- A due date for a purchase or paperwork no longer falls on a public
+  holiday.
+- Christmas ("secret santa", Christmas present): preparation planned a
+  few days before the 25th.
 
 ## New in 0.2.10
 

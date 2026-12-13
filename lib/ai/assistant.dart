@@ -15,6 +15,7 @@ class TaskSuggestion {
     this.dependsOn = const [],
     this.reason = '',
     this.byAi = false,
+    this.genre,
   });
 
   final String? dueDate;
@@ -27,6 +28,10 @@ class TaskSuggestion {
 
   /// Vrai si la suggestion vient du modèle (sinon des règles).
   final bool byAi;
+
+  /// Genre de tâche choisi par le modèle (voir `Assistant.fourchettes`),
+  /// pour le journal et le banc.
+  final String? genre;
 
   bool get isEmpty =>
       dueDate == null &&
@@ -41,6 +46,7 @@ class TaskSuggestion {
     'depends_on': dependsOn,
     'reason': reason,
     'by_ai': byAi,
+    if (genre != null) 'genre': genre,
   };
 
   /// Relit une suggestion enregistrée. Les valeurs invalides (venant par
@@ -61,6 +67,7 @@ class TaskSuggestion {
       dependsOn: deps is List ? deps.whereType<String>().toList() : const [],
       reason: j['reason'] is String ? j['reason'] as String : '',
       byAi: j['by_ai'] == true,
+      genre: j['genre'] is String ? j['genre'] as String : null,
     );
   }
 }
@@ -266,6 +273,23 @@ List<String> suggestionHints(Item task, List<Item> candidates, DateTime today) {
       '${_joursPlies[veille.weekday - 1]} ${toIsoDate(veille)}, la veille.',
     );
   }
+  // Noël sans date écrite (banc du 13/12/2026 : « secret santa » classé
+  // loisir, prévu après Noël).
+  final texte = _plie('${task.title} ${task.body}');
+  if (RegExp(r'\b(noel|santa)\b').hasMatch(texte) &&
+      !RegExp(r'\d').hasMatch(texte)) {
+    var noel = DateTime(today.year, 12, 25);
+    final t0 = DateTime(today.year, today.month, today.day);
+    if (t0.isAfter(noel)) noel = DateTime(today.year + 1, 12, 25);
+    DateTime auPlusTot(DateTime x) => x.isBefore(t0) ? t0 : x;
+    final debut = auPlusTot(DateTime(noel.year, 12, 18));
+    final fin = auPlusTot(DateTime(noel.year, 12, 22));
+    out.add(
+      'Noël = le ${_joursPlies[noel.weekday - 1]} ${toIsoDate(noel)} : '
+      'ce qui le prépare se fait entre le ${toIsoDate(debut)} et le '
+      '${toIsoDate(fin)}.',
+    );
+  }
   // Autres jours nommés, surtout dans la note, que les règles ne lisent
   // pas (banc du 13/12/2026 : « Présentation vendredi à 14 h » datée du
   // samedi). « vendredi prochain » est ambigu : pas d'indice.
@@ -319,10 +343,90 @@ class Assistant {
   /// ou non avant de choisir la date et l'importance. Écrite en dernier,
   /// la raison ne faisait que justifier après coup (banc du 10/12/2026 :
   /// tâche sans urgence prévue « lundi prochain, normale »).
+  /// Genres de tâche que le modèle choisit, et fourchette d'échéance de
+  /// chacun en jours après aujourd'hui. La date du modèle est ramenée dans
+  /// la fourchette de son genre (banc du 13/12/2026 : four et pelouse au
+  /// surlendemain, poche poubelle et rendez-vous à prendre la semaine
+  /// suivante, malgré les fourchettes écrites dans la consigne). Sans
+  /// fourchette : la date vient du texte ou d'un événement.
+  static const fourchettes = <String, (int, int)?>{
+    'urgence': (0, 1),
+    'geste_quotidien': (0, 2),
+    'courses': (1, 5),
+    'prendre_rdv': (1, 5),
+    'demarche': (7, 14),
+    'visite': (7, 14),
+    'achat_objet': (7, 21),
+    'entretien': (7, 21),
+    'aller_rdv': (7, 21),
+    'rangement_loisir': (21, 42),
+    'evenement': null,
+    'date_donnee': null,
+  };
+
+  /// Phrase ajoutée à l'explication du modèle quand la date vient de la
+  /// fourchette du genre : l'explication ne donne plus de date, elle ne
+  /// peut plus contredire la date proposée (banc du 13/12/2026 :
+  /// « aujourd'hui ou demain » pour une date au surlendemain).
+  static String quand(String genre) =>
+      (AppLanguage.isEnglish ? _quandEn : _quandFr)[genre] ?? '';
+
+  static const _quandFr = {
+    'urgence': 'Urgent : aujourd\'hui ou demain.',
+    'geste_quotidien': 'Geste du quotidien : dans les deux jours.',
+    'courses': 'Course courante : dans les cinq jours.',
+    'prendre_rdv': 'Rendez-vous à prendre : dans les cinq jours.',
+    'demarche': 'Démarche sans date : d\'ici une à deux semaines.',
+    'visite': 'Proche à voir ou à appeler : d\'ici une à deux semaines.',
+    'achat_objet': 'Achat d\'un objet durable : d\'ici une à trois semaines.',
+    'entretien': 'Entretien : d\'ici une à trois semaines.',
+    'aller_rdv':
+        'Rendez-vous à prendre d\'abord : d\'ici une à trois semaines.',
+    'rangement_loisir': 'Rien ne presse : d\'ici trois à six semaines.',
+  };
+
+  static const _quandEn = {
+    'urgence': 'Urgent: today or tomorrow.',
+    'geste_quotidien': 'Daily chore: within two days.',
+    'courses': 'Everyday shopping: within five days.',
+    'prendre_rdv': 'Appointment to book: within five days.',
+    'demarche': 'Paperwork with no date: within one to two weeks.',
+    'visite': 'Someone to see or call: within one to two weeks.',
+    'achat_objet': 'Lasting item to buy: within one to three weeks.',
+    'entretien': 'Upkeep: within one to three weeks.',
+    'aller_rdv': 'Appointment to book first: within one to three weeks.',
+    'rangement_loisir': 'No hurry: within three to six weeks.',
+  };
+
+  /// Genres pour lesquels un jour férié est évité (magasins et services
+  /// fermés).
+  static const _sansFerie = {
+    'courses',
+    'prendre_rdv',
+    'demarche',
+    'achat_objet',
+  };
+
+  static const genres = [
+    'urgence',
+    'geste_quotidien',
+    'courses',
+    'prendre_rdv',
+    'demarche',
+    'visite',
+    'achat_objet',
+    'entretien',
+    'aller_rdv',
+    'rangement_loisir',
+    'evenement',
+    'date_donnee',
+  ];
+
   static const _suggestSchema = {
     'type': 'object',
     'properties': {
       'analyse': {'type': 'string', 'maxLength': 320},
+      'genre': {'type': 'string', 'enum': genres},
       'echeance': {
         'type': ['string', 'null'],
         'pattern': r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
@@ -344,6 +448,7 @@ class Assistant {
     },
     'required': [
       'analyse',
+      'genre',
       'echeance',
       'importance',
       'duree_minutes',
@@ -399,8 +504,9 @@ ${calendarText(today)}
 Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou « rendez-vous » sans date ni heure, il veut dire PRENDRE ce rendez-vous (appeler ou réserver en ligne), pas y aller ; SAUF si une des autres tâches est déjà « prendre rdv » ou « prendre rendez-vous » pour la même chose : alors ce titre veut dire Y ALLER (durée d'un rendez-vous) et il dépend de cette autre tâche. « Voir », « revoir » ou « aller voir » quelqu'un veut dire lui rendre visite. « Trouver » un objet (sac, cadeau, outil) veut dire le choisir et l'acheter, sauf s'il est perdu.
 N'invente rien : aucun fait, aucune date, aucun événement ni aucune personne que le titre ou la note ne donne pas.
 Réponds dans cet ordre :
-- analyse : deux phrases courtes sur CETTE tâche seulement, tirées uniquement du titre et de la note : ce que la tâche demande vraiment, puis pour quand il faut raisonnablement l'avoir faite. Ne cite ni les autres tâches, sauf celle dont elle dépend, ni ces consignes ;
-- echeance : AAAA-MM-JJ, toujours, d'après ton analyse. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; un message ou une préparation « pour samedi » = au plus tard la veille). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est 3 à 7 jours AVANT l'événement. Sinon, choisis une date dans la fourchette du cas qui correspond : urgence (fuite, panne, sécurité, date limite très proche) : ${d(0)} ou ${d(1)} ; petit geste quotidien de la maison (vider le lave-vaisselle, lancer une lessive, sortir les poubelles, arroser les plantes) : du ${d(0)} au ${d(2)} ; courses et besoins du quotidien (nourriture, animal, produits d'hygiène ou d'entretien), prendre un rendez-vous : du ${d(2)} au ${d(5)} ; démarche, papiers, facture ou cadeau sans date : du ${d(7)} au ${d(14)} ; rendre visite à un proche sans date : du ${d(7)} au ${d(14)} ; achat d'un objet qui ne se consomme pas (outil, meuble, appareil, vêtement, équipement) sans date : du ${d(7)} au ${d(21)} ; entretien, mises à jour, petites réparations : du ${d(7)} au ${d(21)} ; rangement, tri, loisir, sortie, projet personnel, « un jour » : du ${d(21)} au ${d(42)}. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
+- analyse : une ou deux phrases courtes sur CETTE tâche seulement, tirées uniquement du titre et de la note : ce que la tâche demande vraiment. Sans date ni délai, sans citer les autres tâches, sauf celle dont elle dépend, ni ces consignes ;
+- genre : urgence (fuite, panne, sécurité, date limite très proche) ; geste_quotidien (vider le lave-vaisselle, lancer une lessive, sortir les poubelles, arroser les plantes) ; courses (nourriture, animal, produits ménagers ou d'hygiène : tout ce qui s'use et se rachète) ; prendre_rdv (appeler ou réserver un rendez-vous, une table, une place) ; demarche (papiers, facture, abonnement, banque, cadeau sans date) ; visite (rendre visite ou téléphoner à un proche) ; achat_objet (objet qui ne se consomme pas : outil, meuble, appareil, vêtement, équipement) ; entretien (ménage de fond, jardin, voiture, mises à jour, petites réparations ; un achat n'est jamais de l'entretien) ; aller_rdv (aller à un rendez-vous qu'une autre tâche doit d'abord prendre) ; rangement_loisir (rangement, tri, loisir, sortie, projet personnel, voyage sans date, « un jour ») ; evenement (préparer une fête, Noël, un échange de cadeaux, un anniversaire) ; date_donnee (le titre ou la note donne une date ou un jour) ;
+- echeance : AAAA-MM-JJ, toujours. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; un message ou une préparation « pour samedi » = au plus tard la veille). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est 3 à 7 jours AVANT l'événement. Sinon, une date dans la fourchette du genre : urgence ${d(0)} ou ${d(1)} ; geste_quotidien du ${d(0)} au ${d(2)} ; courses et prendre_rdv du ${d(1)} au ${d(5)} ; demarche et visite du ${d(7)} au ${d(14)} ; achat_objet, entretien et aller_rdv du ${d(7)} au ${d(21)} ; rangement_loisir du ${d(21)} au ${d(42)}. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
 - importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, ranger le garage, la cave ou une pièce, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le titre ou la note signale une urgence. Préparer un voyage ou un projet sans date est normal ;
 - duree_minutes : temps total estimé pour CETTE tâche, trajet aller-retour compris quand il faut se déplacer, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne, prendre un rendez-vous par téléphone ou en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; acheter un ou deux articles dans un commerce proche 20 à 30 ; comparer et acheter un objet en ligne 30 à 45 ; acheter un objet dans un magasin spécialisé (bricolage, jardinerie) 45 à 60 ; faire toutes les courses de la semaine 60 ; aller à un rendez-vous (médecin, dentiste) 90 ; une sortie ou une promenade (parc, balade) 60 à 120 ; rendre visite à un proche 120 à 180 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
 - depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier, rendez-vous à prendre avant d'y aller) ; une tâche sans rapport, ou qui peut simplement se faire en même temps (même magasin, même sortie), n'en fait jamais partie ; souvent aucune.''';
@@ -442,6 +548,36 @@ ${list.isEmpty ? '(aucune)' : list}''';
         deps.add(candidates[n - 1].id);
       }
     }
+    // Date ramenée dans la fourchette du genre, quand rien dans le texte
+    // ni dans les indices ne la fixe.
+    final genre = j['genre'] is String ? j['genre'] as String : null;
+    final f = fourchettes[genre];
+    final parGenre =
+        f != null &&
+        due != null &&
+        rules.dueDate == null &&
+        hints.isEmpty &&
+        !hasDateCue('${task.title} ${task.body}');
+    if (parGenre) {
+      due = _dansFourchette(
+        due,
+        t0,
+        f.$1,
+        f.$2,
+        eviterFeries: _sansFerie.contains(genre),
+      );
+    }
+    final analyse = completeSentences(
+      (j['analyse'] as String? ?? '').trim(),
+      320,
+    );
+    final phrase = parGenre || genre == 'aller_rdv'
+        ? quand(genre!)
+        : due != null && genre != null
+        ? (AppLanguage.isEnglish
+              ? 'Due date from the text.'
+              : 'Échéance d\'après le texte.')
+        : '';
     // Les indices explicites du titre l'emportent sur le modèle, sauf
     // « pour samedi » : les règles y lisent le samedi lui-même, alors que
     // ce qui le prépare se fait la veille au plus tard (banc Réaliste,
@@ -462,8 +598,9 @@ ${list.isEmpty ? '(aucune)' : list}''';
           ? (rules.estimateMinutes ?? minutes)
           : null,
       dependsOn: deps.toList(),
-      reason: completeSentences((j['analyse'] as String? ?? '').trim(), 320),
+      reason: [analyse, phrase].where((x) => x.isNotEmpty).join(' '),
       byAi: true,
+      genre: genre,
     );
   }
 
@@ -761,6 +898,37 @@ $text
     // Une échéance déjà passée n'est pas une proposition utile.
     if (dt.isBefore(DateTime(today.year, today.month, today.day))) return null;
     return toIsoDate(dt);
+  }
+
+  /// [due] ramenée entre [t0] + [min] et [t0] + [max] jours. Avec
+  /// [eviterFeries], un jour férié recule d'un jour (ou avance, au début
+  /// de la fourchette).
+  static String _dansFourchette(
+    String due,
+    DateTime t0,
+    int min,
+    int max, {
+    bool eviterFeries = false,
+  }) {
+    DateTime j(int n) => DateTime(t0.year, t0.month, t0.day + n);
+    bool ferie(int n) => publicHolidays(j(n).year).containsKey(j(n));
+    final d = DateTime.parse(due);
+    var n = DateTime.utc(
+      d.year,
+      d.month,
+      d.day,
+    ).difference(DateTime.utc(t0.year, t0.month, t0.day)).inDays;
+    n = n.clamp(min, max);
+    if (eviterFeries && ferie(n)) {
+      for (final pas in const [-1, 1]) {
+        var k = n + pas;
+        while (k >= min && k <= max && ferie(k)) {
+          k += pas;
+        }
+        if (k >= min && k <= max) return toIsoDate(j(k));
+      }
+    }
+    return toIsoDate(j(n));
   }
 
   static String _clip(String s, int max) =>
