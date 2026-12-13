@@ -15,7 +15,9 @@
 // programme se ferme à la fin.
 //
 // Choix des modèles : --dart-define=BANC_MODELES=qwen35-2b,gemma4-e2b
-// Tout refaire : --dart-define=BANC_REFAIRE=1
+// Tout refaire : --dart-define=BANC_REFAIRE=true
+// Température du tirage : --dart-define=BANC_TEMPERATURE=0 (défaut : celle
+// de l'appli) ; plusieurs, jouées l'une après l'autre : BANC_TEMPERATURE=0,0.2
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -82,6 +84,7 @@ const modelesDuBanc = [
 const _choix = String.fromEnvironment('BANC_MODELES');
 const _garder = bool.fromEnvironment('BANC_GARDER');
 const _refaire = bool.fromEnvironment('BANC_REFAIRE');
+const _temperature = String.fromEnvironment('BANC_TEMPERATURE');
 
 /// Catégories à jouer, séparées par des virgules (ex. « Suggestion,Étapes ») ;
 /// vide = toutes.
@@ -226,64 +229,91 @@ Future<Map<String, Object?>> _passer(
       '  chargement ${sec(engine.lastLoadTime!)} s, mémoire '
       '${mo(rssCharge)} (avant ${mo(rssAvant)})',
     );
-    var genJetons = 0, genMs = 0, invJetons = 0, invMs = 0;
-    final a = Assistant(engine);
-    final sw = Stopwatch()..start();
-    final res = await jouerBanc(
-      a,
-      cas: _casChoisis,
-      jetons: () => engine.lastStats?.generatedTokens,
-      apres: (r) {
-        final s = engine.lastStats;
-        if (s != null && r.erreur == null) {
-          genJetons += s.generatedTokens;
-          genMs += s.generationMs;
-          invJetons += s.promptTokens - s.cachedTokens;
-          invMs += s.promptMs;
-        }
+    final temperatures = _temperature.isEmpty
+        ? <double?>[null]
+        : [for (final x in _temperature.split(',')) double.tryParse(x.trim())];
+    Future<Map<String, Object?>> passe(double? t) async {
+      var genJetons = 0, genMs = 0, invJetons = 0, invMs = 0;
+      final a = t == null
+          ? Assistant(engine)
+          : Assistant(engine, temperature: t);
+      log('  température ${t ?? 'de l\'appli'}');
+      final sw = Stopwatch()..start();
+      final res = await jouerBanc(
+        a,
+        cas: _casChoisis,
+        jetons: () => engine.lastStats?.generatedTokens,
+        apres: (r) {
+          final s = engine.lastStats;
+          if (s != null && r.erreur == null) {
+            genJetons += s.generatedTokens;
+            genMs += s.generationMs;
+            invJetons += s.promptTokens - s.cachedTokens;
+            invMs += s.promptMs;
+          }
+          log(
+            '  ${r.id} ${(r.score * 100).round()} % en '
+            '${sec(Duration(milliseconds: r.ms))} s'
+            '${s == null ? '' : ' (invite ${s.promptTokens} jetons dont ${s.cachedTokens} repris, lue en ${sec(Duration(milliseconds: s.promptMs))} s ; ${s.generatedTokens} produits en ${sec(Duration(milliseconds: s.generationMs))} s ; ${s.threads} fils)'}'
+            '${r.erreur == null ? '' : ' — erreur : ${r.erreur}'}',
+          );
+          log('    → ${r.reponse.replaceAll('\n', ' / ')}');
+          for (final v in r.verifs.where((v) => !v.ok)) {
+            log('    ✗ ${v.label}');
+          }
+        },
+      );
+      final total = sw.elapsed;
+      final sc = scores(res);
+      log(
+        '  score ${(sc['Total']! * 100).round()} % — '
+        '${sc.entries.where((e) => e.key != 'Total').map((e) => '${e.key} ${(e.value * 100).round()} %').join(', ')}',
+      );
+      final avecAnalyse = res.where((r) => r.reponse.contains('\nraison : '));
+      if (avecAnalyse.isNotEmpty) {
         log(
-          '  ${r.id} ${(r.score * 100).round()} % en '
-          '${sec(Duration(milliseconds: r.ms))} s'
-          '${s == null ? '' : ' (invite ${s.promptTokens} jetons dont ${s.cachedTokens} repris, lue en ${sec(Duration(milliseconds: s.promptMs))} s ; ${s.generatedTokens} produits en ${sec(Duration(milliseconds: s.generationMs))} s ; ${s.threads} fils)'}'
-          '${r.erreur == null ? '' : ' — erreur : ${r.erreur}'}',
+          '  analyses avec un détail ajouté : '
+          '${avecAnalyse.where((r) => r.reponse.contains('⚠ ajouté')).length}'
+          '/${avecAnalyse.length}',
         );
-      },
-    );
-    final total = sw.elapsed;
-    final sc = scores(res);
-    log(
-      '  score ${(sc['Total']! * 100).round()} % — '
-      '${sc.entries.where((e) => e.key != 'Total').map((e) => '${e.key} ${(e.value * 100).round()} %').join(', ')}',
-    );
-    final jps = genMs == 0 ? 0.0 : genJetons * 1000 / genMs;
-    final ips = invMs == 0 ? 0.0 : invJetons * 1000 / invMs;
-    log(
-      '  durée totale ${sec(total)} s, ${jps.toStringAsFixed(1)} jetons/s '
-      '(lecture ${ips.toStringAsFixed(0)}/s), mémoire max ${mo(pic)}',
-    );
-    return {
-      'modele': m.id,
-      'label': m.label,
-      'licence': m.licence,
-      'depot': spec.repo,
-      'fichier': spec.file,
-      'taille': taille,
-      'machine': Platform.localHostname,
-      'systeme':
-          '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
-      'processeurs': Platform.numberOfProcessors,
-      'llama': engine.llamaVersion,
-      'chargement_ms': engine.lastLoadTime!.inMilliseconds,
-      'rss_avant': rssAvant,
-      'rss_charge': rssCharge,
-      'rss_max': pic,
-      'duree_ms': total.inMilliseconds,
-      'jetons_par_s': jps,
-      'lecture_par_s': ips,
-      'scores': sc,
-      'date': DateTime.now().toIso8601String(),
-      'cas': [for (final r in res) r.toJson()],
-    };
+      }
+      final jps = genMs == 0 ? 0.0 : genJetons * 1000 / genMs;
+      final ips = invMs == 0 ? 0.0 : invJetons * 1000 / invMs;
+      log(
+        '  durée totale ${sec(total)} s, ${jps.toStringAsFixed(1)} jetons/s '
+        '(lecture ${ips.toStringAsFixed(0)}/s), mémoire max ${mo(pic)}',
+      );
+      return <String, Object?>{
+        'temperature': t,
+        'modele': m.id,
+        'label': m.label,
+        'licence': m.licence,
+        'depot': spec.repo,
+        'fichier': spec.file,
+        'taille': taille,
+        'machine': Platform.localHostname,
+        'systeme':
+            '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+        'processeurs': Platform.numberOfProcessors,
+        'llama': engine.llamaVersion,
+        'chargement_ms': engine.lastLoadTime!.inMilliseconds,
+        'rss_avant': rssAvant,
+        'rss_charge': rssCharge,
+        'rss_max': pic,
+        'duree_ms': total.inMilliseconds,
+        'jetons_par_s': jps,
+        'lecture_par_s': ips,
+        'scores': sc,
+        'date': DateTime.now().toIso8601String(),
+        'cas': [for (final r in res) r.toJson()],
+      };
+    }
+
+    Map<String, Object?>? dernier;
+    for (final t in temperatures) {
+      dernier = await passe(t);
+    }
+    return dernier!;
   } finally {
     echantillon.cancel();
     await engine.unload();

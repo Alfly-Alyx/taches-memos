@@ -186,12 +186,111 @@ String completeSentences(String text, int max) {
   return '${(space > 0 ? text.substring(0, space) : text).trimRight()}…';
 }
 
+/// Minuscules sans accents, « rendez-vous » écrit « rdv ».
+String _plie(String s) {
+  const from = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿ';
+  const to = 'aaaaaaceeeeiiiinooooouuuuyy';
+  final b = StringBuffer();
+  for (final r in s.toLowerCase().runes) {
+    final c = String.fromCharCode(r);
+    final k = from.indexOf(c);
+    b.write(k < 0 ? c : to[k]);
+  }
+  return b
+      .toString()
+      .replaceAll(RegExp(r'rendez[- ]vous'), 'rdv')
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+const _joursPlies = [
+  'lundi',
+  'mardi',
+  'mercredi',
+  'jeudi',
+  'vendredi',
+  'samedi',
+  'dimanche',
+];
+
+/// « pour samedi » dans le titre ou la note : le jour nommé et sa veille,
+/// date limite de ce qui le prépare (message, réservation, achat).
+(String, DateTime)? _pourUnJour(Item task, DateTime today) {
+  final m = RegExp(
+    r'\bpour (?:ce |le )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b',
+  ).firstMatch(_plie('${task.title} ${task.body}'));
+  if (m == null) return null;
+  final jour = _joursPlies.indexOf(m.group(1)!) + 1;
+  var ecart = (jour - today.weekday) % 7;
+  if (ecart == 0) ecart = 7;
+  return (
+    m.group(1)!,
+    DateTime(today.year, today.month, today.day + ecart - 1),
+  );
+}
+
+/// Indices tirés du titre et de la liste, donnés au modèle avec la tâche.
+/// Banc Réaliste (Pixel 8, 13/12/2026) : malgré la consigne, « rdv
+/// dentiste » était lu comme « prendre rdv » alors que « prendre rdv
+/// dentiste » existait déjà, et « sms pour samedi » daté du samedi.
+List<String> suggestionHints(Item task, List<Item> candidates, DateTime today) {
+  final out = <String>[];
+  final t = _plie(task.title);
+  const verbes = ['prendre ', 'reserver ', 'fixer ', 'caler '];
+  if (t.contains('rdv') && !verbes.any(t.startsWith)) {
+    for (var i = 0; i < candidates.length; i++) {
+      final c = _plie(candidates[i].title);
+      final v = verbes.where(c.startsWith).firstOrNull;
+      if (v == null) continue;
+      final reste = c.substring(v.length);
+      if (reste == t || (reste.contains(t) && t.split(' ').length >= 2)) {
+        String d(int n) =>
+            toIsoDate(DateTime(today.year, today.month, today.day + n));
+        out.add(
+          'La tâche n° ${i + 1} « ${candidates[i].title} » existe déjà : '
+          '« ${task.title} » veut donc dire ALLER au rendez-vous, une fois '
+          'pris ; elle dépend de la tâche n° ${i + 1}. Le rendez-vous '
+          'n\'est pas encore pris : échéance entre le ${d(7)} et le '
+          '${d(21)}, importance normale.',
+        );
+        break;
+      }
+    }
+  }
+  final p = _pourUnJour(task, today);
+  if (p != null) {
+    final (jour, veille) = p;
+    out.add(
+      '« pour $jour » : à faire au plus tard le '
+      '${_joursPlies[veille.weekday - 1]} ${toIsoDate(veille)}, la veille.',
+    );
+  }
+  // Autres jours nommés, surtout dans la note, que les règles ne lisent
+  // pas (banc du 13/12/2026 : « Présentation vendredi à 14 h » datée du
+  // samedi). « vendredi prochain » est ambigu : pas d'indice.
+  final vus = <String>{if (p != null) p.$1};
+  for (final m in RegExp(
+    r'\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b(?! prochain)',
+  ).allMatches(_plie('${task.title} ${task.body}'))) {
+    final jour = m.group(1)!;
+    if (!vus.add(jour)) continue;
+    var ecart = (_joursPlies.indexOf(jour) + 1 - today.weekday) % 7;
+    if (ecart == 0) ecart = 7;
+    out.add(
+      '« $jour » = le $jour '
+      '${toIsoDate(DateTime(today.year, today.month, today.day + ecart))}.',
+    );
+  }
+  return out;
+}
+
 /// Consigne générale. Les titres restent dans la langue du texte de
 /// l'utilisateur ; les explications suivent la langue de l'interface.
 String get _system =>
     'Tu es l\'assistant d\'une application de tâches et de mémos. Tu réponds '
-    'brièvement, uniquement au format JSON demandé. Tu ne '
-    'inventes pas d\'information absente du texte. Les titres, textes et '
+    'brièvement, uniquement au format JSON demandé. Tu '
+    'n\'inventes pas d\'information absente du texte. Les titres, textes et '
     'étapes sont écrits dans la langue du texte de l\'utilisateur ; la '
     'raison est écrite en ${AppLanguage.isEnglish ? 'anglais' : 'français'}.';
 
@@ -202,9 +301,15 @@ String get _system =>
 /// identifiants connus) avant d'être proposées ; rien n'est appliqué sans
 /// l'accord de l'utilisateur.
 class Assistant {
-  Assistant(this.engine);
+  Assistant(this.engine, {this.temperature = 0});
 
   final AiEngine? engine;
+
+  /// Température du tirage des jetons. 0 = toujours le jeton le plus
+  /// probable : même réponse pour la même tâche, sur tous les appareils,
+  /// et de meilleures propositions (banc Pixel 8, 12/12/2026 : suggestions
+  /// 97 % à 0, 81 % à 0,2 sur le même passage).
+  final double temperature;
 
   bool get hasModel => engine != null;
 
@@ -277,6 +382,11 @@ class Assistant {
     for (var i = 0; i < candidates.length; i++) {
       list.writeln('${i + 1}. ${candidates[i].title}');
     }
+    // Fourchettes de dates écrites en clair : le modèle les calculait mal
+    // à partir de « dans 3 à 6 semaines » (banc Réaliste, 12/12/2026 :
+    // rangement au 20/12, courses de la semaine au 14/12).
+    final t0 = DateTime(today.year, today.month, today.day);
+    String d(int days) => toIsoDate(DateTime(t0.year, t0.month, t0.day + days));
     // Consigne et calendrier d'abord, identiques pour toutes les tâches
     // d'une même journée : le moteur les garde lus d'une tâche à l'autre
     // au lieu de les relire (64 % du calcul, Pixel 8, 11/12/2026).
@@ -286,20 +396,23 @@ $_system
 
 ${calendarText(today)}
 
-Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou « rendez-vous » sans date ni heure, il veut dire PRENDRE ce rendez-vous (appeler ou réserver en ligne), pas y aller. « Voir », « revoir » ou « aller voir » quelqu'un veut dire lui rendre visite.
+Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou « rendez-vous » sans date ni heure, il veut dire PRENDRE ce rendez-vous (appeler ou réserver en ligne), pas y aller ; SAUF si une des autres tâches est déjà « prendre rdv » ou « prendre rendez-vous » pour la même chose : alors ce titre veut dire Y ALLER (durée d'un rendez-vous) et il dépend de cette autre tâche. « Voir », « revoir » ou « aller voir » quelqu'un veut dire lui rendre visite. « Trouver » un objet (sac, cadeau, outil) veut dire le choisir et l'acheter, sauf s'il est perdu.
+N'invente rien : aucun fait, aucune date, aucun événement ni aucune personne que le titre ou la note ne donne pas.
 Réponds dans cet ordre :
-- analyse : deux phrases courtes : ce que la tâche demande vraiment et ce qui se passe si elle attend, puis pour quand il faut raisonnablement l'avoir faite ;
-- echeance : AAAA-MM-JJ, toujours, d'après ton analyse. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est quelques jours AVANT l'événement. Sinon, repères : urgence (fuite, panne, sécurité, date limite très proche) aujourd'hui ou demain ; courses et besoins du quotidien (nourriture, animal, produits d'hygiène ou d'entretien), prendre un rendez-vous, dans les 2 à 5 jours ; démarche ou cadeau sans date dans 1 à 2 semaines ; achat d'un objet qui ne se consomme pas (outil, meuble, appareil, vêtement) sans date dans 1 à 3 semaines ; entretien, mises à jour, petites réparations dans 1 à 3 semaines ; rangement, tri, loisir, projet personnel, « un jour » dans 3 à 6 semaines. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
-- importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le texte parle de douleur, de panne ou d'urgence ;
+- analyse : deux phrases courtes sur CETTE tâche seulement, tirées uniquement du titre et de la note : ce que la tâche demande vraiment, puis pour quand il faut raisonnablement l'avoir faite. Ne cite ni les autres tâches, sauf celle dont elle dépend, ni ces consignes ;
+- echeance : AAAA-MM-JJ, toujours, d'après ton analyse. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; un message ou une préparation « pour samedi » = au plus tard la veille). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est 3 à 7 jours AVANT l'événement. Sinon, choisis une date dans la fourchette du cas qui correspond : urgence (fuite, panne, sécurité, date limite très proche) : ${d(0)} ou ${d(1)} ; petit geste quotidien de la maison (vider le lave-vaisselle, lancer une lessive, sortir les poubelles, arroser les plantes) : du ${d(0)} au ${d(2)} ; courses et besoins du quotidien (nourriture, animal, produits d'hygiène ou d'entretien), prendre un rendez-vous : du ${d(2)} au ${d(5)} ; démarche, papiers, facture ou cadeau sans date : du ${d(7)} au ${d(14)} ; rendre visite à un proche sans date : du ${d(7)} au ${d(14)} ; achat d'un objet qui ne se consomme pas (outil, meuble, appareil, vêtement, équipement) sans date : du ${d(7)} au ${d(21)} ; entretien, mises à jour, petites réparations : du ${d(7)} au ${d(21)} ; rangement, tri, loisir, sortie, projet personnel, « un jour » : du ${d(21)} au ${d(42)}. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
+- importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, ranger le garage, la cave ou une pièce, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le titre ou la note signale une urgence. Préparer un voyage ou un projet sans date est normal ;
 - duree_minutes : temps total estimé pour CETTE tâche, trajet aller-retour compris quand il faut se déplacer, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne, prendre un rendez-vous par téléphone ou en ligne 10 ; passer un coup de fil, commander un article déjà choisi 15 ; acheter un ou deux articles dans un commerce proche 20 à 30 ; comparer et acheter un objet en ligne 30 à 45 ; acheter un objet dans un magasin spécialisé (bricolage, jardinerie) 45 à 60 ; faire toutes les courses de la semaine 60 ; aller à un rendez-vous (médecin, dentiste) 90 ; une sortie ou une promenade (parc, balade) 60 à 120 ; rendre visite à un proche 120 à 180 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
-- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier) ; une tâche sans rapport n'en fait jamais partie ; souvent aucune.''';
+- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier, rendez-vous à prendre avant d'y aller) ; une tâche sans rapport, ou qui peut simplement se faire en même temps (même magasin, même sortie), n'en fait jamais partie ; souvent aucune.''';
+    final hints = suggestionHints(task, candidates, today);
     final prompt =
         '''
 Tâche : « ${task.title} »
-${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}
+${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}${hints.isEmpty ? '' : 'À savoir : ${hints.join(' ')}\n'}
 Autres tâches en cours :
 ${list.isEmpty ? '(aucune)' : list}''';
     final raw = await e.complete(
+      temperature: temperature,
       system: system,
       user: prompt,
       jsonSchema: _suggestSchema,
@@ -329,8 +442,19 @@ ${list.isEmpty ? '(aucune)' : list}''';
         deps.add(candidates[n - 1].id);
       }
     }
-    // Les indices explicites du titre l'emportent sur le modèle.
-    due = rules.dueDate ?? due;
+    // Les indices explicites du titre l'emportent sur le modèle, sauf
+    // « pour samedi » : les règles y lisent le samedi lui-même, alors que
+    // ce qui le prépare se fait la veille au plus tard (banc Réaliste,
+    // 13/12/2026 : « sms a julie pour samedi » daté du samedi alors que
+    // l'analyse disait vendredi). La date du modèle reste si elle est
+    // plus tôt.
+    final pour = _pourUnJour(task, today);
+    if (pour != null) {
+      final veille = toIsoDate(pour.$2);
+      if (due == null || due.compareTo(veille) > 0) due = veille;
+    } else {
+      due = rules.dueDate ?? due;
+    }
     return TaskSuggestion(
       dueDate: task.dueDate == null ? due : null,
       importance: task.importance == Importance.none ? imp : null,
@@ -463,6 +587,7 @@ Texte :
 $text
 """''';
     final raw = await e.complete(
+      temperature: temperature,
       system: _system,
       user: prompt,
       jsonSchema: _detectSchema,
@@ -511,6 +636,7 @@ $text
   Future<String> rephrase(Item item) async {
     _requireModel();
     final raw = await engine!.complete(
+      temperature: temperature,
       system: _system,
       user:
           'Reformule ce ${item.isTask ? 'titre de tâche' : 'titre de mémo'} '
@@ -537,6 +663,7 @@ $text
   Future<List<String>> split(Item task) async {
     _requireModel();
     final raw = await engine!.complete(
+      temperature: temperature,
       system: _system,
       user:
           'Découpe cette tâche en 2 à 6 étapes concrètes, dans l\'ordre, '
@@ -571,6 +698,7 @@ $text
   Future<MergeResult> merge(Item a, Item b) async {
     _requireModel();
     final raw = await engine!.complete(
+      temperature: temperature,
       system: _system,
       user:
           'Fusionne ces deux éléments en un seul, sans perdre d\'information.\n'
