@@ -224,6 +224,91 @@ void main() {
       }
     });
 
+    test('date ramenée dans la fourchette du genre', () async {
+      final s = await newState();
+      final four = await s.addItem(ItemKind.task, 'nettoyer le four');
+      final sac = await s.addItem(ItemKind.task, 'trouver sac a dos');
+      final caf = await s.addItem(ItemKind.task, 'dossier caf avant le 15');
+      final lundi = DateTime(2026, 12, 7);
+      Future<String?> date(
+        Item t,
+        String genre,
+        String rendue,
+        DateTime j,
+      ) async {
+        final e = FakeEngine([
+          {
+            'analyse': 'À faire.',
+            'genre': genre,
+            'echeance': rendue,
+            'importance': 'normale',
+            'duree_minutes': 30,
+            'depend_de': <int>[],
+          },
+        ]);
+        final r = await Assistant(e).suggest(t, [t], j);
+        expect(r.genre, genre);
+        return r.dueDate;
+      }
+
+      // Entretien : du 14 au 28/12 ; trop tôt → le 14, dans la fourchette
+      // → inchangée.
+      expect(await date(four, 'entretien', '2026-12-09', lundi), '2026-12-14');
+      expect(await date(four, 'entretien', '2026-12-20', lundi), '2026-12-20');
+      // Pas de fourchette pour un événement.
+      expect(await date(four, 'evenement', '2026-12-09', lundi), '2026-12-09');
+      // Repère de date dans le titre : la date n'est pas touchée.
+      expect(await date(caf, 'demarche', '2026-12-09', lundi), '2026-12-09');
+      // Borne un jour férié (1er janvier) : la veille.
+      final vendredi = DateTime(2026, 12, 11);
+      expect(
+        await date(sac, 'achat_objet', '2027-01-05', vendredi),
+        '2026-12-31',
+      );
+      // Noël dans la fourchette d'un achat : la veille.
+      expect(
+        await date(sac, 'achat_objet', '2026-12-25', vendredi),
+        '2026-12-24',
+      );
+      // Mais pas pour un geste du quotidien.
+      expect(
+        await date(
+          four,
+          'geste_quotidien',
+          '2026-12-25',
+          DateTime(2026, 12, 24),
+        ),
+        '2026-12-25',
+      );
+    });
+
+    test('explication : phrase du genre, sans date du modèle', () async {
+      final s = await newState();
+      final four = await s.addItem(ItemKind.task, 'nettoyer le four');
+      final santa = await s.addItem(ItemKind.task, 'secret santa');
+      final lundi = DateTime(2026, 12, 7);
+      final e = FakeEngine([
+        {
+          'analyse': 'Nettoyer le four.',
+          'genre': 'entretien',
+          'echeance': '2026-12-09',
+          'importance': 'normale',
+          'duree_minutes': 60,
+          'depend_de': <int>[],
+        },
+      ]);
+      final r = await Assistant(e).suggest(four, [four], lundi);
+      expect(r.dueDate, '2026-12-14');
+      expect(r.reason, 'Nettoyer le four. ${Assistant.quand('entretien')}');
+      expect(
+        suggestionHints(santa, [], lundi).single,
+        allOf(
+          contains('Noël = le vendredi 2026-12-25'),
+          contains('entre le 2026-12-18 et le 2026-12-22'),
+        ),
+      );
+    });
+
     test('suggestion validée : date, bornes, dépendances connues', () async {
       final s = await newState();
       final a = await s.addItem(ItemKind.task, 'Commander les pièces');

@@ -591,6 +591,7 @@ class AiController extends ChangeNotifier {
       'duree': s.estimateMinutes,
       'depend_de': [for (final id in s.dependsOn) state.itemById(id)?.title],
       'analyse': s.reason,
+      'genre': s.genre,
       'par_ia': s.byAi,
       'deja': {
         'echeance': task.dueDate,
