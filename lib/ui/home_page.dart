@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../import/shared_import.dart';
 import '../model/models.dart';
 import 'app_scope.dart';
 import 'item_column.dart';
+import 'import_page.dart';
 import 'item_detail.dart';
 import 'list_sidebar.dart';
 import 'selection.dart';
@@ -16,8 +20,39 @@ const desktopBreakpoint = 840.0;
 
 /// Écran principal : onglets Tâches / Mémos sur téléphone, volet de
 /// navigation sur PC.
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  StreamSubscription<SharedContent>? _shares;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android : texte ou fichier partagé vers l'appli → écran Importer.
+    // Ici et non dans une des deux mises en page : sur téléphone, c'est
+    // MobileLayout qui est affichée (le partage n'était jamais lu).
+    _shares = SharedImport.incoming.listen(_openShared);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final c = await SharedImport.take();
+      if (c != null) _openShared(c);
+    });
+  }
+
+  void _openShared(SharedContent c) {
+    if (!mounted) return;
+    openImportPage(context, shared: c);
+  }
+
+  @override
+  void dispose() {
+    _shares?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

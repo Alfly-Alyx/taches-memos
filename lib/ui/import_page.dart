@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:taches_memos/l10n/tr.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../import/pdf_text.dart';
+import '../import/file_import.dart';
+import '../import/shared_import.dart';
 import '../import/text_import.dart';
 import '../import/todo_graph.dart';
 import '../storage/oauth.dart';
@@ -16,11 +19,11 @@ import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'format.dart';
 
-void openImportPage(BuildContext context) {
+void openImportPage(BuildContext context, {SharedContent? shared}) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       settings: const RouteSettings(name: 'importer'),
-      builder: (_) => const ImportPage(),
+      builder: (_) => ImportPage(shared: shared),
     ),
   );
 }
@@ -28,7 +31,10 @@ void openImportPage(BuildContext context) {
 /// Écran « Importer » : texte collé (notes, Microsoft To Do) ou PDF, analysé
 /// sur l'appareil, puis aperçu modifiable avant l'ajout.
 class ImportPage extends StatefulWidget {
-  const ImportPage({super.key});
+  const ImportPage({super.key, this.shared});
+
+  /// Texte et fichiers partagés depuis une autre appli : lus à l'ouverture.
+  final SharedContent? shared;
 
   @override
   State<ImportPage> createState() => _ImportPageState();
@@ -37,6 +43,13 @@ class ImportPage extends StatefulWidget {
 class _ImportPageState extends State<ImportPage> {
   final _text = TextEditingController();
   List<ImportCandidate>? _candidates;
+
+  /// Éléments lus directement dans des fichiers (tableau, calendrier),
+  /// ajoutés à ceux de l'analyse du texte.
+  final List<ImportCandidate> _fileCandidates = [];
+
+  /// Fichiers ouverts (affichés sous les boutons).
+  final List<String> _fileNames = [];
   bool _createLists = true;
   bool _skipDone = true;
   String? _targetListId;
@@ -78,6 +91,19 @@ class _ImportPageState extends State<ImportPage> {
   void initState() {
     super.initState();
     _targetListId = AppScope.read(context).selectedListId;
+    final shared = widget.shared;
+    if (shared != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final text = shared.text?.trim() ?? '';
+        if (text.isNotEmpty) _text.text = text;
+        if (shared.files.isNotEmpty) {
+          await _readFiles(shared.files);
+        } else if (mounted) {
+          _analyze();
+        }
+      });
+    }
   }
 
   @override
@@ -87,13 +113,20 @@ class _ImportPageState extends State<ImportPage> {
   }
 
   void _analyze() {
-    final result = parseImportText(_text.text, DateTime.now());
+    _show([...parseImportText(_text.text, DateTime.now()), ..._fileCandidates]);
+  }
+
+  /// Affiche l'aperçu : tâches terminées et doublons décochés.
+  void _show(List<ImportCandidate> result, {String? emptyMessage}) {
     for (final c in result) {
       if (_skipDone && c.done) c.include = false;
     }
+    markDuplicates(result, AppScope.read(context).importTitleKeys);
     setState(() {
       _candidates = result;
-      _error = result.isEmpty ? tr('Aucune tâche ni aucun mémo trouvé.') : null;
+      _error = result.isEmpty
+          ? emptyMessage ?? tr('Aucune tâche ni aucun mémo trouvé.')
+          : null;
     });
   }
 
@@ -123,12 +156,8 @@ class _ImportPageState extends State<ImportPage> {
           cancelled: () => _cancel,
         ),
       );
-      setState(() {
-        _candidates = result;
-        _error = result.isEmpty
-            ? tr('Aucune tâche ni aucun mémo trouvé.')
-            : null;
-      });
+      if (!mounted) return;
+      _show([...result, ..._fileCandidates]);
     } catch (e) {
       setState(() => _error = '$e');
     } finally {
@@ -159,15 +188,11 @@ class _ImportPageState extends State<ImportPage> {
         },
       );
       final result = await fetchMicrosoftTodo(FixedToken(tokens.accessToken));
-      for (final c in result) {
-        if (_skipDone && c.done) c.include = false;
-      }
-      setState(() {
-        _candidates = result;
-        _error = result.isEmpty
-            ? tr('Aucune tâche trouvée dans Microsoft To Do.')
-            : null;
-      });
+      if (!mounted) return;
+      _show(
+        result,
+        emptyMessage: tr('Aucune tâche trouvée dans Microsoft To Do.'),
+      );
     } catch (e) {
       setState(() => _error = e is StorageException ? e.message : '$e');
     } finally {
@@ -183,35 +208,75 @@ class _ImportPageState extends State<ImportPage> {
     _analyze();
   }
 
-  Future<void> _openPdf() async {
+  /// Ouvre un ou plusieurs fichiers (PDF, texte, Word, LibreOffice, page
+  /// web, tableau CSV, calendrier) : leur texte rejoint la zone de texte,
+  /// les éléments des tableaux et calendriers vont directement à l'aperçu.
+  Future<void> _openFiles() async {
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf'],
-      dialogTitle: tr('Choisir un PDF'),
+      allowedExtensions: importExtensions,
+      dialogTitle: tr('Choisir des fichiers'),
     );
-    final path = picked.isEmpty ? null : picked.first.path;
-    if (path == null) return;
+    final paths = [
+      for (final f in picked)
+        if (f.path != null) f.path!,
+    ];
+    if (paths.isEmpty) return;
+    await _readFiles(paths);
+  }
+
+  Future<void> _readFiles(List<String> paths) async {
     setState(() {
       _busy = true;
       _error = null;
     });
+    final errors = <String>[];
     try {
-      final text = await extractPdfText(path);
-      if (text.trim().isEmpty) {
-        setState(
-          () => _error = tr(
-            'Ce PDF ne contient pas de texte lisible (document scanné ?).',
-          ),
-        );
-        return;
+      for (final path in paths) {
+        final name = path.split(RegExp(r'[/\\]')).last;
+        try {
+          final content = await readImportFile(path, DateTime.now());
+          final text = content.text?.trim() ?? '';
+          final found = content.candidates ?? const <ImportCandidate>[];
+          if (text.isEmpty && found.isEmpty) {
+            errors.add(
+              name.toLowerCase().endsWith('.pdf')
+                  ? tr('{v} : pas de texte lisible (document scanné ?).', {
+                      'v': name,
+                    })
+                  : tr('{v} : rien à importer.', {'v': name}),
+            );
+            continue;
+          }
+          if (text.isNotEmpty) {
+            _text.text = _text.text.trim().isEmpty
+                ? text
+                : '${_text.text.trimRight()}\n\n$text';
+          }
+          _fileCandidates.addAll(found);
+          _fileNames.add(name);
+        } catch (e) {
+          errors.add(
+            tr('{v} : lecture impossible ({e}).', {'v': name, 'e': e}),
+          );
+        }
       }
-      _text.text = text;
+      if (!mounted) return;
       _analyze();
-    } catch (e) {
-      setState(() => _error = tr('Lecture du PDF impossible : {e}', {'e': e}));
+      if (errors.isNotEmpty) setState(() => _error = errors.join('\n'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _clear() {
+    setState(() {
+      _text.clear();
+      _fileCandidates.clear();
+      _fileNames.clear();
+      _candidates = null;
+      _error = null;
+    });
   }
 
   Future<void> _import() async {
@@ -241,18 +306,25 @@ class _ImportPageState extends State<ImportPage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            // Marge du bas : le bouton « Ajouter » reste au-dessus de la
+            // barre de navigation d'Android.
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             children: [
               _TodoCard(
                 enabled: !_busy,
                 onPressed: OAuthProviders.microsoftTodo.isConfigured
                     ? _importTodo
-                    : _openPdf,
+                    : _openFiles,
               ),
               const SizedBox(height: 20),
               Text(
                 tr(
-                  'Collez un texte (notes, e-mail, compte rendu…) ou ouvrez un PDF : l\'appli y repère les tâches et les mémos. Vous vérifiez la liste avant de l\'ajouter.',
+                  'Collez un texte (notes, e-mail, liste copiée depuis To Do…) ou ouvrez des fichiers (PDF, Word, LibreOffice, texte, page web, tableau CSV, calendrier) : l\'appli y repère les tâches et les mémos. Vous vérifiez la liste avant de l\'ajouter.',
                 ),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -260,6 +332,7 @@ class _ImportPageState extends State<ImportPage> {
               TextField(
                 key: const ValueKey('import-text'),
                 controller: _text,
+                onChanged: (_) => setState(() {}),
                 minLines: 5,
                 maxLines: 12,
                 decoration: InputDecoration(
@@ -280,9 +353,10 @@ class _ImportPageState extends State<ImportPage> {
                     onPressed: _busy ? null : _paste,
                   ),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.picture_as_pdf_outlined),
-                    label: Text(tr('Ouvrir un PDF')),
-                    onPressed: _busy ? null : _openPdf,
+                    key: const ValueKey('import-files'),
+                    icon: const Icon(Icons.file_open_outlined),
+                    label: Text(tr('Ouvrir des fichiers')),
+                    onPressed: _busy ? null : _openFiles,
                   ),
                   FilledButton.icon(
                     icon: const Icon(Icons.manage_search),
@@ -295,8 +369,22 @@ class _ImportPageState extends State<ImportPage> {
                       label: Text(tr('Analyser avec l\'IA')),
                       onPressed: _busy ? null : _analyzeWithAi,
                     ),
+                  if (_text.text.isNotEmpty || _fileNames.isNotEmpty)
+                    TextButton.icon(
+                      icon: const Icon(Icons.clear),
+                      label: Text(tr('Effacer')),
+                      onPressed: _busy ? null : _clear,
+                    ),
                 ],
               ),
+              if (_fileNames.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    tr('Fichiers ouverts : {v}', {'v': _fileNames.join(', ')}),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               if (_busy && _aiRunning)
                 _AiProgress(
                   done: _aiDone,
@@ -351,7 +439,38 @@ class _ImportPageState extends State<ImportPage> {
         if (c.listName != null) c.listName!,
     };
     final doneCount = candidates.where((c) => c.done).length;
+    final dupCount = candidates.where((c) => c.duplicate).length;
+    final tasks = candidates.where((c) => c.kind == ItemKind.task).length;
+    final memos = candidates.length - tasks;
     return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(
+          '${plural(tasks, '{n} tâche trouvée', '{n} tâches trouvées')} · '
+          '${plural(memos, '{n} mémo', '{n} mémos')}',
+          key: const ValueKey('import-summary'),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      ),
+      if (dupCount > 0)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: candidates.where((c) => c.duplicate).every((c) => !c.include),
+          title: Text(
+            plural(
+              dupCount,
+              'Ignorer {n} élément déjà présent',
+              'Ignorer {n} éléments déjà présents',
+            ),
+          ),
+          subtitle: Text(tr('Même titre qu\'un élément de l\'appli.')),
+          onChanged: (v) => setState(() {
+            for (final c in candidates.where((c) => c.duplicate)) {
+              c.include = !(v ?? true);
+            }
+          }),
+        ),
       if (detected.isNotEmpty)
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
@@ -412,7 +531,10 @@ class _ImportPageState extends State<ImportPage> {
             ? null
             : false,
         title: Text(tr('Tout cocher')),
-        subtitle: Text(tr('Maj+clic sur une case : coche toute une plage.')),
+        // Astuce clavier : seulement sur ordinateur.
+        subtitle: Platform.isAndroid || Platform.isIOS
+            ? null
+            : Text(tr('Maj+clic sur une case : coche toute une plage.')),
         onChanged: (_) => _setAll(!candidates.every((c) => c.include)),
       ),
     ];
@@ -441,7 +563,10 @@ class _CandidateTile extends StatelessWidget {
         tr('Importance {v}', {'v': c.importance.label.toLowerCase()}),
       if (c.kind == ItemKind.task && c.estimateMinutes != null)
         formatDuration(c.estimateMinutes!),
+      if (c.duplicate) tr('Déjà dans l\'appli'),
       if (c.listName != null) c.listName!,
+      if (c.kind == ItemKind.task && c.steps.isNotEmpty)
+        plural(c.steps.length, '{n} étape', '{n} étapes'),
       if (c.body.isNotEmpty) c.body.split('\n').first,
     ];
     return ListTile(
@@ -463,30 +588,176 @@ class _CandidateTile extends StatelessWidget {
         },
       ),
       onTap: () async {
-        final controller = TextEditingController(text: c.title);
-        final v = await showDialog<String>(
+        final changed = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(tr('Modifier le titre')),
-            content: TextField(controller: controller, autofocus: true),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(tr('Annuler')),
+          builder: (_) => _CandidateEditor(candidate: c),
+        );
+        if (changed == true) onChanged();
+      },
+    );
+  }
+}
+
+/// Modification complète d'un élément avant l'ajout : titre, type,
+/// échéance, importance, liste, note.
+class _CandidateEditor extends StatefulWidget {
+  const _CandidateEditor({required this.candidate});
+
+  final ImportCandidate candidate;
+
+  @override
+  State<_CandidateEditor> createState() => _CandidateEditorState();
+}
+
+class _CandidateEditorState extends State<_CandidateEditor> {
+  late final _title = TextEditingController(text: widget.candidate.title);
+  late final _list = TextEditingController(
+    text: widget.candidate.listName ?? '',
+  );
+  late final _body = TextEditingController(text: widget.candidate.body);
+  late ItemKind _kind = widget.candidate.kind;
+  late String? _due = widget.candidate.dueDate;
+  late Importance _importance = widget.candidate.importance;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _list.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final c = widget.candidate;
+    if (_title.text.trim().isNotEmpty) c.title = _title.text.trim();
+    c
+      ..kind = _kind
+      ..dueDate = _due
+      ..importance = _importance
+      ..listName = _list.text.trim().isEmpty ? null : _list.text.trim()
+      ..body = _body.text.trim();
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+    final isTask = _kind == ItemKind.task;
+    return AlertDialog(
+      title: Text(tr('Modifier avant l\'ajout')),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const ValueKey('import-edit-title'),
+                controller: _title,
+                autofocus: true,
+                decoration: InputDecoration(labelText: tr('Titre')),
               ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, controller.text),
-                child: const Text('OK'),
+              const SizedBox(height: 12),
+              SegmentedButton<ItemKind>(
+                segments: [
+                  for (final k in ItemKind.values)
+                    ButtonSegment(value: k, label: Text(k.label)),
+                ],
+                selected: {_kind},
+                onSelectionChanged: (v) => setState(() => _kind = v.first),
               ),
+              if (isTask) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.event_outlined),
+                        label: Text(
+                          _due == null
+                              ? tr('Ajouter une échéance')
+                              : formatDue(_due!, today),
+                        ),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _due == null
+                                ? today
+                                : DateTime.parse(_due!),
+                            firstDate: DateTime(today.year - 5),
+                            lastDate: DateTime(today.year + 10),
+                          );
+                          if (picked != null) {
+                            setState(() => _due = toIsoDate(picked));
+                          }
+                        },
+                      ),
+                    ),
+                    if (_due != null)
+                      IconButton(
+                        tooltip: tr('Retirer l\'échéance'),
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() => _due = null),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<Importance>(
+                  initialValue: _importance,
+                  decoration: InputDecoration(labelText: tr('Importance')),
+                  items: [
+                    for (final i in Importance.values)
+                      DropdownMenuItem(
+                        value: i,
+                        child: Text(
+                          i == Importance.none ? tr('Aucune') : i.label,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _importance = v ?? Importance.none),
+                ),
+              ],
+              const SizedBox(height: 8),
+              TextField(
+                controller: _list,
+                decoration: InputDecoration(
+                  labelText: tr('Liste'),
+                  helperText: tr('Créée si elle n\'existe pas.'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _body,
+                minLines: 2,
+                maxLines: 6,
+                decoration: InputDecoration(labelText: tr('Note')),
+              ),
+              if (isTask && widget.candidate.steps.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  tr('Étapes'),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                for (final s in widget.candidate.steps)
+                  Text('${s.done ? '☑' : '☐'} ${s.title}'),
+              ],
             ],
           ),
-        );
-        controller.dispose();
-        if (v != null && v.trim().isNotEmpty) {
-          c.title = v.trim();
-          onChanged();
-        }
-      },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(tr('Annuler')),
+        ),
+        FilledButton(
+          key: const ValueKey('import-edit-save'),
+          onPressed: _save,
+          child: const Text('OK'),
+        ),
+      ],
     );
   }
 }
@@ -560,12 +831,12 @@ class _TodoCard extends StatelessWidget {
                   'Connexion à votre compte Microsoft (lecture seule) : listes, échéances, étapes et notes sont repris.',
                 )
               : tr(
-                  'Dans To Do, ouvrez une liste, choisissez « Imprimer la liste » puis une imprimante PDF (« Microsoft Print to PDF » sur Windows), et ouvrez ce PDF ici. Une liste à la fois.',
+                  'Dans To Do, ouvrez une liste, choisissez « Imprimer la liste » (étapes et notes comprises) puis une imprimante PDF (« Microsoft Print to PDF » sur Windows), et ouvrez ce PDF ici ; plusieurs listes à la fois si vous voulez. Vous pouvez aussi copier la liste dans To Do (Ctrl+A, Ctrl+C) et la coller ci-dessous.',
                 ),
         ),
         trailing: FilledButton.tonal(
           onPressed: enabled ? onPressed : null,
-          child: Text(configured ? tr('Importer') : tr('Ouvrir le PDF')),
+          child: Text(configured ? tr('Importer') : tr('Ouvrir les PDF')),
         ),
       ),
     );
