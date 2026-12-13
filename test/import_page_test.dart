@@ -3,7 +3,10 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/import/text_import.dart';
 import 'package:taches_memos/model/models.dart';
+import 'package:taches_memos/import/shared_import.dart';
 import 'package:taches_memos/ui/app.dart';
+import 'package:taches_memos/ui/home_page.dart';
+import 'package:taches_memos/ui/import_page.dart';
 
 import 'helpers.dart';
 
@@ -77,5 +80,75 @@ Travail :
     expect(state.openTasks.single.title, 'Envoyer le devis');
     expect(state.memos.single.title, 'Code wifi : 1234');
     expect(state.completedTasks, isEmpty);
+  });
+
+  testWidgets('écran Importer : doublons décochés, modification avant ajout', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await initializeDateFormatting('fr_FR');
+    final (state, sync) = (await tester.runAsync(newApp))!;
+    await tester.runAsync(
+      () => state.addItem(ItemKind.task, 'Acheter du pain'),
+    );
+    await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('import-text')),
+      'Acheter du PAIN\nLait\nŒufs\n',
+    );
+    await tester.tap(find.text('Analyser'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 tâches trouvées · 0 mémo'), findsOneWidget);
+    expect(find.textContaining('Déjà dans l\'appli'), findsOneWidget);
+    expect(find.text('Ajouter 2 éléments'), findsOneWidget);
+
+    // Modification complète : titre, liste.
+    await tester.tap(find.text('Lait'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('import-edit-title')),
+      'Lait demi-écrémé',
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'Liste'), 'Courses');
+    await tester.tap(find.byKey(const ValueKey('import-edit-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Lait demi-écrémé'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('import-confirm')));
+    await tester.pumpAndSettle();
+    state.selectList(null);
+    expect(state.openTasks.map((i) => i.title).toSet(), {
+      'Acheter du pain',
+      'Lait demi-écrémé',
+      'Œufs',
+    });
+    expect(state.lists.single.name, 'Courses');
+  });
+
+  testWidgets('texte partagé depuis une autre appli : analysé à l\'ouverture', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await initializeDateFormatting('fr_FR');
+    final (state, sync) = (await tester.runAsync(newApp))!;
+    await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
+    await tester.pumpAndSettle();
+    openImportPage(
+      tester.element(find.byType(HomePage)),
+      shared: SharedContent(text: 'Courses\n\nPain\nLait'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 tâches trouvées · 0 mémo'), findsOneWidget);
+    expect(find.text('Ajouter 2 éléments'), findsOneWidget);
   });
 }

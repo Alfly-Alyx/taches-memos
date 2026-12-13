@@ -1,6 +1,9 @@
 import '../model/models.dart';
 import '../ui/format.dart' show toIsoDate;
 import 'french_dates.dart';
+import 'todo_copy.dart';
+
+export 'todo_copy.dart' show parseTodoCopy;
 
 /// Élément proposé à l'import, modifiable dans l'aperçu avant l'ajout.
 class ImportCandidate {
@@ -33,8 +36,11 @@ class ImportCandidate {
   /// Coché dans l'aperçu : sera ajouté.
   bool include;
 
-  /// Étapes (import Microsoft To Do).
+  /// Étapes (sous-tâches).
   final List<({String title, bool done})> steps;
+
+  /// Un élément de même titre existe déjà dans l'appli (décoché).
+  bool duplicate = false;
 
   @override
   String toString() =>
@@ -150,6 +156,10 @@ List<ImportCandidate> parseImportText(String text, DateTime today) {
   final result = <ImportCandidate>[];
   String? currentList;
   ImportCandidate? lastTask;
+  var lastTaskIndent = 0;
+  // La dernière tâche avait une puce : ses lignes en retrait sans puce
+  // sont sa note (ses étapes ont des puces).
+  var lastTaskBulleted = false;
   final paragraph = <String>[];
 
   void flushParagraph() {
@@ -169,11 +179,27 @@ List<ImportCandidate> parseImportText(String text, DateTime today) {
     paragraph.clear();
   }
 
+  final listLike = _listLikeLines(lines);
+  final titleIndex = _documentTitle(lines, listLike, today);
+  // Après « Terminées » : les tâches suivantes sont terminées.
+  var doneSection = false;
+
   for (var i = 0; i < lines.length; i++) {
     final raw = lines[i];
     final line = raw.trimRight();
     if (line.trim().isEmpty) {
       flushParagraph();
+      lastTask = null;
+      continue;
+    }
+    if (i == titleIndex) {
+      currentList = line.trim();
+      continue;
+    }
+
+    if (_doneHeader.hasMatch(line.trim())) {
+      flushParagraph();
+      doneSection = true;
       lastTask = null;
       continue;
     }
@@ -193,6 +219,17 @@ List<ImportCandidate> parseImportText(String text, DateTime today) {
         continue;
       }
       if (_todoNoise.hasMatch(line)) continue;
+      // Ligne de détails de To Do (« Ma journée · mar. 15 déc. »,
+      // « Demain · Important »), ou date seule sous la tâche.
+      final meta = readTodoMeta(line.trim(), today);
+      if (meta != null && lastTask.kind == ItemKind.task) {
+        lastTask.dueDate ??= meta.due;
+        if (meta.important) lastTask.importance = Importance.high;
+        if (meta.list != null && lastTask.listName == null) {
+          lastTask.listName = meta.list;
+        }
+        continue;
+      }
     } else if (_todoNoise.hasMatch(line) && !_hasBulletPrefix.hasMatch(line)) {
       continue;
     }
@@ -200,11 +237,22 @@ List<ImportCandidate> parseImportText(String text, DateTime today) {
     final indented = RegExp(r'^(?:\t|\s{2,})').hasMatch(raw);
     final isBullet = _hasBulletPrefix.hasMatch(line);
 
-    // Note en retrait sous une tâche.
-    if (indented && !isBullet && lastTask != null) {
-      lastTask.body = lastTask.body.isEmpty
-          ? line.trim()
-          : '${lastTask.body}\n${line.trim()}';
+    // Ligne en retrait sous une tâche : étape (courte, sans
+    // ponctuation, avant toute note) ou note.
+    if (!isBullet &&
+        lastTask != null &&
+        lastTask.kind == ItemKind.task &&
+        (indented && _indentOf(raw) > lastTaskIndent ||
+            listLike[i] && _indentOf(raw) >= lastTaskIndent + 2)) {
+      final t = line.trim();
+      if (listLike[i] &&
+          !lastTaskBulleted &&
+          lastTask.body.isEmpty &&
+          _looksLikeStep(t)) {
+        lastTask.steps.add((title: _capitalize(t), done: false));
+      } else {
+        lastTask.body = lastTask.body.isEmpty ? t : '${lastTask.body}\n$t';
+      }
       continue;
     }
 
@@ -215,6 +263,7 @@ List<ImportCandidate> parseImportText(String text, DateTime today) {
       flushParagraph();
       currentList = (md?[1] ?? colon![1]!).trim();
       lastTask = null;
+      doneSection = false;
       continue;
     }
 
@@ -224,29 +273,148 @@ List<ImportCandidate> parseImportText(String text, DateTime today) {
       final box = m[1];
       final content = m[2]!.trim();
       if (content.isEmpty) continue;
-      final done = box != null && !(box == '[]' || box == '[ ]' || box == '☐');
+      final done =
+          doneSection ||
+          box != null && !(box == '[]' || box == '[ ]' || box == '☐');
+      final indent = _indentOf(raw);
+      // Puce en retrait sous une tâche : étape de cette tâche.
+      if (lastTask != null &&
+          lastTask.kind == ItemKind.task &&
+          indent >= lastTaskIndent + 2) {
+        lastTask.steps.add((title: _capitalize(content), done: done));
+        continue;
+      }
       final c = _taskFrom(content, today, currentList)..done = done;
       result.add(c);
       lastTask = c;
+      lastTaskIndent = indent;
+      lastTaskBulleted = true;
       continue;
     }
 
-    // Ligne ordinaire.
+    // Ligne ordinaire : tâche si elle commence par un verbe d'action, a
+    // une date, ou fait partie d'une liste de lignes courtes (sauf
+    // phrase terminée par un point, ou information « clé : valeur »).
     final content = line.trim();
     if (paragraph.isEmpty &&
         (_actionStart.hasMatch(content) ||
-            (content.length <= 100 && findDate(content, today) != null))) {
-      final c = _taskFrom(content, today, currentList);
+            (content.length <= 100 && findDate(content, today) != null) ||
+            (listLike[i] && _looksLikeItem(content)))) {
+      final c = _taskFrom(content, today, currentList)..done = doneSection;
       result.add(c);
       lastTask = c;
+      lastTaskIndent = _indentOf(raw);
+      lastTaskBulleted = false;
       continue;
     }
     lastTask = null;
+    if (listLike[i]) {
+      // Information dans une liste de lignes courtes : un mémo par ligne.
+      flushParagraph();
+      result.add(
+        ImportCandidate(
+          title: _truncate(content, 120),
+          kind: ItemKind.memo,
+          listName: currentList,
+        ),
+      );
+      continue;
+    }
     paragraph.add(content);
   }
   flushParagraph();
   return result;
 }
+
+final _doneHeader = RegExp(
+  r'^(?:terminée?s?|terminés|faites?|déjà fait|done|completed)\s*(?:\(?\d+\)?)?\s*:?$',
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// Pour chaque ligne : fait-elle partie d'un bloc de lignes courtes (une
+/// liste sans puces : copie d'une liste, PDF imprimé) plutôt que d'un
+/// paragraphe de texte ?
+List<bool> _listLikeLines(List<String> lines) {
+  final result = List<bool>.filled(lines.length, false);
+  var i = 0;
+  while (i < lines.length) {
+    if (lines[i].trim().isEmpty) {
+      i++;
+      continue;
+    }
+    var j = i;
+    while (j < lines.length && lines[j].trim().isNotEmpty) {
+      j++;
+    }
+    final block = [for (var k = i; k < j; k++) lines[k].trim()];
+    final indents = [for (var k = i; k < j; k++) _indentOf(lines[k])];
+    var listLike = block.length >= 2;
+    if (listLike) {
+      final lengths = block.map((l) => l.length).toList();
+      final avg = lengths.reduce((a, b) => a + b) / lengths.length;
+      final sentences = block.where((l) => RegExp(r'[.!?…]$').hasMatch(l));
+      var wraps = 0;
+      for (var k = 0; k + 1 < block.length; k++) {
+        if ((block[k].length > 45 || RegExp(r'[:,]$').hasMatch(block[k])) &&
+            indents[k] == indents[k + 1] &&
+            !RegExp(r'[.!?;…]$').hasMatch(block[k]) &&
+            RegExp(r'^\p{Ll}', unicode: true).hasMatch(block[k + 1])) {
+          wraps++;
+        }
+      }
+      listLike =
+          lengths.every((n) => n <= 90) &&
+          avg <= 55 &&
+          wraps == 0 &&
+          sentences.length * 2 <= block.length;
+    }
+    for (var k = i; k < j; k++) {
+      result[k] = listLike;
+    }
+    i = j;
+  }
+  return result;
+}
+
+/// Titre du document (1re ligne courte, suivie d'une ligne vide puis
+/// d'une liste) : nom de liste des éléments qui suivent. `null` sinon.
+int? _documentTitle(List<String> lines, List<bool> listLike, DateTime today) {
+  final f = lines.indexWhere((l) => l.trim().isNotEmpty);
+  if (f < 0 || f + 2 >= lines.length) return null;
+  final t = lines[f].trim();
+  if (lines[f + 1].trim().isNotEmpty) return null;
+  if (t.length > 50 ||
+      RegExp(r'[.,;!?:…]$').hasMatch(t) ||
+      _hasBulletPrefix.hasMatch(t) ||
+      _markdownHeading.hasMatch(t) ||
+      _actionStart.hasMatch(t) ||
+      findDate(t, today) != null) {
+    return null;
+  }
+  final next = lines.indexWhere((l) => l.trim().isNotEmpty, f + 1);
+  if (next < 0) return null;
+  return listLike[next] || _hasBulletPrefix.hasMatch(lines[next]) ? f : null;
+}
+
+/// Élément d'une liste de lignes courtes : pas une phrase terminée par
+/// un point, ni une information (« Code : 1234 », adresse web, e-mail,
+/// téléphone), ni un titre terminé par « : ».
+bool _looksLikeItem(String l) {
+  if (RegExp(r'[.:]$').hasMatch(l) && !l.endsWith('etc.')) return false;
+  if (RegExp(r'\S\s*:\s+\S').hasMatch(l)) return false;
+  if (RegExp(r'https?://|www\.|@\S+\.\S').hasMatch(l)) return false;
+  if (RegExp(r'(?:\d[ .]?){9,}').hasMatch(l)) return false;
+  return true;
+}
+
+/// Ligne en retrait qui ressemble à une étape plutôt qu'à une note.
+bool _looksLikeStep(String l) =>
+    !RegExp(r'[,.;:!?]').hasMatch(l) &&
+    (l.length <= 45 || (_actionStart.hasMatch(l) && l.length <= 70));
+
+int _indentOf(String raw) =>
+    RegExp(r'^[ \t]*').firstMatch(raw)![0]!.replaceAll('\t', '    ').length;
 
 bool _nextIsItem(List<String> lines, int i) {
   for (var j = i + 1; j < lines.length; j++) {
@@ -340,197 +508,34 @@ String _capitalize(String s) =>
 ImportCandidate parseTaskHints(String title, DateTime today) =>
     _taskFrom(title, today, null);
 
-// ----------------------------------------------- Copie de Microsoft To Do
+/// Clé de comparaison d'un titre (doublons) : minuscules, sans accents,
+/// ponctuation ni espaces en trop.
+String importTitleKey(String title) => title
+    .toLowerCase()
+    .replaceAll(RegExp('[éèêë]'), 'e')
+    .replaceAll(RegExp('[àâä]'), 'a')
+    .replaceAll(RegExp('[îï]'), 'i')
+    .replaceAll(RegExp('[ôö]'), 'o')
+    .replaceAll(RegExp('[ùûü]'), 'u')
+    .replaceAll('ç', 'c')
+    .replaceAll('œ', 'oe')
+    .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+    .trim();
 
-/// Caractères invisibles ou illisibles d'une copie depuis To Do : icônes
-/// (zone privée Unicode), marques de sens d'écriture, caractères de
-/// contrôle.
-final _junkChars = RegExp(
-  r'[\u0000-\u0008\u000b\u000c\u000e-\u001f\u200b-\u200f\u202a-\u202e'
-  r'\u2060-\u2069\ufeff\ufffd\ue000-\uf8ff\u25af]',
-  unicode: true,
-);
-
-/// Une marque de sens d'écriture suivie d'un seul signe en fin de ligne :
-/// icône copiée comme une lettre étrangère (ex. « \u202b + ט »).
-final _trailingIcon = RegExp(
-  r'\s*[\u200e\u200f\u202a-\u202e\u2066-\u2069]+\S{0,2}\s*$',
-  unicode: true,
-);
-
-/// Noms des vues et des détails affichés par To Do (pas des tâches).
-const _todoViewWords = {
-  'ma journée',
-  'important',
-  'planifié',
-  'planifiés',
-  'toutes',
-  'tout',
-  'terminé',
-  'terminées',
-  'terminés',
-  'attribuées à moi',
-  'attribué à moi',
-  'aujourd\'hui',
-  'demain',
-  'hier',
-  'en retard',
-  'cette semaine',
-  'semaine prochaine',
-  'plus tard',
-  'plus tôt',
-  'tâches',
-  'flagged email',
-  'courrier marqué d\'un indicateur',
-  'my day',
-  'planned',
-  'all',
-  'tasks',
-  'completed',
-  'assigned to me',
-  'today',
-  'tomorrow',
-  'overdue',
-};
-
-const _todoDefaultLists = {'tâches', 'tasks'};
-
-final _todoDoneHeader = RegExp(
-  r'^(?:terminée?s?|completed)(?:\s*\d+)?$',
-  caseSensitive: false,
-  unicode: true,
-);
-
-/// Ligne de détails To Do : mots de vue et dates séparés par « · ».
-bool _isTodoMeta(String line, DateTime today) {
-  final parts = line
-      .split(RegExp(r'\s*[·•|]\s*'))
-      .map((p) => p.trim().toLowerCase())
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return true;
-  for (final p in parts) {
-    if (_todoViewWords.contains(p)) continue;
-    // « Toutes dimanche 6 décembre 2026 » : vue + date du jour.
-    final firstWord = p.split(' ').first;
-    if (_todoViewWords.contains(firstWord) && findDate(p, today) != null) {
-      continue;
+/// Repère les éléments déjà présents ([existing] : clés de titres, voir
+/// [importTitleKey]) et les doublons à l'intérieur de l'import : ils sont
+/// marqués et décochés. Renvoie leur nombre.
+int markDuplicates(List<ImportCandidate> candidates, Set<String> existing) {
+  final seen = <String>{...existing};
+  var n = 0;
+  for (final c in candidates) {
+    final k = importTitleKey(c.title);
+    if (k.isEmpty) continue;
+    if (!seen.add(k)) {
+      c.duplicate = true;
+      c.include = false;
+      n++;
     }
-    final d = findDate(p, today);
-    if (d != null && d.end - d.start >= p.length - 4) continue;
-    if (RegExp(r'^\d+ (?:sur|of) \d+$').hasMatch(p)) continue;
-    if (RegExp(r'^(?:rappel|remind|répéter|repeat|fichier|note)\b')
-        .hasMatch(p)) {
-      continue;
-    }
-    return false;
   }
-  return true;
-}
-
-/// Reconnaît une copie de la fenêtre de Microsoft To Do (vue « Toutes »,
-/// « Ma journée », liste…) et la convertit. `null` si le texte n'en est pas
-/// une.
-///
-/// Dans une telle copie, l'icône de case à cocher devient une lettre
-/// (souvent « K ») seule sur sa ligne ou devant le titre ; les noms de
-/// listes sont des titres de groupe ; sous une tâche, une ligne de détails
-/// (« Ma journée · Aujourd'hui ») est ajoutée par To Do.
-List<ImportCandidate>? parseTodoCopy(String text, DateTime today) {
-  final lines = text
-      .replaceAll('\r\n', '\n')
-      .replaceAll('\r', '\n')
-      .replaceAll(' ', ' ')
-      .split('\n')
-      .map((l) => l.replaceFirst(_trailingIcon, ''))
-      .map((l) => l.replaceAll(_junkChars, '').trim())
-      .toList();
-
-  // Lettre servant de case à cocher : une même lettre seule, ou suivie
-  // d'un espace, au début d'au moins trois lignes.
-  final counts = <String, int>{};
-  for (final l in lines) {
-    final m = RegExp(r'^([A-Za-z])(?:\s|$)').firstMatch(l);
-    if (m != null) counts[m[1]!] = (counts[m[1]!] ?? 0) + 1;
-  }
-  final best = counts.entries
-      .where((e) => e.value >= 3)
-      .fold<MapEntry<String, int>?>(
-        null,
-        (a, e) => a == null || e.value > a.value ? e : a,
-      );
-  final viewHeader =
-      lines.isNotEmpty &&
-      RegExp(
-        r'^(?:toutes|ma journée|important|planifiés?|tâches|my day|all|planned)\b',
-        caseSensitive: false,
-        unicode: true,
-      ).hasMatch(lines.firstWhere((l) => l.isNotEmpty, orElse: () => ''));
-  if (best == null || (!viewHeader && best.value < 5)) return null;
-  final box = best.key;
-  final boxLine = RegExp('^$box(?:\\s+(.*))?\$');
-
-  final result = <ImportCandidate>[];
-  String? list;
-  var done = false;
-  ImportCandidate? last;
-  var expectTitle = false;
-
-  for (final l in lines) {
-    if (l.isEmpty) continue;
-    final m = boxLine.firstMatch(l);
-    if (m != null) {
-      final title = (m[1] ?? '').trim();
-      if (title.isEmpty) {
-        expectTitle = true;
-        continue;
-      }
-      last = _todoTask(title, today, list, done);
-      result.add(last);
-      expectTitle = false;
-      continue;
-    }
-    if (expectTitle) {
-      last = _todoTask(l, today, list, done);
-      result.add(last);
-      expectTitle = false;
-      continue;
-    }
-    if (_todoDoneHeader.hasMatch(l)) {
-      done = true;
-      last = null;
-      continue;
-    }
-    if (_isTodoMeta(l, today)) {
-      // Détails d'une tâche : seule une vraie date est gardée (pas
-      // « Aujourd'hui » de Ma journée, qui n'est pas une échéance).
-      if (last != null && last.dueDate == null) {
-        final d = findDate(l, today);
-        final word = l.toLowerCase();
-        if (d != null &&
-            !word.contains('ma journée') &&
-            !word.contains('my day') &&
-            RegExp(r'\d').hasMatch(l)) {
-          last.dueDate = toIsoDate(d.date);
-        }
-      }
-      continue;
-    }
-    // Autre ligne : titre de groupe = nom de liste.
-    final name = l.length > 60 ? l.substring(0, 60) : l;
-    list = _todoDefaultLists.contains(name.toLowerCase()) ? null : name;
-    done = false;
-    last = null;
-  }
-  return result;
-}
-
-ImportCandidate _todoTask(
-  String title,
-  DateTime today,
-  String? list,
-  bool done,
-) {
-  final c = _taskFrom(title, today, list)..done = done;
-  return c;
+  return n;
 }

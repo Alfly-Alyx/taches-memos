@@ -48,6 +48,7 @@ dependencies:
   url_launcher: ^6.3.3
   ffi: ^2.1.3
   crypto: ^3.0.6
+  archive: ^4.0.0
   llama_embarque:
     path: packages/llama_embarque
 

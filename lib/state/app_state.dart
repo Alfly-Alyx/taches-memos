@@ -188,6 +188,13 @@ class AppState extends ChangeNotifier {
       )
       .length;
 
+  /// Clés des titres de tous les éléments (toutes listes, terminés
+  /// compris), pour repérer les doublons à l'import.
+  Set<String> get importTitleKeys => {
+    for (final i in _items.values)
+      if (!i.deleted) importTitleKey(i.title),
+  };
+
   Iterable<Item> get _visibleItems => _items.values.where(
     (i) => !i.deleted && (selectedListId == null || i.listId == selectedListId),
   );

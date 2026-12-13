@@ -1,7 +1,12 @@
 package fr.alyx.taches_memos
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import java.io.File
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -18,6 +23,94 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         demanderNotifications()
+        if (savedInstanceState == null) lirePartage(intent)
+    }
+
+    // ------------------------------------------------- Partage vers l'appli
+
+    /** Texte et fichiers partagés vers l'appli, pas encore lus par Flutter. */
+    private var texteEnAttente: String? = null
+    private val fichiersEnAttente = mutableListOf<Uri>()
+    private var canalPartage: MethodChannel? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (lirePartage(intent)) canalPartage?.invokeMethod("nouveau", null)
+    }
+
+    /** Garde le contenu d'un partage (« Partager » ou « Ouvrir avec »). */
+    private fun lirePartage(intent: Intent?): Boolean {
+        if (intent == null) return false
+        // Relancée depuis les applis récentes : Android redonne le partage
+        // d'origine, déjà importé (et dont le lien a souvent expiré).
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            return false
+        }
+        val uris = mutableListOf<Uri>()
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                val uri = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                if (uri != null) uris.add(uri)
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val liste = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }
+                if (liste != null) uris.addAll(liste)
+            }
+            Intent.ACTION_VIEW -> intent.data?.let { uris.add(it) }
+            else -> return false
+        }
+        val texte = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        if (uris.isEmpty() && texte.isNullOrBlank()) return false
+        if (!texte.isNullOrBlank()) {
+            texteEnAttente = listOfNotNull(texteEnAttente, texte).joinToString("\n\n")
+        }
+        fichiersEnAttente.addAll(uris)
+        // Lu une seule fois (pas de nouvel import si l'activité est recréée).
+        intent.action = Intent.ACTION_MAIN
+        Log.i("Partage", "texte=${texte?.length ?: 0} fichiers=${uris.size}")
+        return true
+    }
+
+    /** Copie un fichier partagé dans le cache, sous son nom d'origine. */
+    private fun copier(uri: Uri, n: Int): String? {
+        var nom: String? = null
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) nom = c.getString(0) }
+        } catch (e: Exception) {
+            Log.w("Partage", "nom illisible : $e")
+        }
+        if (nom == null) nom = uri.lastPathSegment?.substringAfterLast('/')
+        var nomSur = (nom ?: "partage").replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        if (!nomSur.contains('.')) {
+            val ext = contentResolver.getType(uri)?.let {
+                MimeTypeMap.getSingleton().getExtensionFromMimeType(it)
+            }
+            if (ext != null) nomSur += ".$ext"
+        }
+        // Un sous-dossier par fichier : le nom d'origine est gardé tel quel.
+        val dossier = File(File(cacheDir, "partage"), "$n").apply { mkdirs() }
+        val cible = File(dossier, nomSur)
+        return try {
+            contentResolver.openInputStream(uri)?.use { entree ->
+                cible.outputStream().use { sortie -> entree.copyTo(sortie) }
+            } ?: return null
+            cible.absolutePath
+        } catch (e: Exception) {
+            Log.w("Partage", "copie impossible : $e")
+            null
+        }
     }
 
     /**
@@ -123,6 +216,33 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        canalPartage = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "fr.alyx.taches_memos/partage",
+        ).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method != "recuperer") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val texte = texteEnAttente
+                val uris = fichiersEnAttente.toList()
+                texteEnAttente = null
+                fichiersEnAttente.clear()
+                if (texte == null && uris.isEmpty()) {
+                    result.success(null)
+                    return@setMethodCallHandler
+                }
+                // Copie hors du fil principal (gros PDF).
+                Thread {
+                    File(cacheDir, "partage").deleteRecursively()
+                    val chemins = uris.mapIndexedNotNull { i, u -> copier(u, i) }
+                    runOnUiThread {
+                        result.success(mapOf("texte" to texte, "fichiers" to chemins))
+                    }
+                }.start()
+            }
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "fr.alyx.taches_memos/premier_plan",

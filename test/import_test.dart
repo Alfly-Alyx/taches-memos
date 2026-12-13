@@ -198,8 +198,14 @@ Le code de la porte est 1234.
       expect(r[7].listName, 'CR');
       expect(r.take(8).every((c) => !c.done), isTrue);
       expect(r[8].done, isTrue);
-      // « Ma journée · Aujourd'hui » n'est pas une échéance.
-      expect(r.every((c) => c.dueDate == null), isTrue);
+      // « Ma journée · Aujourd'hui » : « Aujourd'hui » est l'échéance
+      // (icône de calendrier de To Do), « Ma journée » n'en est pas une.
+      expect(r[0].dueDate, '2026-12-01');
+      expect(r[6].dueDate, '2026-12-01');
+      expect(
+        r.where((c) => c != r[0] && c != r[6]).every((c) => c.dueDate == null),
+        isTrue,
+      );
       expect(r.every((c) => c.importance == Importance.none), isTrue);
       expect(r.every((c) => c.body.isEmpty), isTrue);
     });
