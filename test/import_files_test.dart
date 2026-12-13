@@ -81,6 +81,74 @@ void main() {
     });
   });
 
+  group('vraie impression To Do (vue « Toutes », Microsoft Print to PDF)', () {
+    // Forme exacte du texte extrait d'une impression réelle du 13/12/2026
+    // (7 pages, 94 tâches), titres remplacés. Case = lettre « K » ; une
+    // tâche avec une échéance a la case seule sur sa ligne, puis le titre
+    // et la ligne de détails (icône de calendrier U+E901 + « Hier »).
+    const text =
+        'Toutes dimanche 13 décembre 2026\n'
+        '\n'
+        'Tâches\n'
+        'K\n'
+        '    Appeler la banque\n'
+        '    Hier\n'
+        '\n'
+        'K Ranger le bureau\n'
+        '\n'
+        'Autre\n'
+        'K Réparer le vélo\n'
+        '\n'
+        'Achats en ligne\n'
+        'K Acheter un câble USB\n'
+        '\n'
+        'K\n'
+        '    Commander des piles\n'
+        '    Hier\n'
+        '\n'
+        'Garage\n'
+        'K Rendez-vous carrossier le samedi matin\n'
+        'K Vis 4x40 10p\n'
+        'K Imprimante : buse, plateau, bloc\n'
+        '\n'
+        'Imprimé avec Microsoft To Do 1/1\n';
+    final r = parseImportText(text, DateTime(2026, 12, 13));
+
+    test('tâches, listes et échéances « Hier »', () {
+      expect(r.map((c) => c.title), [
+        'Appeler la banque',
+        'Ranger le bureau',
+        'Réparer le vélo',
+        'Acheter un câble USB',
+        'Commander des piles',
+        'Rendez-vous carrossier le samedi matin',
+        'Vis 4x40 10p',
+        'Imprimante : buse, plateau, bloc',
+      ]);
+      expect(r.every((c) => c.kind == ItemKind.task), isTrue);
+      expect(r.map((c) => c.listName), [
+        null,
+        null,
+        'Autre',
+        'Achats en ligne',
+        'Achats en ligne',
+        'Garage',
+        'Garage',
+        'Garage',
+      ]);
+      expect(r.map((c) => c.dueDate), [
+        '2026-12-12',
+        null,
+        null,
+        null,
+        '2026-12-12',
+        null, // « le samedi matin » est dans le titre, pas une échéance
+        null,
+        null,
+      ]);
+    });
+  });
+
   group('To Do avec ses icônes', () {
     test('liste imprimée : icônes de la zone privée Unicode', () {
       const text =
