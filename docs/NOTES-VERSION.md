@@ -5,6 +5,12 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.2.13
+
+- Import To Do (PDF) : les échéances en retard (« Hier ») sont reprises,
+  les titres sont gardés tels quels et le pied de page « Imprimé avec
+  Microsoft To Do » n'est plus pris pour une tâche.
+
 ## Nouveautés de la 0.2.12
 
 - L'IA ne relie plus deux tâches parce qu'elles ont un mot en commun
@@ -228,6 +234,12 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.2.13
+
+- To Do import (PDF): overdue due dates ("Yesterday") are kept, titles
+  are kept as they are, and the "Printed with Microsoft To Do" footer is
+  no longer read as a task.
 
 ## New in 0.2.12
 
