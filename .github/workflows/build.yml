@@ -189,6 +189,39 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      # flutter-action décompresse Flutter avec « unzip », absent du Git Bash
+      # de l'image Windows 2025 : sans Flutter en cache, l'étape échouait
+      # (« unzip: command not found », étiquette v0.2.10-test). Remplaçant
+      # minimal par 7-Zip (présent sur l'image), seulement si unzip manque.
+      - name: unzip pour flutter-action
+        shell: bash
+        run: |
+          if command -v unzip >/dev/null 2>&1; then exit 0; fi
+          d="$RUNNER_TEMP/unzip-7z"
+          mkdir -p "$d"
+          cat > "$d/unzip" <<'EOF'
+          #!/bin/bash
+          # unzip [-q] [-o] archive [-d dossier] → 7z x
+          dest=.
+          files=()
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) dest="$2"; shift ;;
+              -*) ;;
+              *) files+=("$1") ;;
+            esac
+            shift
+          done
+          exec 7z x -y -bso0 -bsp0 "-o$dest" "${files[@]}"
+          EOF
+          chmod +x "$d/unzip"
+          cygpath -w "$d" >> "$GITHUB_PATH"
+          # Essai immédiat, pour qu'un échec se voie ici et pas plus loin.
+          mkdir -p "$RUNNER_TEMP/essai-unzip/a"
+          echo ok > "$RUNNER_TEMP/essai-unzip/a/f.txt"
+          (cd "$RUNNER_TEMP/essai-unzip" && 7z a -bso0 -bsp0 e.zip a >/dev/null)
+          PATH="$d:$PATH" unzip -q -o "$RUNNER_TEMP/essai-unzip/e.zip" -d "$RUNNER_TEMP/essai-unzip/sortie"
+          grep -q ok "$RUNNER_TEMP/essai-unzip/sortie/a/f.txt"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
