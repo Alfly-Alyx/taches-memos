@@ -61,6 +61,8 @@ const _todoViewWords = {
   'aujourd\'hui',
   'demain',
   'hier',
+  'avant-hier',
+  'yesterday',
   'en retard',
   'cette semaine',
   'semaine prochaine',
@@ -85,7 +87,7 @@ const _todoViewWords = {
 };
 
 /// Mots de détails qui ne sont pas des dates d'échéance.
-const _notDueWords = {'ma journée', 'my day', 'hier', 'plus tôt', 'earlier'};
+const _notDueWords = {'ma journée', 'my day', 'plus tôt', 'earlier'};
 
 /// Groupes de la vue « Planifié » : ils donnent l'échéance des tâches
 /// qui suivent quand la ligne de détails n'en a pas.
@@ -141,7 +143,8 @@ final _printNoise = RegExp(
   r'^(?:https?://\S+(?:\s+\d+\s*/\s*\d+)?|\d+\s*/\s*\d+|'
   r'(?:page|p\.)\s*\d+(?:\s*(?:sur|/|of)\s*\d+)?|'
   r'\d{1,2}/\d{1,2}/\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?(?:\s+.*)?|'
-  r'microsoft to do|to do)$',
+  r'microsoft to do|to do|'
+  r'(?:imprimé avec|printed with) microsoft to do(?:\s+\d+\s*/\s*\d+)?)$',
   caseSensitive: false,
   unicode: true,
 );
@@ -230,6 +233,15 @@ String? _dueFromParts(List<String> parts, DateTime today) {
     final low = p.toLowerCase();
     if (_notDueWords.contains(low)) continue;
     if (RegExp(r'^(?:rappel|remind)').hasMatch(low)) continue;
+    // Échéance passée affichée par To Do : « Hier », « Avant-hier ».
+    final past = switch (low) {
+      'hier' || 'yesterday' => 1,
+      'avant-hier' => 2,
+      _ => 0,
+    };
+    if (past > 0) {
+      return toIsoDate(DateTime(today.year, today.month, today.day - past));
+    }
     if (_isDatePart(low, today) ||
         low.startsWith('échéance') ||
         low.startsWith('due')) {
@@ -326,11 +338,17 @@ List<ImportCandidate>? parseTodoCopy(String text, DateTime today) {
       last!.steps.add((title: title, done: checked));
       return;
     }
-    final c = parseTaskHints(title, today);
-    c
-      ..listName = group
-      ..done = done || checked;
-    c.dueDate ??= groupDue;
+    // Titre repris tel quel : l'échéance et l'importance de To Do sont
+    // dans la ligne de détails, pas dans le titre (« … le samedi matin »
+    // n'est pas une échéance).
+    final t = title.trim();
+    final c = ImportCandidate(
+      title: t.isEmpty ? t : t[0].toUpperCase() + t.substring(1),
+      kind: ItemKind.task,
+      listName: group,
+      done: done || checked,
+      dueDate: groupDue,
+    );
     result.add(c);
     last = c;
     lastIndent = indent;
