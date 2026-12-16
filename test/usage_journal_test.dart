@@ -96,13 +96,18 @@ void main() {
 
   test('analyse de fond : début et fin de chaque tâche, proposition de '
       'l\'IA, puis correction par l\'utilisateur', () async {
+    // Dates relatives à aujourd'hui : une échéance passée est rejetée.
+    final now = DateTime.now();
+    String jour(int n) =>
+        now.add(Duration(days: n)).toIso8601String().substring(0, 10);
+    final propose = jour(5), corrige = jour(2);
     final j = await UsageJournal.open(dir, version: '1');
     final pc = await Device.create(MemoryBackend());
     await pc.state.addItem(ItemKind.task, 'rdv dentiste');
     final engine = FakeEngine([
       {
         'analyse': 'x',
-        'echeance': '2026-12-15',
+        'echeance': propose,
         'importance': 'normale',
         'duree_minutes': 10,
         'depend_de': <int>[],
@@ -131,7 +136,7 @@ void main() {
     expect(fin['file'], 0);
     final prop = l.firstWhere((m) => m['e'] == 'ia_proposition');
     expect(prop['titre'], 'rdv dentiste');
-    expect(prop['echeance'], '2026-12-15');
+    expect(prop['echeance'], propose);
     expect(prop['duree'], 10);
     expect(prop['analyse'], 'x');
     final parIa = l.lastWhere((m) => m['e'] == 'modif');
@@ -140,14 +145,14 @@ void main() {
 
     // L'utilisateur corrige l'échéance proposée.
     final t = pc.state.openTasks.single;
-    await pc.state.updateItem(t, (i) => i.dueDate = '2026-12-12');
+    await pc.state.updateItem(t, (i) => i.dueDate = corrige);
     await j.flush();
     final corr = lines(j).lastWhere((m) => m['e'] == 'modif');
     expect(corr['origine'], 'utilisateur');
     expect(corr['ia_analysee'], true);
     expect(corr['titre'], 'rdv dentiste');
     expect(corr['champs'], {
-      'echeance': ['2026-12-15', '2026-12-12'],
+      'echeance': [propose, corrige],
     });
   }, timeout: const Timeout(Duration(seconds: 20)));
 
