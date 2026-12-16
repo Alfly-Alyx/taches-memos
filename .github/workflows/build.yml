@@ -176,6 +176,7 @@ jobs:
         with:
           name: taches-memos-android
           path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 3
 
   windows:
     name: Application Windows
@@ -265,10 +266,12 @@ jobs:
         with:
           name: taches-memos-windows
           path: build/windows/x64/runner/Release/
+          retention-days: 3
       - uses: actions/upload-artifact@v6
         with:
           name: taches-memos-windows-installation
           path: build/installer/*.exe
+          retention-days: 3
 
   release:
     name: Publication des fichiers (tags v*)
