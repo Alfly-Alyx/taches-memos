@@ -289,6 +289,23 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "fr.alyx.taches_memos/reseau",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "limitee") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            // Connexion facturée au volume (données mobiles, partage) ou
+            // absente : pas de gros téléchargement automatique.
+            try {
+                val cm = getSystemService(android.net.ConnectivityManager::class.java)
+                result.success(cm == null || cm.activeNetwork == null || cm.isActiveNetworkMetered)
+            } catch (e: Exception) {
+                result.success(true)
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "fr.alyx.taches_memos/mise_a_jour",
         ).setMethodCallHandler { call, result ->
             if (call.method != "installer") {

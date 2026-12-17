@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:sqflite_common/sqlite_api.dart';
 import 'package:uuid/uuid.dart';
 
@@ -13,7 +16,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const schemaVersion = 5;
+  static const schemaVersion = 6;
 
   /// Tables synchronisées, dans l'ordre d'application.
   static const syncedTables = [
@@ -77,7 +80,8 @@ class AppDatabase {
         completed_at INTEGER,
         deleted INTEGER NOT NULL DEFAULT 0,
         dirty INTEGER NOT NULL DEFAULT 1,
-        steps TEXT
+        steps TEXT,
+        field_times TEXT
       )''');
     batch.execute('''
       CREATE TABLE links (
@@ -141,6 +145,11 @@ class AppDatabase {
     if (from < 4) await _createSuggestions(db);
     // Version 5 : étapes des tâches (JSON), synchronisées avec la tâche.
     if (from < 5) await db.execute('ALTER TABLE items ADD COLUMN steps TEXT');
+    // Version 6 : heure de dernière modification de chaque champ d'un
+    // élément (JSON), pour fusionner champ par champ.
+    if (from < 6) {
+      await db.execute('ALTER TABLE items ADD COLUMN field_times TEXT');
+    }
   }
 
   /// Identifiant de cet appareil, créé au premier lancement.
@@ -171,7 +180,89 @@ class AppDatabase {
 
   Future<void> saveList(TaskList l) => _upsert('lists', l.toMap());
 
-  Future<void> saveItem(Item i) => _upsert('items', i.toMap());
+  /// Champs d'un élément fusionnés séparément à la synchronisation (nom →
+  /// colonnes). Deux appareils qui modifient des champs différents gardent
+  /// chacun leur modification.
+  static const itemFields = {
+    'kind': ['kind'],
+    'list': ['list_id'],
+    'title': ['title'],
+    'body': ['body'],
+    'done': ['done', 'completed_at'],
+    'due': ['due_date'],
+    'importance': ['importance'],
+    'estimate': ['estimate_minutes'],
+    'position': ['position'],
+    'deleted': ['deleted'],
+    'steps': ['steps'],
+  };
+
+  static Map<String, int> _fieldTimes(Object? raw) {
+    if (raw is! String || raw.isEmpty) return {};
+    try {
+      return {
+        for (final e in (jsonDecode(raw) as Map).entries)
+          if (e.value is int) e.key as String: e.value as int,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Enregistre un élément modifié sur cet appareil et renvoie la ligne
+  /// écrite (à reporter dans l'objet en mémoire).
+  ///
+  /// Seuls les champs changés depuis [before] (l'élément tel qu'il était
+  /// avant la modification ; `null` pour un nouvel élément) sont écrits :
+  /// les autres gardent la valeur en base, qui a pu être reçue d'un autre
+  /// appareil après la dernière relecture de la mémoire. L'heure de la
+  /// modification est au moins celle de la version en base plus 1 ms, pour
+  /// qu'une horloge en retard ne fasse pas perdre la modification. Lecture
+  /// et écriture dans une même transaction.
+  Future<Map<String, Object?>> writeItem(
+    Item item, {
+    required Map<String, Object?>? before,
+    required int now,
+    required String device,
+  }) => _db.transaction((txn) async {
+    final after = item.toMap();
+    final cur = await txn.query('items', where: 'id = ?', whereArgs: [item.id]);
+    final Map<String, Object?> row;
+    if (cur.isEmpty) {
+      final at = math.max(now, item.updatedAt);
+      row = {
+        ...after,
+        'updated_at': at,
+        'updated_by': device,
+        'field_times': jsonEncode({for (final f in itemFields.keys) f: at}),
+      };
+    } else {
+      final c = cur.first;
+      final ref = before ?? c;
+      final changed = [
+        for (final e in itemFields.entries)
+          if (e.value.any((col) => after[col] != ref[col])) e.key,
+      ];
+      if (changed.isEmpty) return Map.of(c)..remove('dirty');
+      final at = math.max(now, (c['updated_at'] as int) + 1);
+      final times = _fieldTimes(c['field_times']);
+      row = Map.of(c)..remove('dirty');
+      for (final f in changed) {
+        for (final col in itemFields[f]!) {
+          row[col] = after[col];
+        }
+        times[f] = at;
+      }
+      row['updated_at'] = at;
+      row['updated_by'] = device;
+      row['field_times'] = jsonEncode(times);
+    }
+    await txn.insert('items', {
+      ...row,
+      'dirty': 1,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    return row;
+  });
 
   Future<void> saveLink(Link l) => _upsert('links', l.toMap());
 
@@ -262,10 +353,16 @@ class AppDatabase {
     final id = row['id'] as String;
     final local = await _db.query(
       table,
-      columns: ['updated_at', 'updated_by'],
+      columns: table == 'items' ? null : ['updated_at', 'updated_by'],
       where: 'id = ?',
       whereArgs: [id],
     );
+    if (table == 'items' && local.isNotEmpty) {
+      return _db.transaction((txn) async {
+        final cur = await txn.query('items', where: 'id = ?', whereArgs: [id]);
+        return _mergeItem(txn, cur.first, row);
+      });
+    }
     if (local.isNotEmpty) {
       final lAt = local.first['updated_at'] as int;
       final rAt = row['updated_at'] as int;
@@ -283,6 +380,57 @@ class AppDatabase {
       'dirty': 0,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
     return true;
+  }
+
+  /// Fusion champ par champ d'un élément reçu avec la version locale :
+  /// pour chaque champ, la modification la plus récente l'emporte (à
+  /// égalité, celle de la version la plus récente de l'élément). Une
+  /// modification locale pas encore envoyée le reste.
+  static Future<bool> _mergeItem(
+    DatabaseExecutor txn,
+    Map<String, Object?> local,
+    Map<String, Object?> remote,
+  ) async {
+    final lAt = local['updated_at'] as int;
+    final rAt = remote['updated_at'] as int;
+    final lBy = local['updated_by'] as String;
+    final rBy = remote['updated_by'] as String;
+    final remoteNewer = rAt > lAt || (rAt == lAt && rBy.compareTo(lBy) > 0);
+    final lt = _fieldTimes(local['field_times']);
+    final rt = _fieldTimes(remote['field_times']);
+    final merged = Map<String, Object?>.of(local);
+    final times = <String, int>{};
+    var changed = false;
+    itemFields.forEach((f, cols) {
+      final tl = lt[f] ?? 0;
+      final tr = rt[f] ?? 0;
+      if (tr > tl || (tr == tl && remoteNewer)) {
+        for (final c in cols) {
+          if (merged[c] != remote[c]) {
+            merged[c] = remote[c];
+            changed = true;
+          }
+        }
+        times[f] = tr;
+      } else {
+        times[f] = tl;
+      }
+    });
+    if (remoteNewer) {
+      merged['updated_at'] = rAt;
+      merged['updated_by'] = rBy;
+    }
+    final newTimes = jsonEncode(times);
+    if (!changed && !remoteNewer && newTimes == local['field_times']) {
+      return false;
+    }
+    merged['field_times'] = newTimes;
+    await txn.insert(
+      'items',
+      merged,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return changed;
   }
 
   Future<void> close() => _db.close();

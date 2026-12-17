@@ -254,7 +254,10 @@ void main() {
     final data = Uint8List.fromList(backend.files[path]!);
     data[data.length - 20] ^= 0xff;
     backend.files[path] = data;
-    await expectLater(b.engine.run(), throwsA(isA<DecryptionException>()));
+    // Le fichier est écarté (et signalé) sans bloquer la synchronisation.
+    final r = await b.sync();
+    expect(r.unreadable, [path]);
+    expect(b.state.openTasks, isEmpty);
   });
 
   test('chiffrement : clé dérivée stable, chemin authentifié', () async {

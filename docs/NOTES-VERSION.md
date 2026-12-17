@@ -5,6 +5,40 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3
+
+Correctifs issus d'une relecture du code avec une autre IA (Mistral) :
+
+- Synchronisation champ par champ : quand deux appareils modifient la
+  même tâche, chacun garde ce qu'il a changé (par exemple le titre
+  modifié hors ligne sur le téléphone et la durée remplie par l'IA du
+  PC). Si le même champ est modifié des deux côtés, le plus récent
+  l'emporte. Les étapes d'une tâche comptent pour un seul champ, et une
+  suppression l'emporte sur une modification faite ailleurs. Une horloge
+  en retard sur un appareil ne fait plus perdre de modification.
+  **Synchronisez, puis mettez tous vos appareils en 0.3 avant de
+  modifier vos tâches.**
+- Une fiche ouverte ne remet plus l'ancien texte en se fermant après
+  « Reformuler », « Fusionner » ou une modification reçue d'un autre
+  appareil. Si le texte change ailleurs pendant que vous écrivez, votre
+  texte est gardé et un message propose l'autre version.
+- Un fichier de synchronisation abîmé ou momentanément illisible ne
+  bloque plus toute la synchronisation : il est signalé dans Compte et
+  réessayé, le reste passe.
+- Une tâche ne reste plus « en attente » d'un élément transformé en mémo.
+- Une modification faite pendant une synchronisation part tout de suite
+  après, au lieu d'attendre la synchronisation suivante.
+- Android : le modèle d'IA (2,7 Go) n'est plus téléchargé seul sur données
+  mobiles, seulement en Wi-Fi ; bouton « Télécharger » dans Paramètres ›
+  IA intégrée pour le lancer quand même.
+
+Autre changement :
+
+- Téléphones non compatibles : installation refusée sur les téléphones
+  32 bits ; si la mémoire vive (moins de 6 Go) ou le processeur (sans
+  ARMv8.2) ne suffisent pas, l'IA est indiquée indisponible avec la
+  raison, sans téléchargement du modèle ; tâches et mémos fonctionnent.
+
 ## Nouveautés de la 0.2.13
 
 - Import To Do (PDF) : les échéances en retard (« Hier ») sont reprises,
@@ -217,7 +251,7 @@ signé) : « Informations complémentaires » puis « Exécuter quand même ».
 ## Premier lancement
 
 L'application télécharge le modèle d'IA (Qwen3.5 4B, environ 2,7 Go,
-depuis Hugging Face, sans compte). Prévoir une connexion Wi-Fi. Ensuite,
+depuis Hugging Face, sans compte). Sur Android, il attend le Wi-Fi. Ensuite,
 tout fonctionne hors ligne : les textes ne quittent jamais l'appareil.
 
 ## Encore en test
@@ -234,6 +268,38 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3
+
+Fixes from a code review with another AI (Mistral):
+
+- Field-by-field sync: when two devices change the same task, each keeps
+  what it changed (for example the title edited offline on the phone and
+  the duration filled in by the PC's AI). If the same field is changed on
+  both, the most recent change wins. A task's steps count as a single
+  field, and a deletion wins over a change made elsewhere. A device whose
+  clock is behind no longer loses changes. **Sync, then move all your
+  devices to 0.3 before editing your tasks.**
+- An open item no longer restores its old text when closed after
+  "Rephrase", "Merge" or a change received from another device. If the
+  text changes elsewhere while you type, your text is kept and a message
+  offers the other version.
+- A damaged or temporarily unreadable sync file no longer blocks all
+  syncing: it is reported in Account and retried; everything else goes
+  through.
+- A task no longer stays "waiting" on an item turned into a memo.
+- A change made during a sync is sent right after it, instead of waiting
+  for the next sync.
+- Android: the AI model (2.7 GB) is no longer downloaded on its own over
+  mobile data, only on Wi-Fi; use "Download" in Settings › Built-in AI to
+  start it anyway.
+
+Other change:
+
+- Unsupported phones: installation is refused on 32-bit phones; if the
+  RAM (under 6 GB) or the processor (without ARMv8.2) is not enough, the
+  AI is shown as unavailable with the reason and the model is not
+  downloaded; tasks and notes still work.
 
 ## New in 0.2.13
 
@@ -434,7 +500,7 @@ then "Run anyway".
 ## First launch
 
 The app downloads the AI model (Qwen3.5 4B, about 2.7 GB, from Hugging
-Face, no account). Use Wi-Fi. After that, everything works offline: your
+Face, no account). On Android, it waits for Wi-Fi. After that, everything works offline: your
 texts never leave the device.
 
 ## Still in testing

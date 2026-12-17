@@ -12,6 +12,7 @@ import 'package:llama_embarque/llama_embarque.dart';
 import '../diag/usage_journal.dart';
 import '../energy/foreground_work.dart';
 import 'ai_engine.dart';
+import 'device_support.dart';
 import 'gbnf.dart';
 
 /// Mesures d'un appel au modèle, pour l'écran « Tester l'IA ».
@@ -103,6 +104,8 @@ class EmbeddedEngine implements AiEngine {
   }
 
   Future<_Worker> _start() async {
+    final unsupported = DeviceSupport.aiUnsupportedReason();
+    if (unsupported != null) throw AiException(unsupported);
     if (!File(modelPath).existsSync()) {
       throw AiException(
         tr('Modèle introuvable : {modelPath}', {'modelPath': modelPath}),

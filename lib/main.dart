@@ -10,7 +10,9 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'ai/ai_controller.dart';
+import 'ai/model_autostart.dart';
 import 'ai/model_manager.dart';
+import 'net/network_info.dart';
 import 'data/database.dart';
 import 'diag/usage_journal.dart';
 import 'energy/energy_monitor.dart';
@@ -111,15 +113,20 @@ Future<void> main() async {
     secrets: SecureSecretStore(),
     energy: energy,
   );
-  // Modèle d'IA : téléchargé par l'application à son premier lancement
-  // (il reprend où il en était s'il a été interrompu).
+  // Modèle d'IA : téléchargé par l'application à son premier lancement, en
+  // Wi-Fi seulement (bouton « Télécharger » sur données mobiles). Il
+  // reprend où il en était s'il a été interrompu.
   final models = ModelManager(directory: Directory(p.join(dir.path, 'ia')));
   await models.init();
   final ai = AiController(db: db, state: state, energy: energy, models: models);
   await ai.init();
-  if (!models.isReady && !ai.config.userDisabled) {
-    unawaited(models.download());
-  }
+  final modelAuto = ModelAutoStart(
+    models,
+    isMetered: NetworkInfo.isMetered,
+    enabled: () => !ai.config.userDisabled,
+  );
+  unawaited(modelAuto.check());
+  AppLifecycleListener(onResume: () => unawaited(modelAuto.check()));
   // La première synchronisation se fait en arrière-plan.
   unawaited(sync.init());
 

@@ -3,6 +3,10 @@
 // le test l10n_test.dart vérifie que chaque texte a sa traduction.
 
 const Map<String, String> enStrings = {
+  'Processeur ou système 32 bits : l\'IA intégrée demande un téléphone 64 bits. Les tâches et les mémos fonctionnent normalement.': '32-bit processor or system: the built-in AI needs a 64-bit phone. Tasks and notes work normally.',
+  'Processeur trop ancien pour l\'IA intégrée (il faut un processeur ARMv8.2 avec les instructions dotprod et fp16, téléphones sortis depuis 2018 environ). Les tâches et les mémos fonctionnent normalement.': 'Processor too old for the built-in AI (it needs an ARMv8.2 processor with the dotprod and fp16 instructions, phones released since about 2018). Tasks and notes work normally.',
+  'Mémoire vive insuffisante pour l\'IA intégrée : environ {v} Go sur ce téléphone, il en faut {n}. Les tâches et les mémos fonctionnent normalement.': 'Not enough memory (RAM) for the built-in AI: about {v} GB on this phone, it needs {n}. Tasks and notes work normally.',
+  'IA indisponible sur cet appareil': 'AI unavailable on this device',
   'IA désactivée ou modèle absent.': 'AI turned off or model missing.',
   'IA intégrée ({v})': 'Built-in AI ({v})',
   'Modèle introuvable : {modelPath}': 'Model not found: {modelPath}',
@@ -439,6 +443,10 @@ const Map<String, String> enStrings = {
   'Non synchronisé': 'Not synced',
   'Synchronisation…': 'Syncing…',
   'Erreur de synchronisation': 'Sync error',
+  'Cet élément a été modifié ailleurs pendant votre saisie. Votre texte est gardé.': 'This item was changed elsewhere while you were typing. Your text is kept.',
+  'Autre version': 'Other version',
+  'téléchargé seul en Wi-Fi': 'downloads automatically on Wi-Fi',
+  '{n} fichier(s) de synchronisation illisible(s), réessayé(s) à chaque synchronisation. Le reste est synchronisé normalement.': '{n} unreadable sync file(s), retried at every sync. Everything else syncs normally.',
   'En attente': 'Waiting',
   'Synchronisé à {v}': 'Synced at {v}',
   '{status} · Synchroniser': '{status} · Sync',
