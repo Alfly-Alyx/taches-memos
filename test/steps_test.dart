@@ -84,6 +84,7 @@ void main() {
     // Retour au schéma 4, comme sur un PC qui a l'ancienne version.
     final raw = await databaseFactoryFfiNoIsolate.openDatabase(path);
     await raw.execute('ALTER TABLE items DROP COLUMN steps');
+    await raw.execute('ALTER TABLE items DROP COLUMN field_times');
     await raw.setVersion(4);
     await raw.close();
 
