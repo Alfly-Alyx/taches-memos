@@ -855,8 +855,10 @@ class AppState extends ChangeNotifier {
   /// Vrai si une tâche dont [task] dépend n'est pas terminée.
   bool isBlocked(Item task) => blockersOf(task).isNotEmpty;
 
+  /// Tâches non terminées dont [task] dépend. Un élément devenu mémo ne
+  /// bloque plus : un mémo ne peut pas être terminé.
   List<Item> blockersOf(Item task) =>
-      dependenciesOf(task).where((t) => !t.done).toList();
+      dependenciesOf(task).where((t) => t.isTask && !t.done).toList();
 
   /// Vrai si ajouter « [task] dépend de [dependsOn] » créerait un cycle.
   bool wouldCreateCycle(Item task, Item dependsOn) {

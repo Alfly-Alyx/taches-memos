@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../data/database.dart';
 
 import 'package:taches_memos/l10n/tr.dart';
@@ -14,6 +16,8 @@ class SyncReport {
     this.unreadable = const [],
   });
 
+  /// Fichiers de journal illisibles (abîmés, incohérents), ignorés cette
+  /// fois et réessayés à la synchronisation suivante.
   final List<String> unreadable;
 
   /// Enregistrements envoyés par cet appareil.
@@ -65,19 +69,24 @@ class SyncEngine {
       '$journalDir/$device/${seq.toString().padLeft(10, '0')}.bin';
 
   Future<SyncReport> run() async {
-    final (received, filesRead) = await _pull();
+    final (received, filesRead, unreadable) = await _pull();
     final sent = await _push();
     await db.setMeta(
       'sync_last_success',
       DateTime.now().millisecondsSinceEpoch.toString(),
     );
-    return SyncReport(sent: sent, received: received, filesRead: filesRead);
+    return SyncReport(
+      sent: sent,
+      received: received,
+      filesRead: filesRead,
+      unreadable: unreadable,
+    );
   }
 
   /// Plus grand numéro de journal de cet appareil trouvé sur le serveur.
   int _ownMaxSeq = 0;
 
-  Future<(int, int)> _pull() async {
+  Future<(int, int, List<String>)> _pull() async {
     final byDevice = <String, List<(int, String)>>{};
     _ownMaxSeq = 0;
     for (final f in await backend.list(journalDir)) {
@@ -97,38 +106,73 @@ class SyncEngine {
 
     var applied = 0;
     var files = 0;
+    final unreadable = <String>[];
     for (final entry in byDevice.entries) {
       final seenKey = 'sync_seen:${entry.key}';
+      final failedKey = 'sync_failed:${entry.key}';
       var seen = int.tryParse(await db.getMeta(seenKey) ?? '') ?? 0;
-      final pending = entry.value.where((e) => e.$1 > seen).toList()
-        ..sort((a, b) => a.$1.compareTo(b.$1));
+      // Fichiers déjà trouvés illisibles : réessayés à chaque fois.
+      final failed = {
+        for (final v in (await db.getMeta(failedKey) ?? '').split(','))
+          ?int.tryParse(v),
+      };
+      final failedBefore = {...failed};
+      final pending =
+          entry.value
+              .where((e) => e.$1 > seen || failed.contains(e.$1))
+              .toList()
+            ..sort((a, b) => a.$1.compareTo(b.$1));
       for (final (seq, path) in pending) {
         final raw = await backend.read(path);
         if (raw == null) continue;
-        final payload =
-            await cipher.decryptJson(raw, path: path) as Map<String, dynamic>;
-        if (payload['device'] != entry.key) {
-          throw FormatException(
-            tr('Journal incohérent : {path}', {'path': path}),
-          );
+        try {
+          applied += await _apply(raw, path, entry.key);
+          files++;
+          failed.remove(seq);
+        } on Object catch (e) {
+          // Un fichier abîmé ne doit pas bloquer les autres ni l'envoi.
+          // Les erreurs d'accès au serveur, elles, arrêtent la synchro.
+          if (e is StorageException) rethrow;
+          failed.add(seq);
+          unreadable.add(path);
         }
-        final records = payload['records'] as Map<String, dynamic>;
-        for (final table in AppDatabase.syncedTables) {
-          for (final row in (records[table] as List? ?? const [])) {
-            if (await db.mergeRemote(
-              table,
-              Map<String, Object?>.from(row as Map),
-            )) {
-              applied++;
-            }
-          }
+        if (seq > seen) {
+          seen = seq;
+          await db.setMeta(seenKey, '$seen');
         }
-        files++;
-        seen = seq;
-        await db.setMeta(seenKey, '$seen');
+      }
+      if (failed.length != failedBefore.length ||
+          !failed.containsAll(failedBefore)) {
+        await db.setMeta(
+          failedKey,
+          failed.isEmpty ? null : (failed.toList()..sort()).join(','),
+        );
       }
     }
-    return (applied, files);
+    return (applied, files, unreadable);
+  }
+
+  /// Applique un fichier de journal ; renvoie le nombre d'enregistrements
+  /// appliqués. Lève une exception si le fichier est illisible.
+  Future<int> _apply(Uint8List raw, String path, String device) async {
+    final payload =
+        await cipher.decryptJson(raw, path: path) as Map<String, dynamic>;
+    if (payload['device'] != device) {
+      throw FormatException(tr('Journal incohérent : {path}', {'path': path}));
+    }
+    final records = payload['records'] as Map<String, dynamic>;
+    var applied = 0;
+    for (final table in AppDatabase.syncedTables) {
+      for (final row in (records[table] as List? ?? const [])) {
+        if (await db.mergeRemote(
+          table,
+          Map<String, Object?>.from(row as Map),
+        )) {
+          applied++;
+        }
+      }
+    }
+    return applied;
   }
 
   Future<int> _push() async {

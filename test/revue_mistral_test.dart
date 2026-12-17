@@ -72,7 +72,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Titre tapé'), findsOneWidget);
       expect(find.textContaining('modifié ailleurs'), findsOneWidget);
-      await tester.tap(find.text('Reprendre l\'autre version'));
+      await tester.tap(find.text('Autre version'));
       await tester.pumpAndSettle();
       await close(tester);
       expect(state.itemById(t.id)!.title, 'Titre reçu');
