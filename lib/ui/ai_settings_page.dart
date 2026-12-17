@@ -260,7 +260,7 @@ class ModelCard extends StatelessWidget {
       ),
       ModelStatus.absent => (
         tr('Modèle d\'IA non téléchargé'),
-        '${m.spec.label} · $size',
+        '${m.spec.label} · $size · ${tr('téléchargé seul en Wi-Fi')}',
       ),
       ModelStatus.failed => (tr('Téléchargement impossible'), size),
     };

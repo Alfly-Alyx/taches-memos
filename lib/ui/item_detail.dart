@@ -68,19 +68,101 @@ class _ItemDetailState extends State<ItemDetail> {
   Timer? _debounce;
   late AppState _state;
 
+  /// Dernier titre et dernière note chargés dans les champs (ou enregistrés
+  /// depuis la fiche). Un champ qui n'en diffère pas n'a pas été modifié
+  /// ici : il n'est jamais réenregistré par-dessus une version plus récente
+  /// (Reformuler, Fusionner, synchronisation, IA).
+  late String _shownTitle;
+  late String _shownBody;
+
   Item get item => widget.item;
+
+  @override
+  void initState() {
+    super.initState();
+    _shownTitle = item.title;
+    _shownBody = item.body;
+    _title = TextEditingController(text: item.title);
+    _body = TextEditingController(text: item.body);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _state = AppScope.read(context);
+    // Appelé à chaque changement de l'état (build dépend d'AppScope.of) :
+    // l'élément a pu être modifié ailleurs.
+    _refreshFromItem();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _title = TextEditingController(text: item.title);
-    _body = TextEditingController(text: item.body);
+  /// Met les champs à jour si l'élément a changé hors de la fiche. Un champ
+  /// en cours de modification garde le texte tapé ; l'autre version est
+  /// proposée par un message, pour ne pas la perdre sans le dire.
+  void _refreshFromItem() {
+    var conflict = false;
+    final title = item.title;
+    if (title != _shownTitle) {
+      final typed = _title.text.trim();
+      if (typed == _shownTitle || typed == title) {
+        if (_title.text != title) _setText(_title, title);
+      } else {
+        conflict = true;
+      }
+      _shownTitle = title;
+    }
+    final body = item.body;
+    if (body != _shownBody) {
+      final typed = _body.text;
+      if (typed == _shownBody || typed == body) {
+        if (typed != body) _setText(_body, body);
+      } else {
+        conflict = true;
+      }
+      _shownBody = body;
+    }
+    if (conflict) {
+      final received = (title, body);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 10),
+            content: Text(
+              tr(
+                'Cet élément a été modifié ailleurs pendant votre saisie. Votre texte est gardé.',
+              ),
+            ),
+            action: SnackBarAction(
+              label: tr('Autre version'),
+              onPressed: () => _takeReceived(received.$1, received.$2),
+            ),
+          ),
+        );
+      });
+    }
+  }
+
+  static void _setText(TextEditingController c, String text) =>
+      c.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+
+  /// Remplace le texte tapé par la version reçue d'ailleurs.
+  void _takeReceived(String title, String body) {
+    if (!mounted) return;
+    _debounce?.cancel();
+    _setText(_title, title);
+    _setText(_body, body);
+    // La saisie a peut-être déjà été enregistrée : la version reçue la
+    // remplace.
+    if (item.deleted || (item.title == title && item.body == body)) return;
+    _shownTitle = title;
+    _shownBody = body;
+    _state.updateItem(item, (i) {
+      i.title = title;
+      i.body = body;
+    });
   }
 
   @override
@@ -96,16 +178,20 @@ class _ItemDetailState extends State<ItemDetail> {
     _debounce = Timer(const Duration(milliseconds: 400), _flushText);
   }
 
-  /// Enregistre le titre et le texte s'ils ont changé.
+  /// Enregistre le titre et le texte modifiés dans la fiche, et eux seuls.
   void _flushText() {
     _debounce?.cancel();
+    if (item.deleted) return;
     final title = _title.text.trim();
-    final changed =
-        (title.isNotEmpty && title != item.title) || _body.text != item.body;
-    if (!changed || item.deleted) return;
+    final body = _body.text;
+    final titleChanged = title.isNotEmpty && title != _shownTitle;
+    final bodyChanged = body != _shownBody;
+    if (!titleChanged && !bodyChanged) return;
+    if (titleChanged) _shownTitle = title;
+    if (bodyChanged) _shownBody = body;
     _state.updateItem(item, (i) {
-      if (title.isNotEmpty) i.title = title;
-      i.body = _body.text;
+      if (titleChanged) i.title = title;
+      if (bodyChanged) i.body = body;
     });
   }
 

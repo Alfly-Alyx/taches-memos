@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Synchronisation et téléchargement du modèle d'IA (HTTPS) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Type de connexion : modèle d'IA téléchargé seul en Wi-Fi seulement -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- IA et téléchargement du modèle poursuivis écran éteint
          (service au premier plan, voir TravailPremierPlan.kt) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

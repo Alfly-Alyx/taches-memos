@@ -227,7 +227,7 @@ class _ItemTileState extends State<ItemTile> {
         );
       }
       if (!item.done) {
-        final blockers = state.dependenciesOf(item).where((t) => !t.done);
+        final blockers = state.blockersOf(item);
         if (blockers.isNotEmpty) {
           parts.add(
             _MetaData(
