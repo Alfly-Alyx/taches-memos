@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../diag/usage_journal.dart';
+import 'device_support.dart';
 import '../energy/foreground_work.dart';
 
 /// Modèle d'IA de l'application : le même sur tous les appareils.
@@ -64,6 +65,11 @@ enum ModelStatus {
   verifying,
   ready,
   failed,
+
+  /// L'appareil ne peut pas faire tourner l'IA (32 bits, processeur trop
+  /// ancien, mémoire insuffisante) : rien n'est téléchargé, [error] dit
+  /// pourquoi.
+  unsupported,
 }
 
 /// Téléchargement du modèle au premier lancement, avec progression.
@@ -134,6 +140,14 @@ class ModelManager extends ChangeNotifier {
 
   /// État d'après les fichiers présents.
   Future<void> init() async {
+    final unsupported = DeviceSupport.aiUnsupportedReason();
+    if (unsupported != null) {
+      status = ModelStatus.unsupported;
+      error = unsupported;
+      received = 0;
+      notifyListeners();
+      return;
+    }
     if (await File(path).exists()) {
       status = ModelStatus.ready;
       received = total = await File(path).length();
@@ -163,7 +177,7 @@ class ModelManager extends ChangeNotifier {
   /// Lance ou reprend le téléchargement. Sans effet s'il est déjà en cours
   /// ou terminé.
   Future<void> download() {
-    if (isReady) return Future.value();
+    if (isReady || status == ModelStatus.unsupported) return Future.value();
     if (_running == null) {
       final sw = Stopwatch()..start();
       final from = received;
