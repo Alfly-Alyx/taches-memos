@@ -13,13 +13,18 @@ Correctifs issus d'une relecture du code avec une autre IA (Mistral) :
   même tâche, chacun garde ce qu'il a changé (par exemple le titre
   modifié hors ligne sur le téléphone et la durée remplie par l'IA du
   PC). Si le même champ est modifié des deux côtés, le plus récent
-  l'emporte. Tous les appareils doivent passer en 0.3.
+  l'emporte. Les étapes d'une tâche comptent pour un seul champ, et une
+  suppression l'emporte sur une modification faite ailleurs. Une horloge
+  en retard sur un appareil ne fait plus perdre de modification.
+  **Synchronisez, puis mettez tous vos appareils en 0.3 avant de
+  modifier vos tâches.**
 - Une fiche ouverte ne remet plus l'ancien texte en se fermant après
   « Reformuler », « Fusionner » ou une modification reçue d'un autre
   appareil. Si le texte change ailleurs pendant que vous écrivez, votre
   texte est gardé et un message propose l'autre version.
-- Un fichier de synchronisation abîmé ne bloque plus toute la
-  synchronisation : il est signalé dans Compte et réessayé, le reste passe.
+- Un fichier de synchronisation abîmé ou momentanément illisible ne
+  bloque plus toute la synchronisation : il est signalé dans Compte et
+  réessayé, le reste passe.
 - Une tâche ne reste plus « en attente » d'un élément transformé en mémo.
 - Une modification faite pendant une synchronisation part tout de suite
   après, au lieu d'attendre la synchronisation suivante.
@@ -271,13 +276,17 @@ Fixes from a code review with another AI (Mistral):
 - Field-by-field sync: when two devices change the same task, each keeps
   what it changed (for example the title edited offline on the phone and
   the duration filled in by the PC's AI). If the same field is changed on
-  both, the most recent change wins. All devices must move to 0.3.
+  both, the most recent change wins. A task's steps count as a single
+  field, and a deletion wins over a change made elsewhere. A device whose
+  clock is behind no longer loses changes. **Sync, then move all your
+  devices to 0.3 before editing your tasks.**
 - An open item no longer restores its old text when closed after
   "Rephrase", "Merge" or a change received from another device. If the
   text changes elsewhere while you type, your text is kept and a message
   offers the other version.
-- A damaged sync file no longer blocks all syncing: it is reported in
-  Account and retried; everything else goes through.
+- A damaged or temporarily unreadable sync file no longer blocks all
+  syncing: it is reported in Account and retried; everything else goes
+  through.
 - A task no longer stays "waiting" on an item turned into a memo.
 - A change made during a sync is sent right after it, instead of waiting
   for the next sync.
