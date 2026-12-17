@@ -42,7 +42,8 @@ class SyncReport {
 /// conflits d'écriture sur un simple espace de fichiers (SFTP, WebDAV…).
 ///
 /// 1. Réception : lecture des fichiers des autres appareils non encore lus,
-///    fusion enregistrement par enregistrement (la version la plus récente
+///    fusion enregistrement par enregistrement, champ par champ pour les
+///    tâches et mémos (la version la plus récente
 ///    l'emporte).
 /// 2. Envoi : les modifications locales non envoyées sont écrites dans un
 ///    nouveau fichier de journal chiffré.

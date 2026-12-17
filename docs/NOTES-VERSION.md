@@ -5,10 +5,15 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
-## Nouveautés de la 0.2.14
+## Nouveautés de la 0.3
 
 Correctifs issus d'une relecture du code avec une autre IA (Mistral) :
 
+- Synchronisation champ par champ : quand deux appareils modifient la
+  même tâche, chacun garde ce qu'il a changé (par exemple le titre
+  modifié hors ligne sur le téléphone et la durée remplie par l'IA du
+  PC). Si le même champ est modifié des deux côtés, le plus récent
+  l'emporte. Tous les appareils doivent passer en 0.3.
 - Une fiche ouverte ne remet plus l'ancien texte en se fermant après
   « Reformuler », « Fusionner » ou une modification reçue d'un autre
   appareil. Si le texte change ailleurs pendant que vous écrivez, votre
@@ -21,6 +26,13 @@ Correctifs issus d'une relecture du code avec une autre IA (Mistral) :
 - Android : le modèle d'IA (2,7 Go) n'est plus téléchargé seul sur données
   mobiles, seulement en Wi-Fi ; bouton « Télécharger » dans Paramètres ›
   IA intégrée pour le lancer quand même.
+
+Autre changement :
+
+- Téléphones non compatibles : installation refusée sur les téléphones
+  32 bits ; si la mémoire vive (moins de 6 Go) ou le processeur (sans
+  ARMv8.2) ne suffisent pas, l'IA est indiquée indisponible avec la
+  raison, sans téléchargement du modèle ; tâches et mémos fonctionnent.
 
 ## Nouveautés de la 0.2.13
 
@@ -252,10 +264,14 @@ Signaler un problème : onglet « Issues » du dépôt.
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
 
-## New in 0.2.14
+## New in 0.3
 
 Fixes from a code review with another AI (Mistral):
 
+- Field-by-field sync: when two devices change the same task, each keeps
+  what it changed (for example the title edited offline on the phone and
+  the duration filled in by the PC's AI). If the same field is changed on
+  both, the most recent change wins. All devices must move to 0.3.
 - An open item no longer restores its old text when closed after
   "Rephrase", "Merge" or a change received from another device. If the
   text changes elsewhere while you type, your text is kept and a message
@@ -268,6 +284,13 @@ Fixes from a code review with another AI (Mistral):
 - Android: the AI model (2.7 GB) is no longer downloaded on its own over
   mobile data, only on Wi-Fi; use "Download" in Settings › Built-in AI to
   start it anyway.
+
+Other change:
+
+- Unsupported phones: installation is refused on 32-bit phones; if the
+  RAM (under 6 GB) or the processor (without ARMv8.2) is not enough, the
+  AI is shown as unavailable with the reason and the model is not
+  downloaded; tasks and notes still work.
 
 ## New in 0.2.13
 
