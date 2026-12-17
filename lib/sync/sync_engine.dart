@@ -11,7 +11,10 @@ class SyncReport {
     required this.sent,
     required this.received,
     required this.filesRead,
+    this.unreadable = const [],
   });
+
+  final List<String> unreadable;
 
   /// Enregistrements envoyés par cet appareil.
   final int sent;
