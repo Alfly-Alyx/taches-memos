@@ -117,37 +117,39 @@ class SyncEngine {
         for (final v in (await db.getMeta(failedKey) ?? '').split(','))
           ?int.tryParse(v),
       };
-      final failedBefore = {...failed};
+      Future<void> saveFailed() => db.setMeta(
+        failedKey,
+        failed.isEmpty ? null : (failed.toList()..sort()).join(','),
+      );
       final pending =
           entry.value
               .where((e) => e.$1 > seen || failed.contains(e.$1))
               .toList()
             ..sort((a, b) => a.$1.compareTo(b.$1));
       for (final (seq, path) in pending) {
-        final raw = await backend.read(path);
-        if (raw == null) continue;
+        var ok = false;
         try {
-          applied += await _apply(raw, path, entry.key);
-          files++;
-          failed.remove(seq);
+          final raw = await backend.read(path);
+          // Fichier listé mais lu comme absent (FTPS répond 450, par
+          // exemple) : à réessayer, comme un fichier illisible.
+          if (raw != null) {
+            applied += await _apply(raw, path, entry.key);
+            files++;
+            ok = true;
+          }
         } on Object catch (e) {
           // Un fichier abîmé ne doit pas bloquer les autres ni l'envoi.
           // Les erreurs d'accès au serveur, elles, arrêtent la synchro.
           if (e is StorageException) rethrow;
-          failed.add(seq);
-          unreadable.add(path);
         }
+        // L'échec est enregistré AVANT d'avancer le compteur des fichiers
+        // lus : une coupure entre les deux ne fait pas oublier le fichier.
+        if (ok ? failed.remove(seq) : failed.add(seq)) await saveFailed();
+        if (!ok) unreadable.add(path);
         if (seq > seen) {
           seen = seq;
           await db.setMeta(seenKey, '$seen');
         }
-      }
-      if (failed.length != failedBefore.length ||
-          !failed.containsAll(failedBefore)) {
-        await db.setMeta(
-          failedKey,
-          failed.isEmpty ? null : (failed.toList()..sort()).join(','),
-        );
       }
     }
     return (applied, files, unreadable);

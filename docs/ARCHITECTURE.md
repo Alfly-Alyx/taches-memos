@@ -146,6 +146,20 @@ Limites connues :
   enregistrement entier. Le même champ modifié sur deux appareils hors
   ligne garde la version la plus récente. La fusion repose sur l'horloge
   des appareils.
+  Une modification est toujours datée au moins 1 ms après la version
+  connue de l'enregistrement, pour qu'une horloge en retard ne la fasse
+  pas perdre. Une écriture locale ne touche que les champs modifiés,
+  relus en base dans la même transaction.
+- Les étapes d'une tâche forment un seul champ : deux appareils qui
+  modifient des étapes différentes hors ligne gardent la liste la plus
+  récente.
+- Une suppression l'emporte sur une modification d'un autre champ faite
+  ailleurs : l'élément reste supprimé (« Annuler » le fait revenir avec
+  la modification).
+- Les éléments enregistrés avant la 0.3 n'ont pas d'heure par champ
+  (comptée 0) : à la première fusion, la version la plus récente de
+  l'élément entier l'emporte. Synchroniser, puis mettre tous les appareils
+  en 0.3 avant de modifier.
 - Un nouvel appareil relit tous les journaux depuis le début (pas encore
   d'instantanés).
 - Pas encore d'ajout d'appareil par QR code : les réglages se saisissent à
