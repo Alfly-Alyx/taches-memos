@@ -82,6 +82,9 @@ class SyncController extends ChangeNotifier {
 
   EnergyPolicy get _policy => energy.policy;
 
+  @visibleForTesting
+  bool get changeSyncPending => _debounce?.isActive ?? false;
+
   bool get isConfigured => config != null && _engine != null;
 
   /// Charge le compte enregistré et lance une première synchronisation.
