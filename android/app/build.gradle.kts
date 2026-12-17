@@ -41,6 +41,15 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Téléphones 64 bits seulement (et émulateur x86-64) : sur un
+        // téléphone 32 bits, Android refuse l'installation (« application
+        // incompatible ») au lieu d'une appli qui plante au démarrage
+        // (choix d'Alyx, 17/12/2026). Le plugin Flutter a déjà posé ses
+        // ABI par défaut (dont armeabi-v7a) : on les remplace.
+        ndk {
+            abiFilters.clear()
+            abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
+        }
     }
 
     signingConfigs {
