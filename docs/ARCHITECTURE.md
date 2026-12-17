@@ -120,8 +120,12 @@ vieux journaux.
    journal avec ses enregistrements « à envoyer ».
 3. La fusion se fait enregistrement par enregistrement : la version dont
    `updated_at` est la plus récente l'emporte (à égalité, l'identifiant
-   d'appareil départage). Les suppressions sont des modifications comme les
-   autres.
+   d'appareil départage). Pour les tâches et mémos (0.3), elle se fait
+   **champ par champ** : chaque élément garde l'heure de dernière
+   modification de chaque champ (`field_times`), et chaque champ prend sa
+   version la plus récente. Les suppressions sont des modifications comme
+   les autres. Un fichier de journal illisible est signalé, noté
+   (`sync_failed:<appareil>`) et réessayé, sans bloquer les autres.
 4. Tous les fichiers sont **chiffrés sur l'appareil** (AES-256-GCM, clé
    aléatoire de l'espace). Cette clé est verrouillée dans `espace.json` par
    une clé dérivée de l'accès au serveur (Argon2id : 19 Mio, 2 passes) ;
@@ -138,10 +142,24 @@ Code : `lib/sync/` (`crypto.dart`, `space.dart`, `sync_engine.dart`,
 
 Limites connues :
 
-- La fusion se fait par enregistrement entier. Si deux appareils modifient
-  la même tâche hors ligne, la version la plus récente gagne en entier (les
-  champs ne sont pas fusionnés un à un). Elle repose sur l'horloge des
-  appareils.
+- Listes, liens, dépendances et suggestions se fusionnent par
+  enregistrement entier. Le même champ modifié sur deux appareils hors
+  ligne garde la version la plus récente. La fusion repose sur l'horloge
+  des appareils.
+  Une modification est toujours datée au moins 1 ms après la version
+  connue de l'enregistrement, pour qu'une horloge en retard ne la fasse
+  pas perdre. Une écriture locale ne touche que les champs modifiés,
+  relus en base dans la même transaction.
+- Les étapes d'une tâche forment un seul champ : deux appareils qui
+  modifient des étapes différentes hors ligne gardent la liste la plus
+  récente.
+- Une suppression l'emporte sur une modification d'un autre champ faite
+  ailleurs : l'élément reste supprimé (« Annuler » le fait revenir avec
+  la modification).
+- Les éléments enregistrés avant la 0.3 n'ont pas d'heure par champ
+  (comptée 0) : à la première fusion, la version la plus récente de
+  l'élément entier l'emporte. Synchroniser, puis mettre tous les appareils
+  en 0.3 avant de modifier.
 - Un nouvel appareil relit tous les journaux depuis le début (pas encore
   d'instantanés).
 - Pas encore d'ajout d'appareil par QR code : les réglages se saisissent à
@@ -191,8 +209,9 @@ Exigence : l'IA fait partie de l'application, sans logiciel externe
   déchargement après inactivité, `benchmark()` pour « Tester l'IA ».
 - **Interface** : carte « Suggestions de l'IA » dans le détail d'une tâche,
   actions Reformuler / Scinder / Fusionner, « Analyser avec l'IA » à
-  l'import, Paramètres › IA intégrée. Les propositions sont toujours
-  **présentées pour validation**.
+  l'import, Paramètres › IA intégrée. Les actions à la demande sont
+  **présentées pour validation** ; l'analyse de fond remplit elle-même
+  les champs vides (échéance, importance, durée) et pose les dépendances.
 - **Règles** : le score de priorité (`lib/state/priority.dart`) reste
   actif sans modèle ; les tâches bloquées par une dépendance passent après.
 - **Délégation par la synchronisation** : un appareil qui a l'IA analyse

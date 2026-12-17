@@ -340,7 +340,7 @@ class AppState extends ChangeNotifier {
       updatedBy: deviceId,
     );
     _items[item.id] = item;
-    await _db.saveItem(item);
+    await _saveItem(item, null);
     UsageJournal.log('creation', {
       'id': item.id,
       'type': kind.name,
@@ -360,9 +360,9 @@ class AppState extends ChangeNotifier {
     String origine = 'utilisateur',
   }) async {
     final before = _journalFields(item);
+    final row = item.toMap();
     change(item);
-    _touch(item);
-    await _db.saveItem(item);
+    await _saveItem(item, row);
     final after = _journalFields(item);
     final changed = <String, Object?>{
       for (final k in after.keys)
@@ -425,7 +425,7 @@ class AppState extends ChangeNotifier {
             ..dueDate = task.dueDate
             ..importance = task.importance;
       _items[item.id] = item;
-      await _db.saveItem(item);
+      await _saveItem(item, null);
       created.add(item);
       for (final other in linkedItems(task)) {
         await link(item, other);
@@ -454,9 +454,9 @@ class AppState extends ChangeNotifier {
   Future<void> undoDelete(DeletedBatch batch) async {
     UsageJournal.log('annulation_suppression', {'n': batch.items.length});
     for (final item in batch.items) {
+      final row = item.toMap();
       item.deleted = false;
-      _touch(item);
-      await _db.saveItem(item);
+      await _saveItem(item, row);
     }
     for (final link in batch.links) {
       link.deleted = false;
@@ -477,9 +477,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _deleteItem(Item item, [DeletedBatch? batch]) async {
+    final row = item.toMap();
     item.deleted = true;
-    _touch(item);
-    await _db.saveItem(item);
+    await _saveItem(item, row);
     batch?.items.add(item);
     for (final link
         in _activeLinks.where((l) => l.involves(item.id)).toList()) {
@@ -512,9 +512,9 @@ class AppState extends ChangeNotifier {
     void Function(Item) change,
   ) async {
     for (final item in items.toList()) {
+      final row = item.toMap();
       change(item);
-      _touch(item);
-      await _db.saveItem(item);
+      await _saveItem(item, row);
     }
     notifyListeners();
   }
@@ -551,7 +551,7 @@ class AppState extends ChangeNotifier {
       updatedBy: deviceId,
     );
     _items[created.id] = created;
-    await _db.saveItem(created);
+    await _saveItem(created, null);
     await link(item, created);
     return created;
   }
@@ -604,7 +604,7 @@ class AppState extends ChangeNotifier {
         updatedBy: deviceId,
       );
       _items[item.id] = item;
-      await _db.saveItem(item);
+      await _saveItem(item, null);
       count++;
     }
     UsageJournal.log('import', {
@@ -853,7 +853,12 @@ class AppState extends ChangeNotifier {
       .toList();
 
   /// Vrai si une tâche dont [task] dépend n'est pas terminée.
-  bool isBlocked(Item task) => dependenciesOf(task).any((t) => !t.done);
+  bool isBlocked(Item task) => blockersOf(task).isNotEmpty;
+
+  /// Tâches non terminées dont [task] dépend. Un élément devenu mémo ne
+  /// bloque plus : un mémo ne peut pas être terminé.
+  List<Item> blockersOf(Item task) =>
+      dependenciesOf(task).where((t) => t.isTask && !t.done).toList();
 
   /// Vrai si ajouter « [task] dépend de [dependsOn] » créerait un cycle.
   bool wouldCreateCycle(Item task, Item dependsOn) {
@@ -1046,8 +1051,32 @@ class AppState extends ChangeNotifier {
 
   // ---------------------------------------------------------------- Divers
 
+  /// Écrit un élément (voir [AppDatabase.writeItem]) et reporte en mémoire
+  /// la ligne écrite. [before] : l'élément avant la modification, `null`
+  /// pour un nouvel élément.
+  Future<void> _saveItem(Item item, Map<String, Object?>? before) async {
+    final row = await _db.writeItem(
+      item,
+      before: before,
+      now: _now(),
+      device: deviceId,
+    );
+    item.copyFrom(Item.fromMap(row));
+  }
+
   void _touch(Object record) {
-    final now = _now();
+    // Au moins 1 ms après la version connue : une horloge en retard sur
+    // celle d'un autre appareil ne fait pas perdre la modification.
+    final known = switch (record) {
+      TaskList l => l.updatedAt,
+      Item i => i.updatedAt,
+      Link l => l.updatedAt,
+      Dependency d => d.updatedAt,
+      StoredSuggestion s => s.updatedAt,
+      _ => 0,
+    };
+    final clock = _now();
+    final now = clock > known ? clock : known + 1;
     switch (record) {
       case TaskList l:
         l

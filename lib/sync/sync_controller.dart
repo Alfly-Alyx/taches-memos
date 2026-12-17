@@ -75,12 +75,20 @@ class SyncController extends ChangeNotifier {
   Timer? _debounce;
   bool _running = false;
   bool _again = false;
+  bool _reloading = false;
+
+  /// Modification locale faite pendant une synchronisation : elle n'est
+  /// peut-être pas partie, une autre synchronisation suivra.
+  bool _changedWhileRunning = false;
   bool _wasForeground = true;
 
   /// Synchronisations périodiques consécutives sans aucun changement.
   int quietRuns = 0;
 
   EnergyPolicy get _policy => energy.policy;
+
+  @visibleForTesting
+  bool get changeSyncPending => _debounce?.isActive ?? false;
 
   bool get isConfigured => config != null && _engine != null;
 
@@ -367,7 +375,13 @@ class SyncController extends ChangeNotifier {
   }
 
   void _onLocalChange() {
-    if (_running || !autoSync || !isConfigured) return;
+    if (!autoSync || !isConfigured) return;
+    if (_running) {
+      // La relecture de la base après la synchro notifie aussi : ce n'est
+      // pas une modification de l'utilisateur.
+      if (!_reloading) _changedWhileRunning = true;
+      return;
+    }
     _debounce?.cancel();
     _debounce = Timer(_policy.changeDelay(energy.state), syncNow);
   }
@@ -387,15 +401,29 @@ class SyncController extends ChangeNotifier {
     notifyListeners();
     final sw = Stopwatch()..start();
     try {
+      _changedWhileRunning = false;
       do {
         _again = false;
         lastReport = await engine.run();
-        await state.reload();
+        _reloading = true;
+        try {
+          await state.reload();
+        } finally {
+          _reloading = false;
+        }
       } while (_again);
+      // Modifié pendant la relecture, ou après la lecture des modifications
+      // à envoyer : une nouvelle synchro est demandée.
+      if (await db.pendingCount() > 0) _changedWhileRunning = true;
       final r = lastReport!;
       quietRuns = (r.sent == 0 && r.received == 0) ? quietRuns + 1 : 0;
       lastSync = DateTime.now();
-      lastError = null;
+      lastError = r.unreadable.isEmpty
+          ? null
+          : tr(
+              '{n} fichier(s) de synchronisation illisible(s), réessayé(s) à chaque synchronisation. Le reste est synchronisé normalement.',
+              {'n': r.unreadable.length},
+            );
       status = SyncStatus.idle;
       UsageJournal.log('synchro', {
         'ok': true,
@@ -403,6 +431,7 @@ class SyncController extends ChangeNotifier {
         'envoyes': r.sent,
         'recus': r.received,
         'fichiers_lus': r.filesRead,
+        if (r.unreadable.isNotEmpty) 'illisibles': r.unreadable,
         'stockage': config?.type.name,
       });
     } catch (e) {
@@ -417,6 +446,10 @@ class SyncController extends ChangeNotifier {
     } finally {
       _running = false;
       _scheduleNext();
+      if (_changedWhileRunning) {
+        _changedWhileRunning = false;
+        _onLocalChange();
+      }
       notifyListeners();
     }
   }
