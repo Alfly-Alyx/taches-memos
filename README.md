@@ -88,8 +88,8 @@ modèle, l'application fonctionne avec des règles simples.
 - **Priorisation automatique** : pour chaque tâche ouverte, l'IA remplit
   elle-même l'échéance (seulement si le texte en donne une), l'importance
   et la durée laissées vides ; le tri « Priorité » en découle. Ce que
-  l'utilisateur a rempli n'est jamais remplacé. Les dépendances restent une
-  proposition à accepter.
+  l'utilisateur a rempli n'est jamais remplacé. L'IA pose aussi elle-même
+  les dépendances qu'elle trouve.
 - **Suggestions** à la demande sur une tâche (« Proposer ») : échéance,
   importance, durée estimée et dépendances, avec une courte justification,
   à appliquer une à une ou en entier.
@@ -111,7 +111,9 @@ Qwen2.5 3B, Qwen3.5 2B et Gemma 4 E2B/E4B sur le PC cible et un téléphone
 (`test_mesures/banc_main.dart`). Il n'est
 pas dans l'installateur : **l'application le télécharge à son premier
 lancement**, sur PC comme sur Android, avec une barre de progression en
-haut de la liste. Le téléchargement vient directement de Hugging Face
+haut de la liste. Sur Android, ce téléchargement automatique n'a lieu
+qu'en Wi-Fi (connexion non facturée au volume) ; sur données mobiles, il
+se lance avec le bouton « Télécharger » de Paramètres › IA intégrée. Le téléchargement vient directement de Hugging Face
 (sans compte), reprend après une coupure et n'est accepté qu'après
 vérification de son empreinte SHA-256. L'IA se met ensuite en marche
 d'elle-même.
@@ -267,8 +269,8 @@ tâche (titre, échéance, importance, durée, explication) et les corrections
 faites ensuite, les actions (créer, modifier, terminer, supprimer, importer,
 chercher, filtrer), les écrans ouverts, les erreurs, le temps de démarrage,
 la fluidité de l'affichage, les synchronisations, le téléchargement du
-modèle et les recherches de mise à jour. Les titres des tâches y figurent
-(versions de test) ; le fichier reste sur l'appareil, rien n'est envoyé.
+modèle et les recherches de mise à jour. Les titres des tâches y figurent,
+ainsi que la note des tâches analysées par l'IA (versions de test) ; le fichier reste sur l'appareil, rien n'est envoyé.
 
 - Android : `/sdcard/Android/data/fr.alyx.taches_memos/files/journal/utilisation.jsonl`
   (`adb pull`, puis `adb shell rm` pour repartir de zéro).
