@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/state/app_state.dart';
 import 'package:taches_memos/storage/memory_backend.dart';
+import 'package:taches_memos/storage/storage_backend.dart';
 import 'package:taches_memos/sync/account.dart';
 import 'package:taches_memos/sync/crypto.dart';
 import 'package:taches_memos/sync/sync_controller.dart';
@@ -16,6 +17,22 @@ import 'package:taches_memos/ui/item_detail.dart';
 
 import 'helpers.dart';
 import 'sync_test.dart' show Device;
+
+/// Serveur de test dont certaines lectures échouent.
+class FlakyBackend extends MemoryBackend {
+  /// Chemins lus comme absents (null, comme un FTPS qui répond 450).
+  final Set<String> readsNull = {};
+
+  /// Chemins dont la prochaine lecture échoue (erreur d'accès au serveur).
+  final Set<String> failOnce = {};
+
+  @override
+  Future<Uint8List?> read(String path) async {
+    if (failOnce.remove(path)) throw StorageException('coupure');
+    if (readsNull.contains(path)) return null;
+    return super.read(path);
+  }
+}
 
 /// Défauts relevés à la relecture du code avec Mistral (17/12/2026).
 void main() {
@@ -201,6 +218,105 @@ void main() {
       // Plus rien ne circule ensuite.
       expect((await a.sync()).received, 0);
       expect((await b.sync()).received, 0);
+    });
+  });
+
+  group('Relecture de la 0.3', () {
+    test('une modification locale ne réécrit pas un champ reçu que la '
+        'mémoire n\'a pas encore relu', () async {
+      var now = DateTime(2026, 12, 1, 9);
+      final backend = MemoryBackend();
+      final pc = await Device.create(backend, clock: () => now);
+      final phone = await Device.create(backend, clock: () => now);
+      final t = await pc.state.addItem(ItemKind.task, 'O');
+      await pc.sync();
+      await phone.sync();
+      now = DateTime(2026, 12, 1, 10);
+      await phone.state.updateItem(
+        phone.state.itemById(t.id)!,
+        (i) => i.title = 'R',
+      );
+      await phone.sync();
+
+      // Le PC fusionne en base, puis l'IA modifie la durée avant que la
+      // mémoire soit relue.
+      now = DateTime(2026, 12, 1, 11);
+      await pc.engine.run();
+      await pc.state.updateItem(
+        pc.state.itemById(t.id)!,
+        (i) => i.estimateMinutes = 30,
+        origine: 'ia',
+      );
+      expect(pc.state.itemById(t.id)!.title, 'R');
+      await pc.sync();
+      await phone.sync();
+      for (final d in [pc, phone]) {
+        expect(d.state.itemById(t.id)!.title, 'R');
+        expect(d.state.itemById(t.id)!.estimateMinutes, 30);
+      }
+    });
+
+    test(
+      'horloges décalées : la modification faite après l\'emporte',
+      () async {
+        final base = DateTime(2026, 12, 1, 9);
+        // Le PC avance d'une heure.
+        var pcNow = base.add(const Duration(hours: 1));
+        var phoneNow = base;
+        final backend = MemoryBackend();
+        final pc = await Device.create(backend, clock: () => pcNow);
+        final phone = await Device.create(backend, clock: () => phoneNow);
+        final t = await pc.state.addItem(ItemKind.task, 'O');
+        await pc.sync();
+        await phone.sync();
+        // Dix minutes plus tard (vraie heure), le téléphone renomme.
+        phoneNow = base.add(const Duration(minutes: 10));
+        pcNow = pcNow.add(const Duration(minutes: 10));
+        await phone.state.updateItem(
+          phone.state.itemById(t.id)!,
+          (i) => i.title = 'Renommée',
+        );
+        await phone.sync();
+        await pc.sync();
+        expect(pc.state.itemById(t.id)!.title, 'Renommée');
+        expect(phone.state.itemById(t.id)!.title, 'Renommée');
+      },
+    );
+
+    test('fichier lu comme absent : réessayé, pas oublié', () async {
+      final backend = FlakyBackend();
+      final a = await Device.create(backend);
+      final b = await Device.create(backend);
+      await a.state.addItem(ItemKind.task, 'Un');
+      await a.sync();
+      await a.state.addItem(ItemKind.task, 'Deux');
+      await a.sync();
+      final first = SyncEngine.journalPath(a.state.deviceId, 1);
+      backend.readsNull.add(first);
+      final r = await b.sync();
+      expect(r.unreadable, [first]);
+      backend.readsNull.clear();
+      await b.sync();
+      expect(b.state.openTasks.map((t) => t.title).toSet(), {'Un', 'Deux'});
+    });
+
+    test('coupure après un fichier illisible : il reste à réessayer', () async {
+      final backend = FlakyBackend();
+      final a = await Device.create(backend);
+      final b = await Device.create(backend);
+      for (final t in ['Un', 'Deux']) {
+        await a.state.addItem(ItemKind.task, t);
+        await a.sync();
+      }
+      final bad = SyncEngine.journalPath(a.state.deviceId, 1);
+      final good = Uint8List.fromList(backend.files[bad]!);
+      final broken = Uint8List.fromList(good)..[good.length - 20] ^= 0xff;
+      backend.files[bad] = broken;
+      backend.failOnce.add(SyncEngine.journalPath(a.state.deviceId, 2));
+      await expectLater(b.sync(), throwsA(isA<StorageException>()));
+      backend.files[bad] = good;
+      await b.sync();
+      expect(b.state.openTasks.map((t) => t.title).toSet(), {'Un', 'Deux'});
     });
   });
 
