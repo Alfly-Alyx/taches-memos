@@ -6,7 +6,7 @@
 /// vérifie qu'elles concordent).
 const appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '0.2.13',
+  defaultValue: '0.2.14',
 );
 
 /// Dépôt GitHub dont les publications (releases) servent aux mises à jour.
