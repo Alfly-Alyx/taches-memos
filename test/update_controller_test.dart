@@ -133,7 +133,7 @@ void main() {
 
     UpdateController controller(String platform, {List<String>? installed}) =>
         UpdateController(
-          directory: Directory('${dir.path}/maj'),
+          directory: Directory(p.join(dir.path, 'maj')),
           currentVersion: '0.1.0',
           api: gh.base,
           platform: platform,
@@ -187,7 +187,7 @@ void main() {
         version: '0.2.7',
       );
       final c = UpdateController(
-        directory: Directory('${dir.path}/maj'),
+        directory: Directory(p.join(dir.path, 'maj')),
         currentVersion: '0.1.0',
         // Port fermé : connexion refusée.
         api: Uri.parse('http://127.0.0.1:1'),
@@ -217,7 +217,7 @@ void main() {
         );
         var now = DateTime(2026, 12, 12, 22);
         final c = UpdateController(
-          directory: Directory('${dir.path}/maj'),
+          directory: Directory(p.join(dir.path, 'maj')),
           currentVersion: '0.1.0',
           api: gh.base,
           platform: 'android',
@@ -276,7 +276,7 @@ void main() {
       gh.release('v0.1.0-test', {'taches-memos-android.apk': apk});
       var now = DateTime(2026, 12, 11, 16);
       final c = UpdateController(
-        directory: Directory('${dir.path}/maj'),
+        directory: Directory(p.join(dir.path, 'maj')),
         currentVersion: '0.1.0',
         api: gh.base,
         platform: 'android',
@@ -377,7 +377,7 @@ void main() {
       final api = Uri.parse('http://127.0.0.1:${closed.port}');
       await closed.close(force: true);
       final c = UpdateController(
-        directory: Directory('${dir.path}/maj'),
+        directory: Directory(p.join(dir.path, 'maj')),
         currentVersion: '0.1.0',
         api: api,
         platform: 'windows',
