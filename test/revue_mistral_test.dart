@@ -134,6 +134,76 @@ void main() {
     });
   });
 
+  group('3. modifications de deux appareils sur la même tâche', () {
+    test('l\'IA d\'un appareil n\'efface pas le titre changé hors ligne sur '
+        'l\'autre', () async {
+      var now = DateTime(2026, 12, 1, 9);
+      final backend = MemoryBackend();
+      final pc = await Device.create(backend, clock: () => now);
+      final phone = await Device.create(backend, clock: () => now);
+      final t = await pc.state.addItem(ItemKind.task, 'Original');
+      await pc.sync();
+      await phone.sync();
+
+      // Téléphone hors ligne : titre changé à 10 h.
+      now = DateTime(2026, 12, 1, 10);
+      await phone.state.updateItem(
+        phone.state.itemById(t.id)!,
+        (i) => i.title = 'Titre du téléphone',
+      );
+      // PC : l'IA remplit la durée et l'importance à 11 h.
+      now = DateTime(2026, 12, 1, 11);
+      await pc.state.updateItem(pc.state.itemById(t.id)!, (i) {
+        i.estimateMinutes = 30;
+        i.importance = Importance.high;
+      }, origine: 'ia');
+
+      await pc.sync();
+      await phone.sync();
+      await pc.sync();
+      for (final d in [pc, phone]) {
+        final i = d.state.itemById(t.id)!;
+        expect(i.title, 'Titre du téléphone');
+        expect(i.estimateMinutes, 30);
+        expect(i.importance, Importance.high);
+      }
+    });
+
+    test('même champ changé des deux côtés : le plus récent l\'emporte, '
+        'les autres champs sont gardés', () async {
+      var now = DateTime(2026, 12, 1, 9);
+      final backend = MemoryBackend();
+      final a = await Device.create(backend, clock: () => now);
+      final b = await Device.create(backend, clock: () => now);
+      final t = await a.state.addItem(ItemKind.task, 'Original');
+      await a.sync();
+      await b.sync();
+
+      now = DateTime(2026, 12, 1, 10);
+      await a.state.updateItem(a.state.itemById(t.id)!, (i) {
+        i.title = 'Titre A';
+        i.body = 'Note A';
+      });
+      now = DateTime(2026, 12, 1, 11);
+      await b.state.updateItem(
+        b.state.itemById(t.id)!,
+        (i) => i.title = 'Titre B',
+      );
+      // B reçoit avant d'envoyer, puis A reçoit.
+      await a.sync();
+      await b.sync();
+      await a.sync();
+      for (final d in [a, b]) {
+        final i = d.state.itemById(t.id)!;
+        expect(i.title, 'Titre B');
+        expect(i.body, 'Note A');
+      }
+      // Plus rien ne circule ensuite.
+      expect((await a.sync()).received, 0);
+      expect((await b.sync()).received, 0);
+    });
+  });
+
   group('4. dépendance transformée en mémo', () {
     test('une tâche ne reste pas bloquée par un mémo', () async {
       final state = await newState();
