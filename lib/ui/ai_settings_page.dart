@@ -263,6 +263,10 @@ class ModelCard extends StatelessWidget {
         '${m.spec.label} · $size · ${tr('téléchargé seul en Wi-Fi')}',
       ),
       ModelStatus.failed => (tr('Téléchargement impossible'), size),
+      ModelStatus.unsupported => (
+        tr('IA indisponible sur cet appareil'),
+        m.spec.label,
+      ),
     };
     final showBar =
         m.status == ModelStatus.downloading ||
