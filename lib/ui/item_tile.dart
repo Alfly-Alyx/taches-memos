@@ -9,6 +9,7 @@ import 'app_scope.dart';
 import 'format.dart';
 import 'item_actions.dart';
 import 'item_detail.dart';
+import 'item_quick_menu.dart';
 import 'multi_select.dart';
 import 'selection.dart';
 import 'theme.dart';
@@ -110,9 +111,18 @@ class _ItemTileState extends State<ItemTile> {
               Focus.maybeOf(context)?.requestFocus();
               if (!handleSelectionTap(context, item)) openItem(context, item);
             },
-            onLongPress: selection == null
-                ? null
-                : () => selection.toggle(item.id),
+            // Appui long (téléphone) ou clic droit (PC) : menu rapide
+            // (échéance, importance, durée, liste, actions). Pendant une
+            // sélection multiple, l'appui long ajoute ou retire l'élément.
+            onLongPress: () {
+              if (selection != null && selection.active) {
+                selection.toggle(item.id);
+              } else {
+                showItemQuickMenu(context, item);
+              }
+            },
+            onSecondaryTapUp: (d) =>
+                showItemQuickMenu(context, item, position: d.globalPosition),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
               child: Row(

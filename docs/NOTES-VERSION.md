@@ -5,6 +5,18 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3.1
+
+- Menu rapide sur une tâche : appui long (téléphone) ou clic droit (PC).
+  Échéance (aujourd'hui, demain, lundi prochain, une date au choix ou
+  aucune), importance, durée et liste se changent sans ouvrir la fiche ;
+  dessous, les actions habituelles (faite, ouvrir, transformer, lier,
+  IA, supprimer). Aussi sur les mémos (liste et actions).
+- Téléphone : la sélection multiple commence par appui long puis
+  « Sélectionner » (avant : appui long seul).
+- Téléphone : le clavier ne se ferme plus un instant quand on valide une
+  nouvelle tâche, un nouveau mémo ou une étape.
+
 ## Nouveautés de la 0.3
 
 Correctifs issus d'une relecture du code avec une autre IA (Mistral) :
@@ -268,6 +280,18 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3.1
+
+- Quick menu on a task: long press (phone) or right click (PC). Due date
+  (today, tomorrow, next Monday, a chosen date or none), importance,
+  duration and list can be changed without opening the task; below, the
+  usual actions (done, open, convert, link, AI, delete). Also on notes
+  (list and actions).
+- Phone: multiple selection now starts with a long press then "Select"
+  (before: long press alone).
+- Phone: the keyboard no longer closes for a moment when you confirm a
+  new task, a new note or a step.
 
 ## New in 0.3
 

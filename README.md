@@ -33,8 +33,10 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   par ordre de création.
 - **Sélection multiple** comme dans l'Explorateur Windows : Ctrl+clic,
   Maj+clic (plage), Ctrl+A, Échap, Suppr ; sur téléphone, appui long puis
-  appuis simples. Actions groupées : terminer, importance, déplacer,
-  supprimer.
+  « Sélectionner », puis appuis simples. Actions groupées : terminer,
+  importance, déplacer, supprimer.
+- **Menu rapide** : appui long (téléphone) ou clic droit (PC) sur une tâche
+  pour changer échéance, importance, durée et liste sans ouvrir la fiche.
 - **Suppression annulable** : « Annuler » pendant 8 secondes.
 - **Liens** plusieurs-à-plusieurs entre tâches et mémos.
   - Menu ⋮ : « Transformer en tâche / mémo » (l'élément change de nature) ou

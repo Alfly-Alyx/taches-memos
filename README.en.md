@@ -28,8 +28,10 @@ The app follows the system language: **French or English**.
 - Tasks sorted by **priority** (importance, due date, dependencies) or by
   creation order.
 - **Multiple selection** like Windows Explorer: Ctrl+click, Shift+click
-  (range), Ctrl+A, Esc, Delete; on the phone, long press then simple taps.
-  Group actions: complete, importance, move, delete.
+  (range), Ctrl+A, Esc, Delete; on the phone, long press then "Select",
+  then simple taps. Group actions: complete, importance, move, delete.
+- **Quick menu**: long press (phone) or right click (PC) on a task to change
+  due date, importance, duration and list without opening it.
 - **Undoable delete**: "Cancel" for 8 seconds.
 - **Many-to-many links** between tasks and memos. ⋮ menu: "Turn into a
   task / memo" (the item changes kind) or "Create a linked task / memo"

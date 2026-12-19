@@ -575,4 +575,8 @@ const Map<String, String> enStrings = {
   'Document Word illisible.': 'Unreadable Word document.',
   'Document OpenDocument illisible.': 'Unreadable OpenDocument file.',
   'Fichier illisible (archive abîmée).': 'Unreadable file (damaged archive).',
+  'Lundi prochain': 'Next Monday',
+  'Choisir une date…': 'Pick a date…',
+  'Ouvrir': 'Open',
+  'Sélectionner': 'Select',
 };
