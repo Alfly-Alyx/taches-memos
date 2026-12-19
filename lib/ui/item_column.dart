@@ -517,6 +517,10 @@ class _AddFieldState extends State<_AddField> {
                   ),
                 ),
                 onChanged: (_) => setState(() {}),
+                // Sans ce rappel, « OK » du clavier retire le focus (le
+                // clavier se ferme) puis _submit le redonne : le clavier
+                // disparaissait un instant sur téléphone. Le focus reste.
+                onEditingComplete: () {},
                 onSubmitted: (_) => _submit(),
               ),
             ),

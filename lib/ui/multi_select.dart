@@ -10,7 +10,8 @@ import 'theme.dart';
 /// Sélection de plusieurs tâches ou mémos dans une liste, comme dans
 /// l'Explorateur Windows : Ctrl+clic ajoute ou retire un élément, Maj+clic
 /// sélectionne une plage, Ctrl+A sélectionne tout, Échap annule, Suppr
-/// supprime. Sur téléphone : appui long pour commencer, puis simple appui.
+/// supprime. Sur téléphone : appui long puis « Sélectionner » pour commencer,
+/// puis simple appui (ou appui long).
 class MultiSelection extends ChangeNotifier {
   final Set<String> _ids = {};
   String? _anchor;

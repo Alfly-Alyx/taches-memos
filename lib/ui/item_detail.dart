@@ -1217,6 +1217,8 @@ class _AddStepFieldState extends State<_AddStepField> {
               contentPadding: const EdgeInsets.symmetric(vertical: 8),
             ),
             textInputAction: TextInputAction.done,
+            // Garde le focus : le clavier ne se ferme pas entre deux étapes.
+            onEditingComplete: () {},
             onSubmitted: (_) => _add(),
           ),
         ),

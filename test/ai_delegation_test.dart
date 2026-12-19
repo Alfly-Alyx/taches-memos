@@ -8,6 +8,7 @@ import 'package:taches_memos/energy/energy_policy.dart';
 import 'package:taches_memos/energy/foreground_work.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/storage/memory_backend.dart';
+import 'package:taches_memos/ui/format.dart';
 
 import 'ai_test.dart' show FakeEngine;
 import 'sync_test.dart' show Device;
@@ -167,9 +168,13 @@ void main() {
       'termine, puis le modèle est déchargé', () async {
     final pc = await Device.create(MemoryBackend());
     final t = await pc.state.addItem(ItemKind.task, 'Secret santa');
+    // Date à venir : une échéance passée n'est plus proposée (le test
+    // échouait à partir du 19/12/2026 avec une date écrite en dur).
+    final n = DateTime.now();
+    final due = toIsoDate(DateTime(n.year, n.month, n.day + 7));
     final engine = FakeEngine([
       {
-        'echeance': '2026-12-18',
+        'echeance': due,
         'importance': 'normale',
         'duree_minutes': 30,
         'depend_de': <int>[],
@@ -193,7 +198,7 @@ void main() {
     expect(engine.unloads, 0, reason: 'pas de déchargement en plein calcul');
     engine.gate!.complete();
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect(pc.state.itemById(t.id)!.dueDate, '2026-12-18');
+    expect(pc.state.itemById(t.id)!.dueDate, due);
     expect(engine.unloads, 1, reason: 'déchargé une fois fini');
   }, timeout: const Timeout(Duration(seconds: 20)));
 
