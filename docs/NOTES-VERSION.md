@@ -5,6 +5,14 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3.2
+
+- Une nouvelle tâche ou un nouveau mémo validé glisse dans la liste avec
+  une courte animation (moins d'un tiers de seconde, rien ne tourne
+  ensuite ; aucune animation si elles sont désactivées dans Android).
+- Téléphone : le bas du menu rapide (« Supprimer ») ne passe plus sous la
+  barre de navigation d'Android.
+
 ## Nouveautés de la 0.3.1
 
 - Menu rapide sur une tâche : appui long (téléphone) ou clic droit (PC).
@@ -280,6 +288,14 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3.2
+
+- A newly confirmed task or note slides into the list with a short
+  animation (under a third of a second, nothing keeps running; no
+  animation when animations are turned off in Android).
+- Phone: the bottom of the quick menu ("Delete") no longer goes under the
+  Android navigation bar.
 
 ## New in 0.3.1
 

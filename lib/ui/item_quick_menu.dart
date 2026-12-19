@@ -67,8 +67,15 @@ Future<void> showItemQuickMenu(
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (_) => SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 12),
+      // L'appli s'affiche sous la barre de navigation d'Android : sans
+      // cette marge, « Supprimer » passait dessous (Pixel, 0.3.1).
+      builder: (ctx) => SingleChildScrollView(
+        padding: EdgeInsets.only(
+          bottom:
+              12 +
+              MediaQuery.viewPaddingOf(ctx).bottom +
+              MediaQuery.viewInsetsOf(ctx).bottom,
+        ),
         child: _QuickMenuBody(itemId: item.id, canSelect: canSelect),
       ),
     );

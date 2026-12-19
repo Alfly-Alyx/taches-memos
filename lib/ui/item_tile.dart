@@ -27,12 +27,85 @@ class ItemTile extends StatefulWidget {
   final Item item;
   final bool hoverActions;
 
+  /// Éléments que l'on vient de créer par le champ du bas : leur ligne
+  /// apparaît avec une courte animation (demande d'Alyx, 19/12/2026).
+  static final Set<String> _justAdded = {};
+
+  /// Annonce qu'un élément vient d'être créé par l'utilisateur.
+  static void markJustAdded(String id) => _justAdded.add(id);
+
   @override
   State<ItemTile> createState() => _ItemTileState();
 }
 
-class _ItemTileState extends State<ItemTile> {
+class _ItemTileState extends State<ItemTile>
+    with SingleTickerProviderStateMixin {
   bool _hover = false;
+
+  /// Animation d'arrivée : créée seulement pour un élément tout juste
+  /// ajouté, puis libérée (rien ne tourne ensuite).
+  AnimationController? _enter;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ItemTile._justAdded.remove(widget.item.id)) {
+      _enter =
+          AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 280),
+          )..addStatusListener((s) {
+            if (s == AnimationStatus.completed && mounted) {
+              setState(() {
+                _enter?.dispose();
+                _enter = null;
+              });
+            }
+          });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final enter = _enter;
+    if (enter == null || enter.isAnimating || enter.value > 0) return;
+    // Animations désactivées dans Android (accessibilité, économie
+    // d'énergie) : pas d'animation.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      enter.value = 1;
+    } else {
+      enter.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _enter?.dispose();
+    super.dispose();
+  }
+
+  /// Glisse depuis le bas en apparaissant ; la place s'ouvre en même
+  /// temps, pour que les lignes voisines se décalent sans saut.
+  Widget _animateIn(Widget child) {
+    final enter = _enter;
+    if (enter == null) return child;
+    final curve = CurvedAnimation(parent: enter, curve: Curves.easeOutCubic);
+    return SizeTransition(
+      sizeFactor: curve,
+      alignment: Alignment.topCenter,
+      child: FadeTransition(
+        opacity: curve,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 0.6),
+            end: Offset.zero,
+          ).animate(curve),
+          child: child,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,87 +160,89 @@ class _ItemTileState extends State<ItemTile> {
             style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
           );
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Material(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: selected
-                ? BorderSide(color: p.accent, width: 1.5)
-                : BorderSide.none,
-          ),
-          color: open || selected
-              ? p.accentSoft
-              : _hover
-              ? p.tileHover
-              : p.tile,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            hoverColor: Colors.transparent,
-            onTap: () {
-              Focus.maybeOf(context)?.requestFocus();
-              if (!handleSelectionTap(context, item)) openItem(context, item);
-            },
-            // Appui long (téléphone) ou clic droit (PC) : menu rapide
-            // (échéance, importance, durée, liste, actions). Pendant une
-            // sélection multiple, l'appui long ajoute ou retire l'élément.
-            onLongPress: () {
-              if (selection != null && selection.active) {
-                selection.toggle(item.id);
-              } else {
-                showItemQuickMenu(context, item);
-              }
-            },
-            onSecondaryTapUp: (d) =>
-                showItemQuickMenu(context, item, position: d.globalPosition),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (item.isTask)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: RoundCheck(
-                        value: item.done,
-                        onChanged: () => state.toggleDone(item),
+    return _animateIn(
+      MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Material(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: selected
+                  ? BorderSide(color: p.accent, width: 1.5)
+                  : BorderSide.none,
+            ),
+            color: open || selected
+                ? p.accentSoft
+                : _hover
+                ? p.tileHover
+                : p.tile,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              hoverColor: Colors.transparent,
+              onTap: () {
+                Focus.maybeOf(context)?.requestFocus();
+                if (!handleSelectionTap(context, item)) openItem(context, item);
+              },
+              // Appui long (téléphone) ou clic droit (PC) : menu rapide
+              // (échéance, importance, durée, liste, actions). Pendant une
+              // sélection multiple, l'appui long ajoute ou retire l'élément.
+              onLongPress: () {
+                if (selection != null && selection.active) {
+                  selection.toggle(item.id);
+                } else {
+                  showItemQuickMenu(context, item);
+                }
+              },
+              onSecondaryTapUp: (d) =>
+                  showItemQuickMenu(context, item, position: d.globalPosition),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (item.isTask)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: RoundCheck(
+                          value: item.done,
+                          onChanged: () => state.toggleDone(item),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, left: 1),
+                        child: Icon(
+                          Icons.sticky_note_2_outlined,
+                          size: 18,
+                          color: p.faint,
+                        ),
                       ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2, left: 1),
-                      child: Icon(
-                        Icons.sticky_note_2_outlined,
-                        size: 18,
-                        color: p.faint,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          title,
+                          if (second != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: second,
+                            ),
+                        ],
                       ),
                     ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        title,
-                        if (second != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 3),
-                            child: second,
-                          ),
-                      ],
+                    SizedBox(
+                      height: 24,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 120),
+                        opacity: showActions ? 1 : 0,
+                        child: ItemActionsButton(item: item, compact: true),
+                      ),
                     ),
-                  ),
-                  SizedBox(
-                    height: 24,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 120),
-                      opacity: showActions ? 1 : 0,
-                      child: ItemActionsButton(item: item, compact: true),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

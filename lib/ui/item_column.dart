@@ -412,7 +412,8 @@ class _AddFieldState extends State<_AddField> {
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    await AppScope.read(context).addItem(widget.kind, text);
+    final item = await AppScope.read(context).addItem(widget.kind, text);
+    ItemTile.markJustAdded(item.id);
     _controller.clear();
     _focus.requestFocus();
   }
