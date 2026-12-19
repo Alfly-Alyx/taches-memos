@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:taches_memos/l10n/tr.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
@@ -122,17 +123,20 @@ class ItemColumn extends StatelessWidget {
             ),
             child: SafeArea(
               top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                // Mise à jour disponible : juste au-dessus du champ
-                // d'ajout, là où le regard se pose (11/12/2026).
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const UpdateBanner(padding: EdgeInsets.only(bottom: 10)),
-                    _AddField(kind: kind),
-                  ],
+              child: _ReportHeight(
+                notifier: mobileAddBarHeight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  // Mise à jour disponible : juste au-dessus du champ
+                  // d'ajout, là où le regard se pose (11/12/2026).
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const UpdateBanner(padding: EdgeInsets.only(bottom: 10)),
+                      _AddField(kind: kind),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -539,6 +543,45 @@ class _AddFieldState extends State<_AddField> {
         ),
       ),
     );
+  }
+}
+
+/// Hauteur de la barre d'ajout du téléphone (hors barre de navigation
+/// d'Android) : les messages « Tâche supprimée / Annuler » s'affichent
+/// juste au-dessus au lieu de la cacher (capture d'Alyx, 19/12/2026).
+final mobileAddBarHeight = ValueNotifier<double>(0);
+
+/// Écrit la hauteur de [child] dans [notifier] après chaque mise en page
+/// où elle change.
+class _ReportHeight extends SingleChildRenderObjectWidget {
+  const _ReportHeight({required this.notifier, super.child});
+
+  final ValueNotifier<double> notifier;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReportHeight(notifier);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderReportHeight renderObject,
+  ) => renderObject.notifier = notifier;
+}
+
+class _RenderReportHeight extends RenderProxyBox {
+  _RenderReportHeight(this.notifier);
+
+  ValueNotifier<double> notifier;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final h = size.height;
+    if (notifier.value != h) {
+      // Hors de la mise en page : la valeur reconstruit d'autres widgets.
+      WidgetsBinding.instance.addPostFrameCallback((_) => notifier.value = h);
+    }
   }
 }
 

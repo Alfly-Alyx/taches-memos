@@ -5,6 +5,15 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3.3
+
+- L'arrivée d'une tâche ou d'un mémo validé se voit mieux : la ligne
+  glisse en place, puis sa teinte verte (ou bleue) s'efface, en moins
+  d'une seconde. Si les animations sont désactivées dans Android, seule
+  la teinte s'efface, sans mouvement.
+- Téléphone : le message « Tâche supprimée / Annuler » s'affiche
+  au-dessus du champ « Nouvelle tâche » au lieu de le cacher.
+
 ## Nouveautés de la 0.3.2
 
 - Une nouvelle tâche ou un nouveau mémo validé glisse dans la liste avec
@@ -288,6 +297,15 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3.3
+
+- A confirmed task or note is easier to notice: its row slides into
+  place, then its green (or blue) tint fades, in under a second. When
+  animations are turned off in Android, only the tint fades, without
+  motion.
+- Phone: the "Task deleted / Cancel" message now shows above the "New
+  task" field instead of covering it.
 
 ## New in 0.3.2
 
