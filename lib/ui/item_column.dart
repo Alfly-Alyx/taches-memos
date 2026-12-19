@@ -9,6 +9,7 @@ import '../ai/model_manager.dart';
 import 'ai_scope.dart';
 import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
+import 'format.dart';
 import 'item_tile.dart';
 import 'multi_select.dart';
 import 'theme.dart';
@@ -51,6 +52,41 @@ class ItemColumn extends StatelessWidget {
     );
   }
 
+  /// Vue « Planifié » : un titre par période, puis ses tâches.
+  List<Widget> _plannedRows(BuildContext context, List<Item> items) {
+    final p = Palette.of(context);
+    final theme = Theme.of(context);
+    final now = DateTime.now();
+    final rows = <Widget>[];
+    PlannedPeriod? current;
+    for (final i in items) {
+      final period = AppState.plannedPeriod(i.dueDate!, now);
+      if (period != current) {
+        current = period;
+        final n = items
+            .where((t) => AppState.plannedPeriod(t.dueDate!, now) == period)
+            .length;
+        rows.add(
+          Padding(
+            key: ValueKey('planned-${period.name}'),
+            padding: EdgeInsets.fromLTRB(4, rows.isEmpty ? 4 : 16, 4, 4),
+            child: Text(
+              '${plannedPeriodLabel(period)}  $n',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: period == PlannedPeriod.overdue ? p.danger : p.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        );
+      }
+      rows.add(
+        ItemTile(key: ValueKey(i.id), item: i, hoverActions: showHeader),
+      );
+    }
+    return rows;
+  }
+
   Widget _build(BuildContext context, List<Item> items, List<Item> completed) {
     final state = AppScope.of(context);
     final p = Palette.of(context);
@@ -59,8 +95,11 @@ class ItemColumn extends StatelessWidget {
     final filtered = state.filterActive;
 
     final rows = <Widget>[
-      for (final i in items)
-        ItemTile(key: ValueKey(i.id), item: i, hoverActions: showHeader),
+      if (isTask && state.planned)
+        ..._plannedRows(context, items)
+      else
+        for (final i in items)
+          ItemTile(key: ValueKey(i.id), item: i, hoverActions: showHeader),
       if (completed.isNotEmpty) ...[
         Padding(
           padding: const EdgeInsets.only(top: 18, bottom: 4),
@@ -146,7 +185,9 @@ class ItemColumn extends StatelessWidget {
     }
 
     final now = DateTime.now();
-    final listName = state.selectedListId == null
+    final listName = state.planned
+        ? (isTask ? state.selectedListName : null)
+        : state.selectedListId == null
         ? null
         : state.selectedListName;
     final count = filtered
@@ -416,7 +457,17 @@ class _AddFieldState extends State<_AddField> {
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    final item = await AppScope.read(context).addItem(widget.kind, text);
+    final state = AppScope.read(context);
+    // Vue « Planifié » : une nouvelle tâche est pour aujourd'hui, sinon
+    // elle n'apparaîtrait pas (comme dans To Do).
+    final now = DateTime.now();
+    final item = await state.addItem(
+      widget.kind,
+      text,
+      dueDate: state.planned && widget.kind == ItemKind.task
+          ? toIsoDate(DateTime(now.year, now.month, now.day))
+          : null,
+    );
     ItemTile.markJustAdded(item.id);
     _controller.clear();
     _focus.requestFocus();
@@ -545,6 +596,14 @@ class _AddFieldState extends State<_AddField> {
     );
   }
 }
+
+String plannedPeriodLabel(PlannedPeriod p) => switch (p) {
+  PlannedPeriod.overdue => tr('En retard'),
+  PlannedPeriod.today => tr('Aujourd\'hui'),
+  PlannedPeriod.tomorrow => tr('Demain'),
+  PlannedPeriod.thisWeek => tr('Cette semaine'),
+  PlannedPeriod.later => tr('Plus tard'),
+};
 
 /// Hauteur de la barre d'ajout du téléphone (hors barre de navigation
 /// d'Android) : les messages « Tâche supprimée / Annuler » s'affichent
