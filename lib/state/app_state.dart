@@ -11,6 +11,9 @@ import '../model/models.dart';
 import 'priority.dart';
 
 /// Ordre d'affichage des tâches.
+/// Périodes de la vue « Planifié », dans l'ordre d'affichage.
+enum PlannedPeriod { overdue, today, tomorrow, thisWeek, later }
+
 enum TaskSort {
   priority('Priorité'),
   manual('Ordre de création');
@@ -43,6 +46,11 @@ class AppState extends ChangeNotifier {
 
   /// Liste affichée. `null` signifie « Tout ».
   String? selectedListId;
+
+  /// Vue « Planifié », comme dans Microsoft To Do (demande d'Alyx,
+  /// 19/12/2026) : les tâches qui ont une échéance, toutes listes
+  /// confondues, regroupées par période (voir [plannedPeriod]).
+  bool planned = false;
   TaskSort taskSort = TaskSort.priority;
   bool showCompleted = false;
 
@@ -100,11 +108,41 @@ class AppState extends ChangeNotifier {
     return (l == null || l.deleted) ? null : l;
   }
 
-  String get selectedListName => listById(selectedListId)?.name ?? tr('Tout');
+  String get selectedListName =>
+      planned ? tr('Planifié') : listById(selectedListId)?.name ?? tr('Tout');
 
   void selectList(String? id) {
+    planned = false;
     selectedListId = listById(id)?.id;
     notifyListeners();
+  }
+
+  void selectPlanned() {
+    planned = true;
+    selectedListId = null;
+    notifyListeners();
+  }
+
+  /// Nombre de tâches à faire qui ont une échéance (vue « Planifié »).
+  int get plannedCount => _items.values
+      .where((i) => !i.deleted && i.isTask && !i.done && i.dueDate != null)
+      .length;
+
+  /// Période d'une tâche datée dans la vue « Planifié ».
+  static PlannedPeriod plannedPeriod(String dueDate, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime.parse(dueDate);
+    final days = DateTime(
+      due.year,
+      due.month,
+      due.day,
+    ).difference(today).inDays;
+    if (days < 0) return PlannedPeriod.overdue;
+    if (days == 0) return PlannedPeriod.today;
+    if (days == 1) return PlannedPeriod.tomorrow;
+    // Jusqu'au dimanche de la semaine en cours.
+    if (days <= DateTime.sunday - today.weekday) return PlannedPeriod.thisWeek;
+    return PlannedPeriod.later;
   }
 
   Future<TaskList> createList(String name) async {
@@ -123,6 +161,7 @@ class AppState extends ChangeNotifier {
     _lists[list.id] = list;
     await _db.saveList(list);
     selectedListId = list.id;
+    planned = false;
     notifyListeners();
     return list;
   }
@@ -196,14 +235,25 @@ class AppState extends ChangeNotifier {
   };
 
   Iterable<Item> get _visibleItems => _items.values.where(
-    (i) => !i.deleted && (selectedListId == null || i.listId == selectedListId),
+    (i) =>
+        !i.deleted &&
+        (planned
+            // Planifié : tâches datées ; les mémos de toutes les listes.
+            ? (!i.isTask || i.dueDate != null)
+            : (selectedListId == null || i.listId == selectedListId)),
   );
 
   /// Tâches non terminées de la liste affichée, dans l'ordre choisi.
   List<Item> get openTasks {
     final today = _clock();
     final result = _visibleItems.where((i) => i.isTask && !i.done).toList();
-    if (taskSort == TaskSort.priority) {
+    if (planned) {
+      // Par date, puis par priorité le même jour.
+      result.sort((a, b) {
+        final d = a.dueDate!.compareTo(b.dueDate!);
+        return d != 0 ? d : comparePriority(a, b, today);
+      });
+    } else if (taskSort == TaskSort.priority) {
       // Les tâches bloquées par une autre tâche non terminée passent après.
       final blocked = {for (final t in result) t.id: isBlocked(t)};
       result.sort((a, b) {
@@ -327,7 +377,12 @@ class AppState extends ChangeNotifier {
       completedTasks.where(matchesFilter).toList();
   List<Item> get shownMemos => memos.where(matchesFilter).toList();
 
-  Future<Item> addItem(ItemKind kind, String title, {String body = ''}) async {
+  Future<Item> addItem(
+    ItemKind kind,
+    String title, {
+    String body = '',
+    String? dueDate,
+  }) async {
     final now = _now();
     final item = Item(
       id: _uuid.v4(),
@@ -335,6 +390,7 @@ class AppState extends ChangeNotifier {
       listId: selectedListId,
       title: title.trim(),
       body: body,
+      dueDate: dueDate,
       createdAt: now,
       updatedAt: now,
       updatedBy: deviceId,
