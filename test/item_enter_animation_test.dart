@@ -12,7 +12,7 @@ void main() {
     await tester.enterText(field, 'Arroser les plantes');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 150));
     final tile = find.ancestor(
       of: find.text('Arroser les plantes'),
       matching: find.byType(ItemTile),
@@ -50,9 +50,15 @@ void main() {
       of: find.text('Lire'),
       matching: find.byType(ItemTile),
     );
+    // Pas de mouvement, mais la teinte d'accent s'efface quand même.
     expect(
       find.descendant(of: tile, matching: find.byType(SizeTransition)),
       findsNothing,
     );
+    expect(
+      find.descendant(of: tile, matching: find.byType(AnimatedBuilder)),
+      findsWidgets,
+    );
+    await tester.pumpAndSettle();
   });
 }

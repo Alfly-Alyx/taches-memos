@@ -75,58 +75,91 @@ class MobileLayout extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Builder(
-        builder: (context) => Scaffold(
-          appBar: AppBar(
-            title: Text(state.selectedListName),
-            actions: [
-              IconButton(
-                key: const ValueKey('filter-toggle'),
-                tooltip: tr('Filtrer'),
-                isSelected: state.filterOpen || state.filterActive,
-                icon: const Icon(Icons.search_rounded),
-                onPressed: () => state.setFilterOpen(
-                  !(state.filterOpen || state.filterActive),
+        builder: (context) => _SnackBarAboveAddBar(
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(state.selectedListName),
+              actions: [
+                IconButton(
+                  key: const ValueKey('filter-toggle'),
+                  tooltip: tr('Filtrer'),
+                  isSelected: state.filterOpen || state.filterActive,
+                  icon: const Icon(Icons.search_rounded),
+                  onPressed: () => state.setFilterOpen(
+                    !(state.filterOpen || state.filterActive),
+                  ),
                 ),
-              ),
-              const SortMenuButton(),
-              const SyncButton(),
-            ],
-            bottom: TabBar(
-              tabs: [
-                Tab(
-                  text: tr('Tâches ({length})', {
-                    'length': state.openTasks.length,
-                  }),
-                ),
-                Tab(
-                  text: tr('Mémos ({length})', {'length': state.memos.length}),
-                ),
+                const SortMenuButton(),
+                const SyncButton(),
               ],
-            ),
-          ),
-          // Bande de bord plus large que par défaut (20) : en navigation
-          // par gestes, Android garde le tout bord pour « Retour ».
-          drawerEdgeDragWidth: 40 + MediaQuery.paddingOf(context).left,
-          drawer: Drawer(
-            child: SafeArea(
-              child: ListSidebar(
-                onSelected: () => Navigator.of(context).maybePop(),
+              bottom: TabBar(
+                tabs: [
+                  Tab(
+                    text: tr('Tâches ({length})', {
+                      'length': state.openTasks.length,
+                    }),
+                  ),
+                  Tab(
+                    text: tr('Mémos ({length})', {
+                      'length': state.memos.length,
+                    }),
+                  ),
+                ],
               ),
             ),
-          ),
-          body: const SafeArea(
-            top: false,
-            child: _SwipeToMenu(
-              child: TabBarView(
-                children: [
-                  ItemColumn(kind: ItemKind.task),
-                  ItemColumn(kind: ItemKind.memo),
-                ],
+            // Bande de bord plus large que par défaut (20) : en navigation
+            // par gestes, Android garde le tout bord pour « Retour ».
+            drawerEdgeDragWidth: 40 + MediaQuery.paddingOf(context).left,
+            drawer: Drawer(
+              child: SafeArea(
+                child: ListSidebar(
+                  onSelected: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+            ),
+            body: const SafeArea(
+              top: false,
+              child: _SwipeToMenu(
+                child: TabBarView(
+                  children: [
+                    ItemColumn(kind: ItemKind.task),
+                    ItemColumn(kind: ItemKind.memo),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Messages en bas de l'écran (« Tâche supprimée / Annuler »…) posés
+/// au-dessus de la barre « Nouvelle tâche » au lieu de la recouvrir
+/// (capture d'Alyx, Pixel 8, 0.3.2).
+class _SnackBarAboveAddBar extends StatelessWidget {
+  const _SnackBarAboveAddBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: mobileAddBarHeight,
+      builder: (context, h, child) {
+        final theme = Theme.of(context);
+        return Theme(
+          data: theme.copyWith(
+            snackBarTheme: theme.snackBarTheme.copyWith(
+              behavior: SnackBarBehavior.floating,
+              insetPadding: EdgeInsets.fromLTRB(12, 0, 12, h + 8),
+            ),
+          ),
+          child: child!,
+        );
+      },
+      child: child,
     );
   }
 }

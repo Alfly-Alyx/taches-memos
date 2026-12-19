@@ -43,25 +43,33 @@ class _ItemTileState extends State<ItemTile>
   bool _hover = false;
 
   /// Animation d'arrivée : créée seulement pour un élément tout juste
-  /// ajouté, puis libérée (rien ne tourne ensuite).
+  /// ajouté, puis libérée (rien ne tourne ensuite). 0,9 s en tout : la
+  /// ligne glisse en place pendant 0,4 s, puis sa teinte d'accent
+  /// s'efface. La 0.3.2 (0,28 s, sans teinte) passait inaperçue sur le
+  /// Pixel 8.
   AnimationController? _enter;
+
+  /// Mouvement coupé (animations désactivées dans Android) : seule la
+  /// teinte s'efface, sans déplacement.
+  bool _noMotion = false;
+
+  static const _enterDuration = Duration(milliseconds: 900);
+  static const _motion = Interval(0, 0.45, curve: Curves.easeOutCubic);
+  static const _fade = Interval(0.35, 1, curve: Curves.easeIn);
 
   @override
   void initState() {
     super.initState();
     if (ItemTile._justAdded.remove(widget.item.id)) {
-      _enter =
-          AnimationController(
-            vsync: this,
-            duration: const Duration(milliseconds: 280),
-          )..addStatusListener((s) {
-            if (s == AnimationStatus.completed && mounted) {
-              setState(() {
-                _enter?.dispose();
-                _enter = null;
-              });
-            }
-          });
+      _enter = AnimationController(vsync: this, duration: _enterDuration)
+        ..addStatusListener((s) {
+          if (s == AnimationStatus.completed && mounted) {
+            setState(() {
+              _enter?.dispose();
+              _enter = null;
+            });
+          }
+        });
     }
   }
 
@@ -70,13 +78,8 @@ class _ItemTileState extends State<ItemTile>
     super.didChangeDependencies();
     final enter = _enter;
     if (enter == null || enter.isAnimating || enter.value > 0) return;
-    // Animations désactivées dans Android (accessibilité, économie
-    // d'énergie) : pas d'animation.
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
-      enter.value = 1;
-    } else {
-      enter.forward();
-    }
+    _noMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    enter.forward();
   }
 
   @override
@@ -89,8 +92,8 @@ class _ItemTileState extends State<ItemTile>
   /// temps, pour que les lignes voisines se décalent sans saut.
   Widget _animateIn(Widget child) {
     final enter = _enter;
-    if (enter == null) return child;
-    final curve = CurvedAnimation(parent: enter, curve: Curves.easeOutCubic);
+    if (enter == null || _noMotion) return child;
+    final curve = CurvedAnimation(parent: enter, curve: _motion);
     return SizeTransition(
       sizeFactor: curve,
       alignment: Alignment.topCenter,
@@ -98,12 +101,25 @@ class _ItemTileState extends State<ItemTile>
         opacity: curve,
         child: SlideTransition(
           position: Tween(
-            begin: const Offset(0, 0.6),
+            begin: const Offset(0, 1),
             end: Offset.zero,
           ).animate(curve),
           child: child,
         ),
       ),
+    );
+  }
+
+  /// Teinte d'accent qui s'efface sur la ligne qui vient d'arriver.
+  Widget _tinted(Color base, Widget Function(Color) build) {
+    final enter = _enter;
+    if (enter == null) return build(base);
+    final p = Palette.of(context);
+    final fade = CurvedAnimation(parent: enter, curve: _fade);
+    return AnimatedBuilder(
+      animation: fade,
+      builder: (context, _) =>
+          build(Color.lerp(p.accentSoft, base, fade.value) ?? base),
     );
   }
 
@@ -166,82 +182,90 @@ class _ItemTileState extends State<ItemTile>
         onExit: (_) => setState(() => _hover = false),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Material(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: selected
-                  ? BorderSide(color: p.accent, width: 1.5)
-                  : BorderSide.none,
-            ),
-            color: open || selected
+          child: _tinted(
+            open || selected
                 ? p.accentSoft
                 : _hover
                 ? p.tileHover
                 : p.tile,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              hoverColor: Colors.transparent,
-              onTap: () {
-                Focus.maybeOf(context)?.requestFocus();
-                if (!handleSelectionTap(context, item)) openItem(context, item);
-              },
-              // Appui long (téléphone) ou clic droit (PC) : menu rapide
-              // (échéance, importance, durée, liste, actions). Pendant une
-              // sélection multiple, l'appui long ajoute ou retire l'élément.
-              onLongPress: () {
-                if (selection != null && selection.active) {
-                  selection.toggle(item.id);
-                } else {
-                  showItemQuickMenu(context, item);
-                }
-              },
-              onSecondaryTapUp: (d) =>
-                  showItemQuickMenu(context, item, position: d.globalPosition),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (item.isTask)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: RoundCheck(
-                          value: item.done,
-                          onChanged: () => state.toggleDone(item),
+            (color) => Material(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: selected
+                    ? BorderSide(color: p.accent, width: 1.5)
+                    : BorderSide.none,
+              ),
+              color: color,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                hoverColor: Colors.transparent,
+                onTap: () {
+                  Focus.maybeOf(context)?.requestFocus();
+                  if (!handleSelectionTap(context, item)) {
+                    openItem(context, item);
+                  }
+                },
+                // Appui long (téléphone) ou clic droit (PC) : menu rapide
+                // (échéance, importance, durée, liste, actions). Pendant une
+                // sélection multiple, l'appui long ajoute ou retire l'élément.
+                onLongPress: () {
+                  if (selection != null && selection.active) {
+                    selection.toggle(item.id);
+                  } else {
+                    showItemQuickMenu(context, item);
+                  }
+                },
+                onSecondaryTapUp: (d) => showItemQuickMenu(
+                  context,
+                  item,
+                  position: d.globalPosition,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (item.isTask)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: RoundCheck(
+                            value: item.done,
+                            onChanged: () => state.toggleDone(item),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, left: 1),
+                          child: Icon(
+                            Icons.sticky_note_2_outlined,
+                            size: 18,
+                            color: p.faint,
+                          ),
                         ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2, left: 1),
-                        child: Icon(
-                          Icons.sticky_note_2_outlined,
-                          size: 18,
-                          color: p.faint,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            title,
+                            if (second != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: second,
+                              ),
+                          ],
                         ),
                       ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          title,
-                          if (second != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: second,
-                            ),
-                        ],
+                      SizedBox(
+                        height: 24,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 120),
+                          opacity: showActions ? 1 : 0,
+                          child: ItemActionsButton(item: item, compact: true),
+                        ),
                       ),
-                    ),
-                    SizedBox(
-                      height: 24,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 120),
-                        opacity: showActions ? 1 : 0,
-                        child: ItemActionsButton(item: item, compact: true),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
