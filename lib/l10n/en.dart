@@ -579,4 +579,8 @@ const Map<String, String> enStrings = {
   'Choisir une date…': 'Pick a date…',
   'Ouvrir': 'Open',
   'Sélectionner': 'Select',
+  'Planifié': 'Planned',
+  'En retard': 'Overdue',
+  'Cette semaine': 'This week',
+  'Plus tard': 'Later',
 };

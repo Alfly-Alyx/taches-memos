@@ -7,6 +7,10 @@ encore en développement. Gardez une copie de ce qui est important.
 
 ## Nouveautés de la 0.3.3
 
+- Vue « Planifié », comme dans Microsoft To Do (menu des listes) : les
+  tâches qui ont une échéance, toutes listes confondues, regroupées en
+  « En retard », « Aujourd'hui », « Demain », « Cette semaine » et
+  « Plus tard ». Une tâche ajoutée dans cette vue est pour aujourd'hui.
 - L'arrivée d'une tâche ou d'un mémo validé se voit mieux : la ligne
   glisse en place, puis sa teinte verte (ou bleue) s'efface, en moins
   d'une seconde. Si les animations sont désactivées dans Android, seule
@@ -300,6 +304,9 @@ Keep a copy of anything important.
 
 ## New in 0.3.3
 
+- "Planned" view, as in Microsoft To Do (list menu): tasks with a due
+  date, from all lists, grouped into "Overdue", "Today", "Tomorrow",
+  "This week" and "Later". A task added in this view is due today.
 - A confirmed task or note is easier to notice: its row slides into
   place, then its green (or blue) tint fades, in under a second. When
   animations are turned off in Android, only the tint fades, without

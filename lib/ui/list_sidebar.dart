@@ -107,9 +107,22 @@ class ListSidebar extends StatelessWidget {
                     icon: Icons.all_inbox_outlined,
                     label: tr('Toutes les listes'),
                     count: countFor(null),
-                    selected: state.selectedListId == null,
+                    selected: !state.planned && state.selectedListId == null,
                     subtle: kind != null,
                     onTap: () => select(null),
+                  ),
+                  // Comme « Planifié » dans Microsoft To Do (19/12/2026).
+                  SidebarItem(
+                    key: const ValueKey('nav-planned'),
+                    icon: Icons.event_note_outlined,
+                    label: tr('Planifié'),
+                    count: state.plannedCount,
+                    selected: state.planned,
+                    subtle: kind != null,
+                    onTap: () {
+                      state.selectPlanned();
+                      onSelected?.call();
+                    },
                   ),
                   for (final l in state.lists)
                     SidebarItem(
