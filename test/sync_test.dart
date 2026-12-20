@@ -260,6 +260,36 @@ void main() {
     expect(b.state.openTasks, isEmpty);
   });
 
+  test('élément écrit par une version plus récente : « mettez à jour », '
+      'réessayé, rien d\'autre bloqué', () async {
+    final backend = MemoryBackend();
+    final a = await Device.create(backend);
+    final b = await Device.create(backend);
+    await a.state.addItem(ItemKind.task, 'Nouvelle version');
+    await a.sync();
+    // Le journal de A reçoit une colonne que cette version ne connaît pas.
+    final path = SyncEngine.journalPath(a.state.deviceId, 1);
+    final payload = await a.engine.cipher.decryptJson(
+      backend.files[path]!,
+      path: path,
+    ) as Map<String, dynamic>;
+    final rows = (payload['records'] as Map)['items'] as List;
+    (rows.first as Map)['colonne_future'] = 'x';
+    backend.files[path] = await a.engine.cipher.encryptJson(
+      payload,
+      path: path,
+    );
+    await b.state.addItem(ItemKind.task, 'Locale');
+    final r = await b.sync();
+    expect(r.needsUpdate, isTrue);
+    expect(r.unreadable, [path]);
+    // Rien n'est appliqué à moitié ; l'envoi de B passe quand même.
+    expect(b.state.openTasks.map((t) => t.title), ['Locale']);
+    expect(r.sent, greaterThan(0));
+    // Réessayé à la synchro suivante.
+    expect((await b.sync()).needsUpdate, isTrue);
+  });
+
   test('chiffrement : clé dérivée stable, chemin authentifié', () async {
     final params = fast();
     final c1 = await SpaceCipher.derive(pass, params);

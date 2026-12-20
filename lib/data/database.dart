@@ -350,6 +350,9 @@ class AppDatabase {
   /// Renvoie `true` si l'enregistrement a été appliqué.
   Future<bool> mergeRemote(String table, Map<String, Object?> row) async {
     if (!syncedTables.contains(table)) return false;
+    final known = await _columns(table);
+    final unknown = row.keys.where((k) => !known.contains(k)).toList();
+    if (unknown.isNotEmpty) throw NewerVersionException(table, unknown);
     final id = row['id'] as String;
     final local = await _db.query(
       table,
@@ -433,5 +436,26 @@ class AppDatabase {
     return changed;
   }
 
+  /// Colonnes de chaque table, lues une fois.
+  final _columnCache = <String, Set<String>>{};
+
+  Future<Set<String>> _columns(String table) async => _columnCache[table] ??= {
+    for (final r in await _db.rawQuery('PRAGMA table_info($table)'))
+      r['name'] as String,
+  };
+
   Future<void> close() => _db.close();
+}
+
+/// Un enregistrement reçu contient des colonnes que cette version ne
+/// connaît pas : il vient d'un appareil qui a une version plus récente de
+/// l'appli. Il n'est pas appliqué (rien n'est perdu ni tronqué) ; le
+/// fichier est réessayé après la mise à jour.
+class NewerVersionException implements Exception {
+  NewerVersionException(this.table, this.columns);
+  final String table;
+  final List<String> columns;
+
+  @override
+  String toString() => 'NewerVersionException($table: ${columns.join(', ')})';
 }
