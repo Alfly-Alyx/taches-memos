@@ -726,18 +726,23 @@ class _FilterBarState extends State<FilterBar> {
     final p = Palette.of(context);
     final theme = Theme.of(context);
     if (_text.text != state.filterText) _text.text = state.filterText;
-    final field = SizedBox(
-      height: 34,
+    // Sur PC (large), barre plus haute, à l'échelle du reste de la fenêtre.
+    Widget field(bool large) => SizedBox(
+      height: large ? 42 : 34,
       child: TextField(
         key: const ValueKey('filter-text'),
         controller: _text,
         onChanged: state.setFilterText,
-        style: theme.textTheme.bodyMedium,
+        style: large ? theme.textTheme.bodyLarge : theme.textTheme.bodyMedium,
         decoration: InputDecoration(
           isDense: true,
           hintText: tr('Filtrer par mot-clé'),
-          prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.muted),
-          prefixIconConstraints: const BoxConstraints(minWidth: 34),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: large ? 20 : 18,
+            color: p.muted,
+          ),
+          prefixIconConstraints: BoxConstraints(minWidth: large ? 40 : 34),
           suffixIcon: state.filterText.isEmpty
               ? null
               : IconButton(
@@ -746,7 +751,7 @@ class _FilterBarState extends State<FilterBar> {
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () => state.setFilterText(''),
                 ),
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          contentPadding: EdgeInsets.symmetric(vertical: large ? 11 : 8),
           filled: true,
           fillColor: p.hover,
           border: OutlineInputBorder(
@@ -760,7 +765,7 @@ class _FilterBarState extends State<FilterBar> {
         ),
       ),
     );
-    final chips = <Widget>[
+    List<Widget> chips(bool large) => [
       if (widget.kind == ItemKind.task)
         for (final level in const [
           Importance.high,
@@ -770,6 +775,7 @@ class _FilterBarState extends State<FilterBar> {
         ])
           _LevelChip(
             level: level,
+            large: large,
             selected: state.filterImportance.contains(level),
             onTap: () => state.toggleFilterImportance(level),
           ),
@@ -787,25 +793,29 @@ class _FilterBarState extends State<FilterBar> {
       builder: (context, c) {
         final wide = c.maxWidth >= 620;
         if (wide) {
+          // Grande taille quand la place le permet (PC, fenêtre normale).
+          final large = c.maxWidth >= 760;
           return Row(
             children: [
-              Expanded(child: field),
+              Expanded(child: field(large)),
               const SizedBox(width: 10),
-              ...chips.expand((w) => [w, const SizedBox(width: 6)]),
+              ...chips(large)
+                  .expand((w) => [w, SizedBox(width: large ? 8 : 6)]),
             ],
           );
         }
+        final small = chips(false);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            field,
-            if (chips.isNotEmpty) ...[
+            field(false),
+            if (small.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: chips,
+                children: small,
               ),
             ],
           ],
@@ -820,9 +830,11 @@ class _LevelChip extends StatelessWidget {
     required this.level,
     required this.selected,
     required this.onTap,
+    this.large = false,
   });
 
   final Importance level;
+  final bool large;
   final bool selected;
   final VoidCallback onTap;
 
@@ -839,14 +851,16 @@ class _LevelChip extends StatelessWidget {
         key: ValueKey('filter-${level.name}'),
         color: selected ? p.accentSoft : Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(large ? 21 : 16),
           side: BorderSide(color: selected ? p.accent : p.line),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(large ? 21 : 16),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: large
+                ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
+                : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -856,16 +870,20 @@ class _LevelChip extends StatelessWidget {
                       : level == Importance.none
                       ? Icons.remove_rounded
                       : Icons.outlined_flag_rounded,
-                  size: 14,
+                  size: large ? 16 : 14,
                   color: selected ? p.accent : p.muted,
                 ),
-                const SizedBox(width: 4),
+                SizedBox(width: large ? 6 : 4),
                 Text(
                   label,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: selected ? p.accent : p.text,
-                    fontWeight: selected ? FontWeight.w600 : null,
-                  ),
+                  style:
+                      (large
+                              ? theme.textTheme.bodyMedium
+                              : theme.textTheme.bodySmall)
+                          ?.copyWith(
+                            color: selected ? p.accent : p.text,
+                            fontWeight: selected ? FontWeight.w600 : null,
+                          ),
                 ),
               ],
             ),

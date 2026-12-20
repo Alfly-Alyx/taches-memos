@@ -61,7 +61,7 @@ void main() {
 
     // Deuxième appareil de Léa : il retrouve ses données, pas celles de Paul.
     final (lea2, lea2Sync) = await newApp();
-    expect(await lea2Sync.connect(as('léa'), const AccountSecrets()), isFalse);
+    expect(await lea2Sync.connect(as('LÉA'), const AccountSecrets()), isFalse);
     expect(lea2.openTasks.map((t) => t.title), ['Tâche de Léa']);
     await paulSync.syncNow();
     expect(paul.openTasks.map((t) => t.title), ['Tâche de Paul']);

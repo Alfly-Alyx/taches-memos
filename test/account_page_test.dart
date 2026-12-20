@@ -30,15 +30,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Serveur'), findsOneWidget); // SFTP par défaut
 
-    // Garde-fou : un dossier public est refusé.
-    await tester.enterText(find.byKey(const ValueKey('remoteDir')), 'www/x');
+    // Dossier sur le serveur : affiché, non modifiable.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('remoteDir')),
+        matching: find.byType(EditableText),
+      ),
+      findsNothing,
+    );
+    expect(find.text('taches-memos'), findsOneWidget);
+    // Adresse collée depuis le navigateur : nettoyée à la validation.
+    await tester.enterText(
+      find.byKey(const ValueKey('host')),
+      'https://net2ftp.cluster010.hosting.ovh.net:22/',
+    );
     await tester.enterText(find.byKey(const ValueKey('pseudo')), '  ');
     await tester.tap(find.text('Connecter'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Ce dossier est public : choisissez-en un autre'),
-      findsOneWidget,
-    );
+    expect(find.text('ftp.cluster010.hosting.ovh.net'), findsOneWidget);
     expect(find.text('Champ obligatoire'), findsWidgets); // pseudo vide
     expect(find.textContaining('Phrase secrète'), findsNothing);
 

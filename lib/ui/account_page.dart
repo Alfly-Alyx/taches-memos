@@ -197,7 +197,6 @@ class _ConnectFormState extends State<_ConnectForm> {
   final _password = TextEditingController();
   final _privateKey = TextEditingController();
   final _keyPassphrase = TextEditingController();
-  final _remoteDir = TextEditingController(text: 'taches-memos');
   final _localDir = TextEditingController();
   final _serverUrl = TextEditingController();
   final _pseudo = TextEditingController();
@@ -224,7 +223,6 @@ class _ConnectFormState extends State<_ConnectForm> {
       _password,
       _privateKey,
       _keyPassphrase,
-      _remoteDir,
       _localDir,
       _serverUrl,
       _pseudo,
@@ -269,6 +267,11 @@ class _ConnectFormState extends State<_ConnectForm> {
   bool get _signedIn => _refreshToken != null && _tokenFor == _type;
 
   Future<void> _submit() async {
+    // Adresse collée avec « https:// », un port ou un chemin : nettoyée.
+    if (_type == ConnectorType.sftp || _type == ConnectorType.ftps) {
+      final clean = cleanServerHost(_host.text);
+      if (clean != _host.text.trim()) _host.text = clean;
+    }
     if (!_form.currentState!.validate()) return;
     if (_type.usesOAuth && !_signedIn) {
       setState(
@@ -290,7 +293,7 @@ class _ConnectFormState extends State<_ConnectForm> {
           port: int.parse(_port.text.trim()),
           username: _user.text.trim(),
           auth: _auth,
-          remoteDir: _remoteDir.text.trim(),
+          remoteDir: AccountConfig.appFolder,
           localDir: _localDir.text.trim(),
           serverUrl: _serverUrl.text.trim(),
           pseudo: _pseudo.text.trim(),
@@ -420,7 +423,7 @@ class _ConnectFormState extends State<_ConnectForm> {
             decoration: InputDecoration(
               labelText: tr('Pseudo'),
               helperText: tr(
-                'Plusieurs personnes (une famille) peuvent partager le même serveur : chacune a ses propres tâches et mémos, rangés sous son pseudo.',
+                'Plusieurs personnes (une famille) peuvent partager le même serveur : chacune a ses propres tâches et mémos, rangés sous son pseudo. Majuscules et accents ne comptent pas : « Alyx » et « alyx » sont le même pseudo.',
               ),
               helperMaxLines: 3,
               border: OutlineInputBorder(),
@@ -518,7 +521,12 @@ class _ConnectFormState extends State<_ConnectForm> {
   }
 
   List<Widget> _sftpFields() => [
-    _hostPortRow('ftp.cluster0XX.hosting.ovh.net'),
+    _hostPortRow(
+      'ftp.cluster0XX.hosting.ovh.net',
+      helper: tr(
+        'Le nom du serveur seul, sans « https:// » ni « / ». Chez OVH : ftp.clusterXXX.hosting.ovh.net (XXX = votre numéro de cluster, dans l\'espace client › Hébergement › FTP-SSH). Pas l\'adresse net2ftp, qui est une page web.',
+      ),
+    ),
     const SizedBox(height: 12),
     _userField(),
     const SizedBox(height: 12),
@@ -575,7 +583,7 @@ class _ConnectFormState extends State<_ConnectForm> {
     _serverDirField(),
   ];
 
-  Widget _hostPortRow(String hint) => Row(
+  Widget _hostPortRow(String hint, {String? helper}) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(
@@ -586,9 +594,16 @@ class _ConnectFormState extends State<_ConnectForm> {
           decoration: InputDecoration(
             labelText: tr('Serveur'),
             hintText: hint,
+            helperText: helper,
+            helperMaxLines: 4,
             border: OutlineInputBorder(),
           ),
           keyboardType: TextInputType.url,
+          onEditingComplete: () {
+            final clean = cleanServerHost(_host.text);
+            if (clean != _host.text) _host.text = clean;
+            FocusScope.of(context).nextFocus();
+          },
           validator: _required,
         ),
       ),
@@ -620,26 +635,20 @@ class _ConnectFormState extends State<_ConnectForm> {
     validator: _required,
   );
 
-  Widget _serverDirField() => TextFormField(
+  /// Dossier de l'appli sur le serveur : toujours le même, non modifiable,
+  /// pour que tous les appareils se retrouvent sans réglage.
+  Widget _serverDirField() => InputDecorator(
     key: const ValueKey('remoteDir'),
-    controller: _remoteDir,
     decoration: InputDecoration(
       labelText: tr('Dossier sur le serveur'),
       helperText: tr(
-        'Hors du dossier public « www », pour qu\'il ne soit pas accessible depuis Internet.',
+        'Toujours le même, créé automatiquement à la racine de votre espace (hors du dossier public « www »).',
       ),
       helperMaxLines: 2,
-      border: OutlineInputBorder(),
+      border: const OutlineInputBorder(),
+      enabled: false,
     ),
-    validator: (v) {
-      final t = v?.trim() ?? '';
-      if (t.isEmpty) return tr('Champ obligatoire');
-      final first = t.replaceFirst(RegExp(r'^/+'), '').split('/').first;
-      if (first == 'www' || first == 'public_html') {
-        return tr('Ce dossier est public : choisissez-en un autre');
-      }
-      return null;
-    },
+    child: const Text(AccountConfig.appFolder),
   );
 
   List<Widget> _ftpsFields() => [
@@ -722,19 +731,7 @@ class _ConnectFormState extends State<_ConnectForm> {
       validator: _required,
     ),
     const SizedBox(height: 12),
-    TextFormField(
-      key: const ValueKey('remoteDir'),
-      controller: _remoteDir,
-      decoration: InputDecoration(
-        labelText: tr('Dossier sur le serveur'),
-        helperText: tr(
-          'Relatif à l\'adresse WebDAV ; créé s\'il n\'existe pas.',
-        ),
-        helperMaxLines: 2,
-        border: OutlineInputBorder(),
-      ),
-      validator: _required,
-    ),
+    _serverDirField(),
   ];
 
   List<Widget> _localFields() => [
@@ -792,15 +789,7 @@ class _ConnectFormState extends State<_ConnectForm> {
       validator: _required,
     ),
     const SizedBox(height: 12),
-    TextFormField(
-      key: const ValueKey('remoteDir'),
-      controller: _remoteDir,
-      decoration: InputDecoration(
-        labelText: tr('Dossier dans Nextcloud'),
-        border: OutlineInputBorder(),
-      ),
-      validator: _required,
-    ),
+    _serverDirField(),
   ];
 
   List<Widget> _oauthFields(ThemeData theme) {
@@ -842,17 +831,7 @@ class _ConnectFormState extends State<_ConnectForm> {
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
-      TextFormField(
-        key: const ValueKey('remoteDir'),
-        controller: _remoteDir,
-        decoration: InputDecoration(
-          labelText: isMs
-              ? tr('Dossier dans OneDrive')
-              : tr('Dossier dans Google Drive'),
-          border: const OutlineInputBorder(),
-        ),
-        validator: _required,
-      ),
+      _serverDirField(),
     ];
   }
 }
