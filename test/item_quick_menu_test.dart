@@ -8,37 +8,67 @@ import 'widget_test.dart' show pumpApp, addVia;
 
 void main() {
   bottomSafeArea();
-  testWidgets('téléphone : appui long sur une tâche = menu rapide', (
-    tester,
-  ) async {
+  testWidgets('téléphone : appui long = sélection multiple ; « Modifier » '
+      'ouvre le menu rapide', (tester) async {
     final state = await pumpApp(tester, const Size(400, 800));
     await addVia(tester, ItemKind.task, 'Appeler le garage');
+    await addVia(tester, ItemKind.task, 'Payer la cantine');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
 
+    // Appui long : sélection, pas de menu.
     await tester.longPress(find.text('Appeler le garage'));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('1 sélectionné'), findsOneWidget);
+    // Un simple appui ajoute la suivante.
+    await tester.tap(find.text('Payer la cantine'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 sélectionnés'), findsOneWidget);
+    expect(find.byKey(const ValueKey('selection-edit')), findsNothing);
+    await tester.tap(find.text('Payer la cantine'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 sélectionné'), findsOneWidget);
 
+    // Un seul élément choisi : « Modifier » ouvre le menu rapide.
+    await tester.tap(find.byKey(const ValueKey('selection-edit')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
     await tester.tap(find.text('Haute'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Demain'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('30\u00a0min'));
     await tester.pumpAndSettle();
-    final task = state.openTasks.single;
+    final task = state.openTasks.firstWhere(
+      (t) => t.title == 'Appeler le garage',
+    );
     expect(task.importance, Importance.high);
     final now = DateTime.now();
     expect(task.dueDate, toIsoDate(DateTime(now.year, now.month, now.day + 1)));
     expect(task.estimateMinutes, 30);
     // Le panneau reste ouvert pour enchaîner les réglages.
     expect(find.byType(BottomSheet), findsOneWidget);
+  });
 
-    // « Sélectionner » commence la sélection multiple (ancien appui long).
-    await tester.tap(find.text('Sélectionner'));
+  testWidgets('PC : appui long à la souris = sélection multiple', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await addVia(tester, ItemKind.task, 'Un');
+    await addVia(tester, ItemKind.task, 'Deux');
+    await tester.longPress(
+      find.text('Un').first,
+      kind: PointerDeviceKind.mouse,
+    );
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('1 sélectionné'), findsOneWidget);
+    await tester.longPress(
+      find.text('Deux').first,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 sélectionnés'), findsOneWidget);
   });
 
   testWidgets('PC : clic droit sur une tâche = menu rapide', (tester) async {
@@ -77,7 +107,12 @@ void bottomSafeArea() {
     await tester.pumpAndSettle();
     await tester.longPress(find.text('Payer la cantine'));
     await tester.pumpAndSettle();
-    final delete = find.text('Supprimer');
+    await tester.tap(find.byKey(const ValueKey('selection-edit')));
+    await tester.pumpAndSettle();
+    final delete = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Supprimer'),
+    );
     await tester.scrollUntilVisible(
       delete,
       100,

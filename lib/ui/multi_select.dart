@@ -5,13 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../model/models.dart';
 import 'app_scope.dart';
 import 'item_actions.dart';
+import 'item_quick_menu.dart';
 import 'theme.dart';
 
 /// Sélection de plusieurs tâches ou mémos dans une liste, comme dans
 /// l'Explorateur Windows : Ctrl+clic ajoute ou retire un élément, Maj+clic
 /// sélectionne une plage, Ctrl+A sélectionne tout, Échap annule, Suppr
-/// supprime. Sur téléphone : appui long puis « Sélectionner » pour commencer,
-/// puis simple appui (ou appui long).
+/// supprime. Appui long (téléphone et PC) pour commencer, puis simple appui
+/// (téléphone) ou appui long. Un seul élément choisi : « Modifier » ouvre
+/// son menu rapide.
 class MultiSelection extends ChangeNotifier {
   final Set<String> _ids = {};
   String? _anchor;
@@ -255,6 +257,17 @@ class SelectionBar extends StatelessWidget {
             onPressed: n == sel.order.length ? null : sel.selectAll,
             child: Text(tr('Tout sélectionner')),
           ),
+          if (n == 1 && items.length == 1)
+            TextButton.icon(
+              key: const ValueKey('selection-edit'),
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: Text(tr('Modifier')),
+              onPressed: () {
+                final item = items.single;
+                sel.clear();
+                showItemQuickMenu(context, item);
+              },
+            ),
           if (isTask)
             TextButton.icon(
               icon: Icon(

@@ -9,7 +9,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
 
 > **Préversion.** Il n'y a pas encore de version 1.0 : toutes les versions
 > publiées sont des versions de test (suffixe `-test`, dernière en date
-> [v0.3.4-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
+> [v0.3.5-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
 > L'application fonctionne, mais elle est encore en développement : le
 > format de synchronisation peut changer d'une version à l'autre, et les
 > connecteurs Google Drive et OneDrive sont en statut « test ». Gardez une
@@ -44,11 +44,12 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
 - Tri des tâches par **priorité** (importance et proximité de l'échéance) ou
   par ordre de création.
 - **Sélection multiple** comme dans l'Explorateur Windows : Ctrl+clic,
-  Maj+clic (plage), Ctrl+A, Échap, Suppr ; sur téléphone, appui long puis
-  « Sélectionner », puis appuis simples. Actions groupées : terminer,
-  importance, déplacer, supprimer.
-- **Menu rapide** : appui long (téléphone) ou clic droit (PC) sur une tâche
-  pour changer échéance, importance, durée et liste sans ouvrir la fiche.
+  Maj+clic (plage), Ctrl+A, Échap, Suppr ; appui long (téléphone et PC)
+  pour commencer, puis appuis simples sur téléphone. Actions groupées :
+  terminer, importance, déplacer, supprimer.
+- **Menu rapide** : clic droit (PC), ou « Modifier » dans la barre de
+  sélection quand un seul élément est choisi, pour changer échéance,
+  importance, durée et liste sans ouvrir la fiche.
 - **Suppression annulable** : « Annuler » pendant 8 secondes.
 - **Liens** plusieurs-à-plusieurs entre tâches et mémos.
   - Menu ⋮ : « Transformer en tâche / mémo » (l'élément change de nature) ou

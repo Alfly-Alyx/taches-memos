@@ -297,8 +297,6 @@ class _QuickMenuBody extends StatelessWidget {
             const _ToggleDone(),
           ),
         action(Icons.open_in_new_rounded, tr('Ouvrir'), const _Open()),
-        if (canSelect)
-          action(Icons.check_box_outlined, tr('Sélectionner'), const _Select()),
         for (final a in actionsFor(item))
           action(
             actionIcon(a),
