@@ -9,6 +9,19 @@ control (SFTP first).
 
 The app follows the system language: **French or English**.
 
+> **Pre-release.** There is no 1.0 yet: every published version is a test
+> version (`-test` suffix, latest
+> [v0.3.3-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
+> app works but is still under development: the sync format may change
+> from one version to the next, and the Google Drive and OneDrive
+> connectors are in "testing" status. Keep a copy of anything important.
+
+> Status: steps 1 to 6 done (base, encrypted SFTP sync, import, built-in
+> AI on PC and Android, FTPS, WebDAV, Nextcloud, Google Drive and OneDrive
+> connectors), with energy saving. The built-in AI has been measured on a
+> Pixel 8 (quality, speed, battery) and on a PC: see
+> [Measurements](#measurements).
+
 | Phone | Detail and AI | Account | PC |
 |---|---|---|---|
 | ![Phone](docs/captures/mobile.png) | ![Detail](docs/captures/detail.png) | ![Account](docs/captures/compte.png) | ![PC](docs/captures/pc.png) |
@@ -19,12 +32,15 @@ The app follows the system language: **French or English**.
   (lightly tinted background, rounded corners).
 - **Phone**: two tabs at the top, "Tasks" and "Memos". Switch by tapping a
   tab or swiping.
-- **PC**: three areas: navigation pane, list in the middle, detail pane on
-  the right (Ctrl+1: tasks, Ctrl+2: memos, Esc: close the detail). Inter
+- **PC**: three areas: navigation pane, list in the middle (tasks or memos,
+  never side by side), detail pane on the right (Ctrl+1: tasks, Ctrl+2:
+  memos, Esc: close the detail). Inter
   font, warm grays, green accent (or blue, in Settings › Appearance), light
   and dark themes. All settings are in "Settings".
 - Task: due date, importance (none, low, normal, high), estimated duration,
   note, checkbox, steps (subtasks), "Completed" section.
+- **"Planned"** view (list menu): tasks with a due date, across all lists,
+  grouped into "Overdue", "Today", "Tomorrow", "This week" and "Later".
 - Tasks sorted by **priority** (importance, due date, dependencies) or by
   creation order.
 - **Multiple selection** like Windows Explorer: Ctrl+click, Shift+click
@@ -45,10 +61,13 @@ The app follows the system language: **French or English**.
 - **Encrypted sync** between PC and phone through remote storage: SFTP
   (for example an OVH hosting), Nextcloud, Google Drive or OneDrive.
 - **Import** (Settings › Import):
-  - **"Import from Microsoft To Do"**: signs in to the Microsoft account
-    (read only); lists, due dates, steps, notes and completed tasks are
-    imported as they are;
-  - pasted text (notes, email, copy of the To Do window) or PDF. A copy of
+  - **"Import from Microsoft To Do"**: in To Do, "Print list" to a PDF
+    printer, then open that PDF in the app (several lists at once if you
+    like). Signing in directly to the Microsoft account only exists in a
+    build made with an app ID (see [Sync](#sync)), which published
+    versions do not have;
+  - pasted text (notes, email, copy of the To Do window) or files (PDF,
+    Word, LibreOffice, text, web page, CSV table, calendar). A copy of
     the To Do window is recognized (view names ignored, checkbox copied as
     "K" removed, lists kept). Otherwise the text is analyzed by rules
     (bullets, checkboxes, section titles, French dates, "urgent", "30 min")
@@ -66,12 +85,14 @@ Nothing to install, no data sent online. Without a model, the app works
 with simple rules.
 
 - **Automatic prioritization**: for each open task, the AI fills in the
-  empty due date (only when the text gives one), importance and duration;
-  the "Priority" sort follows. What the user filled in is never replaced.
-  Dependencies stay a suggestion to accept.
+  empty due date (taken from the text when it gives one, otherwise
+  estimated from the kind of task, never in the past, at most 90 days
+  ahead), importance and duration; the "Priority" sort follows. What the
+  user filled in is never replaced. The AI also sets the dependencies it
+  finds.
 - **On-demand suggestions** for a task ("Suggest"), with a short reason.
-- **⋮ menu**: "Rephrase", "Suggest steps", "Merge with…". A window shows
-  the proposal before any change.
+- **⋮ menu**: "Rephrase", "Suggest steps", "Split into several tasks",
+  "Merge with…". A window shows the proposal before any change.
 - **Import**: "Analyze with AI", reading the text in parts of at most 15
   lines (progress shown, "Stop" button), so that no task is lost in a long
   list.
@@ -91,12 +112,33 @@ computation), one request at a time, 4096-token context. The model is
 loaded on demand and unloaded after 2 minutes idle on battery (15 when
 plugged in).
 
-**Phone**: 64-bit (arm64); 6 GB of memory minimum, 8 GB recommended.
+**Phone**: 64-bit (arm64), ARMv8.2 processor (dotprod and fp16
+instructions); 6 GB of memory minimum, 8 GB recommended. Otherwise the AI
+is shown as unavailable with the reason; tasks and memos still work.
+
+### Measurements
+
+Measured with the Qwen3.5 4B model on real devices:
+
+- **Quality** (`test_mesures/banc_qualite.dart`, 54 French tasks:
+  suggestions, realistic tasks and control cases added before any tuning):
+  99 to 100% of answers judged correct on a Pixel 8 (versions 0.2.10 and
+  0.2.11, December 2026).
+- **Speed on Pixel 8**: about 25 to 30 seconds per analyzed task, 5 to 6.5
+  tokens per second, screen on or off; model loading 6 to 9 seconds.
+- **Battery on Pixel 8**: about 0.2% of battery per analyzed task (version
+  0.2.12); no drain found outside computations. The app on screen without
+  computation draws about 57 mA.
+- **PC** (Dell Latitude E5490, CPU only): 4.8 tokens per second, at most
+  4.6 GB of memory, a suggestion in about 20 seconds (measured on
+  5 December 2026, with an older prompt than the current one). The quality
+  benchmark of the time (20 cases) gave 85% there.
 
 ## Energy
 
 - Automatic sync runs only in the foreground. When the app goes to the
   background, it sends its last changes, then stops.
+- Sync also runs at startup and about 10 seconds after a change.
 - The interval adapts: 5 minutes after a change, then 10, 20 and 30 minutes
   while nothing changes (10 to 60 minutes on low battery).
 - Background AI work (automatic prioritization) runs while charging, or
@@ -128,6 +170,10 @@ from someone who has that access.
 | FTPS | server, port (21 explicit, 990 implicit), user, password, folder | available |
 | Nextcloud | address, user, **app password**, folder | available |
 | WebDAV | full WebDAV address, user, password, folder | available |
+| Google Drive | "Sign in to Google" button, folder | testing |
+| OneDrive | "Sign in to Microsoft" button, folder | testing |
+
+Data is always encrypted on the device before sending.
 
 FTPS encrypts commands and data (passive mode). The app cannot resume the TLS
 session on transfers: servers that require it (vsftpd `require_ssl_reuse=YES`,
@@ -137,15 +183,13 @@ server (NAS, host, Apache, nginx…) using its full WebDAV address; prefer
 `https`. For a self-signed certificate (FTPS, WebDAV, Nextcloud), the app
 shows its SHA-256 fingerprint and asks whether to trust it; a different
 certificate is refused afterwards.
-| Google Drive | "Sign in to Google" button, folder | testing |
-| OneDrive | "Sign in to Microsoft" button, folder | testing |
 
 Google Drive, OneDrive and the Microsoft To Do import need an **app ID**,
 created once by the maintainer (step by step:
 [docs/IDENTIFIANTS-APPLICATION.md](docs/IDENTIFIANTS-APPLICATION.md)) and
 passed at build time (`--dart-define=ONEDRIVE_CLIENT_ID=…`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; GitHub secrets of the same
-names). Without it, these buttons are grayed out.
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). Without it, these buttons are
+grayed out. Published versions do not have one for now.
 
 ## Usage log
 
@@ -168,8 +212,11 @@ It starts over with each new version; past 50 MB, the oldest half is removed.
 
 ## Install and updates
 
-Each push to `main` builds the app with GitHub Actions. A `vX.Y.Z` (or
-`vX.Y.Z-test`) tag creates a GitHub *Release* with the Windows installer,
+Test versions are in the repository
+[Releases](https://github.com/Alfly-Alyx/taches-memos/releases). They are
+built by the maintainer. The repository contains a GitHub Actions workflow
+(`.github/workflows/build.yml`), not enabled on this repository for now.
+With it, a `vX.Y.Z` (or `vX.Y.Z-test`) tag creates a GitHub *Release* with the Windows installer,
 the zip, the Android APK and `SHA256SUMS.txt`.
 
 - **Windows**: the installer installs the app **for all users in Program
