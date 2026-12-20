@@ -7,10 +7,19 @@ simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA intégrée*
 (aucune donnée envoyée à un service d'IA en ligne, aucun logiciel
 externe) et une synchronisation par fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
+> **Préversion.** Il n'y a pas encore de version 1.0 : toutes les versions
+> publiées sont des versions de test (suffixe `-test`, dernière en date
+> [v0.3.3-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
+> L'application fonctionne, mais elle est encore en développement : le
+> format de synchronisation peut changer d'une version à l'autre, et les
+> connecteurs Google Drive et OneDrive sont en statut « test ». Gardez une
+> copie de ce qui est important.
+
 > État : étapes 1 à 6 terminées (base, synchronisation SFTP chiffrée,
-> import, IA intégrée sur PC et Android, connecteurs Nextcloud, Google
-> Drive et OneDrive), avec économie d'énergie. Compilé et lancé sur un PC
-> Windows ; IA intégrée pas encore mesurée sur un vrai appareil. Voir la
+> import, IA intégrée sur PC et Android, connecteurs FTPS, WebDAV,
+> Nextcloud, Google Drive et OneDrive), avec économie d'énergie. L'IA
+> intégrée a été mesurée sur un Pixel 8 (qualité, vitesse, batterie) et sur
+> PC : voir [Mesures](#mesures). Voir aussi la
 > [feuille de route](docs/ARCHITECTURE.md#feuille-de-route).
 
 | Téléphone | Détail et IA | Compte | PC |
@@ -24,11 +33,14 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   élément est une **carte** (fond légèrement teinté, coins arrondis).
 - **Téléphone** : deux onglets en haut, « Tâches » et « Mémos ». On passe de
   l'un à l'autre en touchant l'onglet ou en glissant le doigt.
-- **PC** : listes à gauche, tâches au centre, mémos à droite. La colonne des
-  mémos peut être masquée.
+- **PC** : trois zones (volet de navigation, liste, détail). La liste montre
+  les tâches ou les mémos, jamais les deux côte à côte.
 - Interface **sans couleurs** : la priorité se lit par l'ordre et par du texte.
 - Tâche : échéance, importance (aucune, basse, normale, haute), durée estimée,
   note, case à cocher, section « Terminées ».
+- Vue **« Planifié »** (menu des listes) : les tâches qui ont une
+  échéance, toutes listes confondues, regroupées en « En retard »,
+  « Aujourd'hui », « Demain », « Cette semaine » et « Plus tard ».
 - Tri des tâches par **priorité** (importance et proximité de l'échéance) ou
   par ordre de création.
 - **Sélection multiple** comme dans l'Explorateur Windows : Ctrl+clic,
@@ -55,10 +67,14 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   sombre. Sur téléphone, onglets Tâches / Mémos. Tous les réglages sont
   dans « Paramètres ».
 - **Import** (Paramètres › Importer) :
-  - **« Importer depuis Microsoft To Do »** : connexion au compte Microsoft
-    (lecture seule), listes, échéances, étapes, notes et tâches terminées
-    repris tels quels ;
-  - texte collé (notes, e-mail, copie de la fenêtre To Do) ou PDF. Une copie
+  - **« Importer depuis Microsoft To Do »** : dans To Do, « Imprimer la
+    liste » vers une imprimante PDF, puis ouvrir ce PDF dans l'appli
+    (plusieurs listes à la fois possibles). La connexion directe au compte
+    Microsoft n'existe que dans une version compilée avec un identifiant
+    d'application (voir [Autres stockages](#autres-stockages)), ce qui
+    n'est pas le cas des versions publiées ;
+  - texte collé (notes, e-mail, copie de la fenêtre To Do) ou fichiers
+    (PDF, Word, LibreOffice, texte, page web, tableau CSV, calendrier). Une copie
     de To Do est reconnue (noms de vues ignorés, case à cocher copiée comme
     « K » retirée, listes gardées). Sinon, l'analyse se fait par règles :
   puces et cases à cocher, titres de sections devenus listes, dates en
@@ -88,7 +104,8 @@ Aucun logiciel externe à installer, aucune donnée envoyée en ligne. Sans
 modèle, l'application fonctionne avec des règles simples.
 
 - **Priorisation automatique** : pour chaque tâche ouverte, l'IA remplit
-  elle-même l'échéance (seulement si le texte en donne une), l'importance
+  elle-même l'échéance (tirée du texte s'il en donne une, sinon estimée
+  selon le genre de tâche, jamais passée, à 90 jours au plus), l'importance
   et la durée laissées vides ; le tri « Priorité » en découle. Ce que
   l'utilisateur a rempli n'est jamais remplacé. L'IA pose aussi elle-même
   les dépendances qu'elle trouve.
@@ -96,7 +113,8 @@ modèle, l'application fonctionne avec des règles simples.
   importance, durée estimée et dépendances, avec une courte justification,
   à appliquer une à une ou en entier.
 - **Menu ⋮** : « Reformuler », « Proposer des étapes » (ajoutées aux
-  étapes de la tâche), « Fusionner avec… » (l'autre élément
+  étapes de la tâche), « Scinder en plusieurs tâches » (de vraies
+  tâches séparées), « Fusionner avec… » (l'autre élément
   est supprimé, ses liens et dépendances sont repris). Une fenêtre montre
   la proposition avant toute modification.
 - **Import** : bouton « Analyser avec l'IA » en plus de l'analyse par règles.
@@ -134,9 +152,30 @@ contexte de 4096 jetons (les longs textes importés sont analysés par
 morceaux). Le modèle est chargé à la demande et déchargé après 2 minutes
 d'inactivité sur batterie (15 sur secteur).
 
-**Téléphone** : 64 bits (arm64) ; 6 Go de mémoire au minimum, 8 Go
-conseillés. Les suggestions calculées sur un autre appareil arrivent aussi
+**Téléphone** : 64 bits (arm64), processeur ARMv8.2 (instructions
+dotprod et fp16) ; 6 Go de mémoire au minimum, 8 Go conseillés. Sinon,
+l'IA est indiquée indisponible avec la raison ; tâches et mémos
+fonctionnent. Les suggestions calculées sur un autre appareil arrivent aussi
 par la synchronisation (utile sur un téléphone trop juste).
+
+### Mesures
+
+Mesures faites avec le modèle Qwen3.5 4B, sur de vrais appareils :
+
+- **Qualité** (banc `test_mesures/banc_qualite.dart`, 54 tâches en
+  français : suggestions, tâches réalistes et cas de contrôle ajoutés
+  avant tout réglage) : 99 à 100 % des réponses jugées justes sur un
+  Pixel 8 (versions 0.2.10 et 0.2.11, décembre 2026).
+- **Vitesse sur Pixel 8** : environ 25 à 30 secondes par tâche analysée,
+  5 à 6,5 jetons par seconde, écran allumé ou éteint ; chargement du
+  modèle 6 à 9 secondes.
+- **Batterie sur Pixel 8** : environ 0,2 % de batterie par tâche analysée
+  (version 0.2.12) ; aucune consommation relevée en dehors des calculs.
+  L'appli affichée sans calcul consomme environ 57 mA.
+- **PC** (Dell Latitude E5490, processeur seul) : 4,8 jetons par seconde,
+  4,6 Go de mémoire au maximum, une suggestion en 20 secondes environ
+  (mesures du 5 décembre 2026, avec une consigne plus ancienne que
+  l'actuelle). Le banc de qualité de l'époque (20 cas) y donnait 85 %.
 
 Mesures sans interface sur un PC :
 `flutter test test_mesures/mesure_ia_test.dart` avec
@@ -189,7 +228,8 @@ appareils. Google Drive et OneDrive n'ont pas de secret commun aux
 appareils : le chiffrement n'y ajoute rien à la protection du compte.
 
 La synchronisation se fait ensuite seule : au démarrage, environ 10 secondes
-après une modification, et toutes les 5 minutes. L'icône nuage en haut la
+après une modification, puis à intervalle régulier (5 à 30 minutes, voir
+[Énergie](#énergie)). L'icône nuage en haut la
 lance à la demande et indique l'état.
 
 Ce qui reste sur l'appareil : mot de passe SFTP, clé privée et clé de
@@ -240,17 +280,20 @@ Dans tous les cas, les données sont chiffrées sur l'appareil avant l'envoi.
   [docs/IDENTIFIANTS-APPLICATION.md](docs/IDENTIFIANTS-APPLICATION.md)). Il
   est fourni à la compilation et n'est pas dans le dépôt :
   `flutter build windows --dart-define=ONEDRIVE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_SECRET=…`.
-  Sur GitHub, les secrets du même nom sont utilisés par les builds. Sans
-  identifiant, ces deux choix sont grisés. En statut « test » chez Google,
+  Sans identifiant, ces choix sont grisés. Les versions publiées pour
+  l'instant n'en ont pas. En statut « test » chez Google,
   seuls les comptes ajoutés comme testeurs peuvent se connecter, et la
   connexion est à refaire tous les 7 jours.
 
 ## Installer une version de test
 
-Chaque envoi sur la branche `main` construit l'application avec GitHub
-Actions (onglet **Actions** du dépôt, puis le dernier passage réussi).
+Les versions de test sont dans les
+[Releases](https://github.com/Alfly-Alyx/taches-memos/releases) du dépôt.
+Elles sont compilées par le mainteneur. Le dépôt contient un workflow
+GitHub Actions (`.github/workflows/build.yml`), qui n'est pas activé sur ce
+dépôt pour l'instant.
 
-Une étiquette `vX.Y.Z` (ou `vX.Y.Z-test` pour une version de test) crée une
+Avec ce workflow, une étiquette `vX.Y.Z` (ou `vX.Y.Z-test` pour une version de test) crée une
 *Release* GitHub avec l'installateur Windows, le zip, l'APK Android et
 `SHA256SUMS.txt`. La version de l'appli est celle de l'étiquette.
 
@@ -360,9 +403,9 @@ lib/
   ai/         IA intégrée (moteur, grammaire, téléchargement du modèle),
               assistant, file de suggestions
   update/     Mises à jour depuis les Releases GitHub
+  ui/         Écrans (téléphone et PC)
 packages/
   llama_embarque/  llama.cpp compilé dans l'appli (C + FFI)
-  ui/         Écrans (téléphone et PC)
 ```
 
 L'architecture complète et les étapes suivantes sont décrites dans
