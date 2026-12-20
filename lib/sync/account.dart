@@ -45,6 +45,9 @@ enum SftpAuth { password, privateKey }
 /// Paramètres non secrets d'un compte (un espace de données), enregistrés
 /// dans la base locale. Les secrets sont dans un [SecretStore].
 class AccountConfig {
+  /// Dossier de l'appli sur le serveur, le même pour tous (non modifiable).
+  static const appFolder = 'taches-memos';
+
   AccountConfig({
     required this.type,
     this.host = '',
@@ -177,6 +180,25 @@ class AccountSecrets {
   final String? privateKey;
   final String? keyPassphrase;
   final String? refreshToken;
+}
+
+/// Nom de serveur nettoyé de ce qu'on colle souvent avec : « https:// »
+/// (ou sftp://, ftp://…), identifiant « user@ », chemin, « :port ».
+/// L'adresse web net2ftp d'OVH devient le serveur FTP/SFTP du même cluster
+/// (net2ftp.cluster010.hosting.ovh.net → ftp.cluster010.hosting.ovh.net).
+String cleanServerHost(String input) {
+  var h = input.trim();
+  h = h.replaceFirst(RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://'), '');
+  final slash = h.indexOf('/');
+  if (slash >= 0) h = h.substring(0, slash);
+  final at = h.lastIndexOf('@');
+  if (at >= 0) h = h.substring(at + 1);
+  h = h.replaceFirst(RegExp(r':\d*$'), '');
+  h = h.replaceFirst(RegExp(r'\.+$'), '').toLowerCase();
+  final ovh = RegExp(r'^net2ftp\.(cluster\d+\.hosting\.ovh\.net)$')
+      .firstMatch(h);
+  if (ovh != null) h = 'ftp.${ovh.group(1)}';
+  return h;
 }
 
 /// Secret d'accès au serveur qui verrouille la clé de l'espace : le même

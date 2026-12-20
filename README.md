@@ -9,7 +9,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
 
 > **Préversion.** Il n'y a pas encore de version 1.0 : toutes les versions
 > publiées sont des versions de test (suffixe `-test`, dernière en date
-> [v0.3.3-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
+> [v0.3.4-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
 > L'application fonctionne, mais elle est encore en développement : le
 > format de synchronisation peut changer d'une version à l'autre, et les
 > connecteurs Google Drive et OneDrive sont en statut « test ». Gardez une
@@ -202,13 +202,17 @@ haut) :
 
 1. Saisir son **pseudo**. Plusieurs personnes (une famille) peuvent
    partager le même serveur : chacune a ses tâches et mémos dans
-   `personnes/<pseudo>/`. Utiliser le même pseudo sur tous ses appareils.
+   `personnes/<pseudo>/`. Utiliser le même pseudo sur tous ses appareils ;
+   majuscules et accents ne comptent pas (« Alyx » = « alyx »).
 2. Choisir **SFTP** et saisir le serveur, le port (22), l'utilisateur et le
    mot de passe (ou une clé privée). Pour un hébergement OVH, ce sont les
-   identifiants FTP/SFTP de l'espace client.
-3. Indiquer le **dossier sur le serveur**, par exemple `taches-memos`. Il
-   doit être **hors du dossier public `www`** : l'application refuse `www` et
-   `public_html`. Le dossier est créé s'il n'existe pas.
+   identifiants FTP/SFTP de l'espace client, et le serveur est
+   `ftp.clusterXXX.hosting.ovh.net` (sans `https://`, et pas l'adresse
+   net2ftp). Une adresse collée avec `https://`, un port ou un `/` est
+   nettoyée toute seule.
+3. Le **dossier sur le serveur** n'est pas modifiable : c'est toujours
+   `taches-memos`, à la racine de l'espace, hors du dossier public `www`. Il
+   est créé s'il n'existe pas.
 4. **Connecter**. Le premier appareil crée l'espace. Les suivants, avec le
    même pseudo et les mêmes réglages, le rejoignent et fusionnent leurs
    données.
