@@ -14,7 +14,12 @@ class SyncReport {
     required this.received,
     required this.filesRead,
     this.unreadable = const [],
+    this.needsUpdate = false,
   });
+
+  /// Au moins un fichier vient d'un appareil qui a une version plus
+  /// récente de l'appli : cet appareil doit être mis à jour pour le lire.
+  final bool needsUpdate;
 
   /// Fichiers de journal illisibles (abîmés, incohérents), ignorés cette
   /// fois et réessayés à la synchronisation suivante.
@@ -70,7 +75,7 @@ class SyncEngine {
       '$journalDir/$device/${seq.toString().padLeft(10, '0')}.bin';
 
   Future<SyncReport> run() async {
-    final (received, filesRead, unreadable) = await _pull();
+    final (received, filesRead, unreadable, needsUpdate) = await _pull();
     final sent = await _push();
     await db.setMeta(
       'sync_last_success',
@@ -81,13 +86,14 @@ class SyncEngine {
       received: received,
       filesRead: filesRead,
       unreadable: unreadable,
+      needsUpdate: needsUpdate,
     );
   }
 
   /// Plus grand numéro de journal de cet appareil trouvé sur le serveur.
   int _ownMaxSeq = 0;
 
-  Future<(int, int, List<String>)> _pull() async {
+  Future<(int, int, List<String>, bool)> _pull() async {
     final byDevice = <String, List<(int, String)>>{};
     _ownMaxSeq = 0;
     for (final f in await backend.list(journalDir)) {
@@ -108,6 +114,7 @@ class SyncEngine {
     var applied = 0;
     var files = 0;
     final unreadable = <String>[];
+    var needsUpdate = false;
     for (final entry in byDevice.entries) {
       final seenKey = 'sync_seen:${entry.key}';
       final failedKey = 'sync_failed:${entry.key}';
@@ -137,6 +144,10 @@ class SyncEngine {
             files++;
             ok = true;
           }
+        } on NewerVersionException {
+          // Écrit par une version plus récente : réessayé après la mise à
+          // jour de cet appareil, comme un fichier illisible.
+          needsUpdate = true;
         } on Object catch (e) {
           // Un fichier abîmé ne doit pas bloquer les autres ni l'envoi.
           // Les erreurs d'accès au serveur, elles, arrêtent la synchro.
@@ -152,7 +163,7 @@ class SyncEngine {
         }
       }
     }
-    return (applied, files, unreadable);
+    return (applied, files, unreadable, needsUpdate);
   }
 
   /// Applique un fichier de journal ; renvoie le nombre d'enregistrements

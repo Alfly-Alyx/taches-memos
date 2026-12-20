@@ -446,6 +446,7 @@ const Map<String, String> enStrings = {
   'Cet élément a été modifié ailleurs pendant votre saisie. Votre texte est gardé.': 'This item was changed elsewhere while you were typing. Your text is kept.',
   'Autre version': 'Other version',
   'téléchargé seul en Wi-Fi': 'downloads automatically on Wi-Fi',
+  'Un autre appareil utilise une version plus récente de l\'appli. Mettez à jour Tâches et mémos sur cet appareil pour recevoir ses modifications. Le reste est synchronisé normalement.': 'Another device uses a newer version of the app. Update Tasks and memos on this device to receive its changes. Everything else syncs normally.',
   '{n} fichier(s) de synchronisation illisible(s), réessayé(s) à chaque synchronisation. Le reste est synchronisé normalement.': '{n} unreadable sync file(s), retried at every sync. Everything else syncs normally.',
   'En attente': 'Waiting',
   'Synchronisé à {v}': 'Synced at {v}',
