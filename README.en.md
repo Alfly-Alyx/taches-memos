@@ -11,7 +11,7 @@ The app follows the system language: **French or English**.
 
 > **Pre-release.** There is no 1.0 yet: every published version is a test
 > version (`-test` suffix, latest
-> [v0.3.3-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
+> [v0.3.4-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
 > app works but is still under development: the sync format may change
 > from one version to the next, and the Google Drive and OneDrive
 > connectors are in "testing" status. Keep a copy of anything important.
@@ -151,11 +151,15 @@ Measured with the Qwen3.5 4B model on real devices:
 
 1. Enter your **nickname**. Several people (a family) can share the same
    server: each has their tasks and memos in `personnes/<nickname>/`. Use
-   the same nickname on all your devices.
+   the same nickname on all your devices; capitals and accents don't matter
+   ("Alyx" = "alyx").
 2. Choose **SFTP** and enter the server, port (22), user and password (or a
-   private key).
-3. Enter the **folder on the server**, for example `taches-memos`, **outside
-   the public `www` folder**.
+   private key). At OVH, the server is `ftp.clusterXXX.hosting.ovh.net`
+   (no `https://`, and not the net2ftp address). An address pasted with
+   `https://`, a port or a `/` is cleaned automatically.
+3. The **folder on the server** cannot be changed: it is always
+   `taches-memos`, at the root of the space, outside the public `www`
+   folder. It is created if it doesn't exist.
 4. **Connect**. The first device creates the space; the next ones, with the
    same nickname and settings, join it and merge their data.
 

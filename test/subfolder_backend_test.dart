@@ -15,6 +15,10 @@ void main() {
     expect(pseudoFolderName('…'), '');
     expect(pseudoFolderName('a' * 60).length, 40);
     expect(pseudoSpaceFolder('Léa'), 'personnes/lea');
+    // Majuscules et accents ne comptent pas.
+    for (final v in ['Alyx', 'alyx', 'ALYX', ' Alyx ']) {
+      expect(pseudoSpaceFolder(v), 'personnes/alyx');
+    }
   });
 
   test('sous-dossier : chemins relatifs, rien en dehors', () async {

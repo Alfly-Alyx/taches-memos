@@ -5,6 +5,26 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3.4
+
+- Compte et synchronisation : le dossier sur le serveur n'est plus
+  modifiable. C'est toujours « taches-memos », créé automatiquement :
+  tous vos appareils se retrouvent sans réglage. Un compte déjà connecté
+  garde son dossier.
+- Champ « Serveur » (SFTP, FTPS) : une explication et un exemple
+  (ftp.clusterXXX.hosting.ovh.net chez OVH). Une adresse collée depuis le
+  navigateur est nettoyée toute seule : « https:// », « / », « :port »
+  et « nom@ » sont retirés, et l'adresse web net2ftp d'OVH est remplacée
+  par le serveur ftp.clusterXXX.hosting.ovh.net du même cluster.
+- Pseudo : il est rappelé que majuscules et accents ne comptent pas
+  (« Alyx », « alyx » et « ALYX » ouvrent le même espace, ce qui était
+  déjà le cas).
+- PC : la barre de filtre (mot-clé et importance) est plus haute, à
+  l'échelle du reste de la fenêtre.
+- Synchronisation : si un autre appareil a une version plus récente de
+  l'appli, un message demande de mettre à jour celui-ci, au lieu d'une
+  erreur technique. Le reste continue d'être synchronisé.
+
 ## Nouveautés de la 0.3.3
 
 - Vue « Planifié », comme dans Microsoft To Do (menu des listes) : les
@@ -301,6 +321,26 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3.4
+
+- Account and sync: the folder on the server can no longer be changed.
+  It is always "taches-memos", created automatically, so all your
+  devices find each other without any setting. An account that is
+  already connected keeps its folder.
+- "Server" field (SFTP, FTPS): an explanation and an example
+  (ftp.clusterXXX.hosting.ovh.net at OVH). An address pasted from the
+  browser is cleaned automatically: "https://", "/", ":port" and "name@"
+  are removed, and OVH's net2ftp web address is replaced by the
+  ftp.clusterXXX.hosting.ovh.net server of the same cluster.
+- Nickname: the form now says that capitals and accents don't matter
+  ("Alyx", "alyx" and "ALYX" open the same space, as was already the
+  case).
+- PC: the filter bar (keyword and importance) is taller, in proportion
+  with the rest of the window.
+- Sync: if another device has a newer version of the app, a message asks
+  you to update this one, instead of a technical error. Everything else
+  keeps syncing.
 
 ## New in 0.3.3
 
