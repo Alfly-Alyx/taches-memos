@@ -53,15 +53,19 @@ class _ItemTileState extends State<ItemTile>
   /// teinte s'efface, sans déplacement.
   bool _noMotion = false;
 
-  static const _enterDuration = Duration(milliseconds: 900);
-  static const _motion = Interval(0, 0.45, curve: Curves.easeOutCubic);
-  static const _fade = Interval(0.35, 1, curve: Curves.easeIn);
+  static const _enterDuration = Duration(milliseconds: 1600);
+  static const _motion = Interval(0, 0.25, curve: Curves.easeOutCubic);
+  static const _fade = Interval(0.45, 1, curve: Curves.easeIn);
+
+  /// La ligne a été amenée à la vue (une seule fois).
+  bool _revealed = false;
 
   @override
   void initState() {
     super.initState();
     if (ItemTile._justAdded.remove(widget.item.id)) {
       _enter = AnimationController(vsync: this, duration: _enterDuration)
+        ..addListener(_revealWhenGrown)
         ..addStatusListener((s) {
           if (s == AnimationStatus.completed && mounted) {
             setState(() {
@@ -71,6 +75,29 @@ class _ItemTileState extends State<ItemTile>
           }
         });
     }
+  }
+
+  /// Une tâche ajoutée se range souvent en bas de la liste, hors de
+  /// l'écran : sans défilement, son arrivée ne se voyait pas (0.3.2 à
+  /// 0.3.4). Une fois la ligne à sa taille, la liste défile juste assez
+  /// pour la montrer, pendant que sa teinte est encore visible.
+  void _revealWhenGrown() {
+    final enter = _enter;
+    if (_revealed || enter == null || !mounted) return;
+    if (!_noMotion && enter.value < _motion.end) return;
+    _revealed = true;
+    Scrollable.ensureVisible(
+      context,
+      duration: _noMotion ? Duration.zero : const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    Scrollable.ensureVisible(
+      context,
+      duration: _noMotion ? Duration.zero : const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    );
   }
 
   @override
@@ -205,11 +232,14 @@ class _ItemTileState extends State<ItemTile>
                     openItem(context, item);
                   }
                 },
-                // Appui long (téléphone) ou clic droit (PC) : menu rapide
-                // (échéance, importance, durée, liste, actions). Pendant une
-                // sélection multiple, l'appui long ajoute ou retire l'élément.
+                // Clic droit (PC) : menu rapide (échéance, importance,
+                // durée, liste, actions).
                 onLongPress: () {
-                  if (selection != null && selection.active) {
+                  // Appui long = sélection multiple, sur téléphone comme
+                  // sur PC (demande d'Alyx, 20/12/2026) ; le menu rapide
+                  // s'ouvre par clic droit, ou par « Modifier » dans la
+                  // barre de sélection quand un seul élément est choisi.
+                  if (selection != null) {
                     selection.toggle(item.id);
                   } else {
                     showItemQuickMenu(context, item);

@@ -149,9 +149,15 @@ class ItemColumn extends StatelessWidget {
           Expanded(
             child: empty
                 ? _EmptyHint(kind: kind, filtered: filtered)
-                : ListView(
+                // Toutes les lignes sont construites (pas de liste
+                // paresseuse) : une tâche ajoutée hors de l'écran peut ainsi
+                // être amenée à la vue pour qu'on voie son arrivée.
+                : SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
-                    children: rows,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: rows,
+                    ),
                   ),
           ),
           // Barre d'ajout séparée de la liste, bien visible en bas.
@@ -736,6 +742,9 @@ class _FilterBarState extends State<FilterBar> {
         style: large ? theme.textTheme.bodyLarge : theme.textTheme.bodyMedium,
         decoration: InputDecoration(
           isDense: true,
+          // Le fond gris prend toute la hauteur voulue (sans cela, il
+          // gardait sa taille naturelle, ~34 px, quelle que soit la boîte).
+          constraints: BoxConstraints.tightFor(height: large ? 42 : 34),
           hintText: tr('Filtrer par mot-clé'),
           prefixIcon: Icon(
             Icons.search_rounded,
@@ -751,7 +760,7 @@ class _FilterBarState extends State<FilterBar> {
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () => state.setFilterText(''),
                 ),
-          contentPadding: EdgeInsets.symmetric(vertical: large ? 11 : 8),
+          contentPadding: EdgeInsets.symmetric(vertical: large ? 13 : 8),
           filled: true,
           fillColor: p.hover,
           border: OutlineInputBorder(
@@ -793,14 +802,33 @@ class _FilterBarState extends State<FilterBar> {
       builder: (context, c) {
         final wide = c.maxWidth >= 620;
         if (wide) {
-          // Grande taille quand la place le permet (PC, fenêtre normale).
-          final large = c.maxWidth >= 760;
+          // PC : grande taille, à l'échelle du reste de la fenêtre. La
+          // colonne de contenu est limitée à [maxContentWidth] : la barre
+          // ne fait jamais plus de ~670 px, d'où la taille fixée ici et
+          // non selon la largeur. Si la place manque (« Tout afficher »
+          // en plus), les boutons se réduisent au lieu de déborder.
+          final big = chips(true);
           return Row(
             children: [
-              Expanded(child: field(large)),
+              Expanded(child: field(true)),
               const SizedBox(width: 10),
-              ...chips(large)
-                  .expand((w) => [w, SizedBox(width: large ? 8 : 6)]),
+              ConstrainedBox(
+                // Le champ garde au moins 220 px.
+                constraints: BoxConstraints(maxWidth: c.maxWidth - 230),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < big.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        big[i],
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ],
           );
         }

@@ -5,6 +5,22 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3.5
+
+- Sélection multiple : l'appui long sélectionne de nouveau, sur
+  téléphone comme sur PC (souris). Ensuite, un simple appui (téléphone)
+  ajoute ou retire un élément ; Ctrl+clic et Maj+clic marchent toujours
+  sur PC. Le menu rapide (échéance, importance, durée, liste) s'ouvre par
+  clic droit sur PC, ou par « Modifier » dans la barre de sélection quand
+  un seul élément est choisi.
+- Ajout d'une tâche : si elle se range hors de l'écran (en bas d'une
+  longue liste), la liste défile pour la montrer, et sa teinte verte
+  dure plus longtemps (1,6 s). Avant, l'animation se jouait hors de
+  la vue.
+- PC : la barre de filtre est vraiment plus haute (42 px). Dans la 0.3.4,
+  le changement ne s'appliquait pas, à cause de la largeur maximale de la
+  colonne des tâches.
+
 ## Nouveautés de la 0.3.4
 
 - Compte et synchronisation : le dossier sur le serveur n'est plus
@@ -321,6 +337,19 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3.5
+
+- Multiple selection: a long press selects again, on phone and on PC
+  (mouse). Then a simple tap (phone) adds or removes an item; Ctrl+click
+  and Shift+click still work on PC. The quick menu (due date, importance,
+  duration, list) opens with a right-click on PC, or with "Edit" in the
+  selection bar when a single item is selected.
+- Adding a task: if it lands off screen (at the bottom of a long list),
+  the list scrolls to show it, and its green tint lasts longer (1.6 s).
+  Before, the animation played out of view.
+- PC: the filter bar is really taller (42 px). In 0.3.4 the change did
+  not apply, because of the maximum width of the task column.
 
 ## New in 0.3.4
 

@@ -423,6 +423,7 @@ const Map<String, String> enStrings = {
   'Annuler la sélection (Échap)': 'Clear the selection (Esc)',
   '1 sélectionné': '1 selected',
   '{n} sélectionnés': '{n} selected',
+  'Modifier': 'Edit',
   'Tout sélectionner': 'Select all',
   'À faire': 'To do',
   'Terminer': 'Complete',

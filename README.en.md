@@ -11,7 +11,7 @@ The app follows the system language: **French or English**.
 
 > **Pre-release.** There is no 1.0 yet: every published version is a test
 > version (`-test` suffix, latest
-> [v0.3.4-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
+> [v0.3.5-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
 > app works but is still under development: the sync format may change
 > from one version to the next, and the Google Drive and OneDrive
 > connectors are in "testing" status. Keep a copy of anything important.
@@ -44,10 +44,12 @@ The app follows the system language: **French or English**.
 - Tasks sorted by **priority** (importance, due date, dependencies) or by
   creation order.
 - **Multiple selection** like Windows Explorer: Ctrl+click, Shift+click
-  (range), Ctrl+A, Esc, Delete; on the phone, long press then "Select",
-  then simple taps. Group actions: complete, importance, move, delete.
-- **Quick menu**: long press (phone) or right click (PC) on a task to change
-  due date, importance, duration and list without opening it.
+  (range), Ctrl+A, Esc, Delete; long press (phone and PC) to start, then
+  simple taps on the phone. Group actions: complete, importance, move,
+  delete.
+- **Quick menu**: right click (PC), or "Edit" in the selection bar when a
+  single item is selected, to change due date, importance, duration and
+  list without opening it.
 - **Undoable delete**: "Cancel" for 8 seconds.
 - **Many-to-many links** between tasks and memos. ⋮ menu: "Turn into a
   task / memo" (the item changes kind) or "Create a linked task / memo"
