@@ -418,7 +418,11 @@ class SyncController extends ChangeNotifier {
       final r = lastReport!;
       quietRuns = (r.sent == 0 && r.received == 0) ? quietRuns + 1 : 0;
       lastSync = DateTime.now();
-      lastError = r.unreadable.isEmpty
+      lastError = r.needsUpdate
+          ? tr(
+              'Un autre appareil utilise une version plus récente de l\'appli. Mettez à jour Tâches et mémos sur cet appareil pour recevoir ses modifications. Le reste est synchronisé normalement.',
+            )
+          : r.unreadable.isEmpty
           ? null
           : tr(
               '{n} fichier(s) de synchronisation illisible(s), réessayé(s) à chaque synchronisation. Le reste est synchronisé normalement.',
@@ -432,6 +436,7 @@ class SyncController extends ChangeNotifier {
         'recus': r.received,
         'fichiers_lus': r.filesRead,
         if (r.unreadable.isNotEmpty) 'illisibles': r.unreadable,
+        if (r.needsUpdate) 'version_plus_recente': true,
         'stockage': config?.type.name,
       });
     } catch (e) {
