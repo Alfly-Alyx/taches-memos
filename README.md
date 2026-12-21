@@ -9,7 +9,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
 
 > **Préversion.** Il n'y a pas encore de version 1.0 : toutes les versions
 > publiées sont des versions de test (suffixe `-test`, dernière en date
-> [v0.3.6-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
+> [v0.3.7-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
 > L'application fonctionne, mais elle est encore en développement : le
 > format de synchronisation peut changer d'une version à l'autre, et les
 > connecteurs Google Drive et OneDrive sont en statut « test ». Gardez une
@@ -47,7 +47,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   Maj+clic (plage), Ctrl+A, Échap, Suppr ; pour commencer sans clavier,
   appui long ou, sur PC, clic droit › « Sélectionner », puis simples clics
   ou appuis pour ajouter. Actions groupées :
-  terminer, importance, déplacer, supprimer.
+  terminer, importance, échéance, déplacer, supprimer.
 - **Menu rapide** : clic droit (PC), ou « Modifier » dans la barre de
   sélection quand un seul élément est choisi, pour changer échéance,
   importance, durée et liste sans ouvrir la fiche.

@@ -86,6 +86,36 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('téléphone : appui long sur deux tâches, puis importance et '
+      'échéance pour les deux', (tester) async {
+    final state = await pumpApp(tester, const Size(400, 800));
+    await addVia(tester, ItemKind.task, 'Appeler le garage');
+    await addVia(tester, ItemKind.task, 'Payer la cantine');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Appeler le garage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Payer la cantine'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 sélectionnés'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('selection-due')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Demain').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Importance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Haute').last);
+    await tester.pumpAndSettle();
+
+    final now = DateTime.now();
+    final tomorrow = toIsoDate(DateTime(now.year, now.month, now.day + 1));
+    for (final t in state.openTasks) {
+      expect(t.dueDate, tomorrow, reason: t.title);
+      expect(t.importance, Importance.high, reason: t.title);
+    }
+  });
+
   testWidgets('PC : appui long à la souris = sélection multiple', (
     tester,
   ) async {
