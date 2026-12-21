@@ -5,6 +5,14 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3.7
+
+- Barre de sélection (après un appui long, ou clic droit › « Sélectionner »
+  sur PC) : nouveau bouton « Échéance » (Aujourd'hui, Demain, Lundi
+  prochain, Choisir une date…, Aucune), à côté d'« Importance ». Il
+  s'applique à toutes les tâches choisies d'un coup. Le clic droit sur
+  une tâche (PC) ouvre toujours le menu avec l'échéance et l'importance.
+
 ## Nouveautés de la 0.3.6
 
 - Sélection multiple sur PC : une fois la sélection commencée, un simple
@@ -346,6 +354,14 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3.7
+
+- Selection bar (after a long press, or right-click › "Select" on PC):
+  new "Due date" button (Today, Tomorrow, Next Monday, Pick a date…,
+  None), next to "Importance". It applies to all selected tasks at once.
+  Right-clicking a task (PC) still opens the menu with due date and
+  importance.
 
 ## New in 0.3.6
 

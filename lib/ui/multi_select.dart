@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import 'app_scope.dart';
+import 'format.dart';
 import 'item_actions.dart';
 import 'item_quick_menu.dart';
 import 'theme.dart';
@@ -304,6 +305,46 @@ class SelectionBar extends StatelessWidget {
                   ),
               ],
               child: _BarLabel(Icons.flag_outlined, tr('Importance')),
+            ),
+          if (isTask)
+            PopupMenuButton<int>(
+              key: const ValueKey('selection-due'),
+              tooltip: tr('Échéance'),
+              onSelected: (choice) async {
+                final now = DateTime.now();
+                final today = DateTime(now.year, now.month, now.day);
+                DateTime? date;
+                switch (choice) {
+                  case 0:
+                    date = today;
+                  case 1:
+                    date = today.add(const Duration(days: 1));
+                  case 2:
+                    date = today.add(Duration(days: 8 - today.weekday));
+                  case 3:
+                    date = await showDatePicker(
+                      context: context,
+                      initialDate: today,
+                      firstDate: DateTime(today.year - 5),
+                      lastDate: DateTime(today.year + 10),
+                    );
+                    if (date == null) return;
+                  default:
+                    date = null;
+                }
+                await state.updateItems(
+                  items,
+                  (i) => i.dueDate = date == null ? null : toIsoDate(date),
+                );
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 0, child: Text(tr('Aujourd\'hui'))),
+                PopupMenuItem(value: 1, child: Text(tr('Demain'))),
+                PopupMenuItem(value: 2, child: Text(tr('Lundi prochain'))),
+                PopupMenuItem(value: 3, child: Text(tr('Choisir une date…'))),
+                PopupMenuItem(value: 4, child: Text(tr('Aucune'))),
+              ],
+              child: _BarLabel(Icons.event_outlined, tr('Échéance')),
             ),
           PopupMenuButton<String>(
             tooltip: tr('Déplacer'),
