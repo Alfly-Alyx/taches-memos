@@ -11,7 +11,7 @@ The app follows the system language: **French or English**.
 
 > **Pre-release.** There is no 1.0 yet: every published version is a test
 > version (`-test` suffix, latest
-> [v0.3.5-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
+> [v0.3.6-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
 > app works but is still under development: the sync format may change
 > from one version to the next, and the Google Drive and OneDrive
 > connectors are in "testing" status. Keep a copy of anything important.
@@ -44,8 +44,8 @@ The app follows the system language: **French or English**.
 - Tasks sorted by **priority** (importance, due date, dependencies) or by
   creation order.
 - **Multiple selection** like Windows Explorer: Ctrl+click, Shift+click
-  (range), Ctrl+A, Esc, Delete; long press (phone and PC) to start, then
-  simple taps on the phone. Group actions: complete, importance, move,
+  (range), Ctrl+A, Esc, Delete; to start without the keyboard, long press
+  or, on PC, right-click › "Select", then simple clicks or taps to add. Group actions: complete, importance, move,
   delete.
 - **Quick menu**: right click (PC), or "Edit" in the selection bar when a
   single item is selected, to change due date, importance, duration and
