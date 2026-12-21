@@ -45,7 +45,9 @@ Future<void> showItemQuickMenu(
   Offset? position,
 }) async {
   final selection = MultiSelectScope.maybeOf(context);
-  final canSelect = selection != null && position == null;
+  // « Sélectionner » : dans le menu du clic droit (PC). Sur téléphone,
+  // l'appui long sélectionne directement.
+  final canSelect = selection != null && position != null;
   _Choice? choice;
   if (position != null) {
     final overlay =
@@ -58,7 +60,9 @@ Future<void> showItemQuickMenu(
       ),
       constraints: const BoxConstraints(minWidth: 300, maxWidth: 340),
       items: [
-        _BodyEntry(child: _QuickMenuBody(itemId: item.id, canSelect: false)),
+        _BodyEntry(
+          child: _QuickMenuBody(itemId: item.id, canSelect: canSelect),
+        ),
       ],
     );
   } else {
@@ -76,7 +80,7 @@ Future<void> showItemQuickMenu(
               MediaQuery.viewPaddingOf(ctx).bottom +
               MediaQuery.viewInsetsOf(ctx).bottom,
         ),
-        child: _QuickMenuBody(itemId: item.id, canSelect: canSelect),
+        child: _QuickMenuBody(itemId: item.id, canSelect: false),
       ),
     );
   }
@@ -297,6 +301,8 @@ class _QuickMenuBody extends StatelessWidget {
             const _ToggleDone(),
           ),
         action(Icons.open_in_new_rounded, tr('Ouvrir'), const _Open()),
+        if (canSelect)
+          action(Icons.checklist_rounded, tr('Sélectionner'), const _Select()),
         for (final a in actionsFor(item))
           action(
             actionIcon(a),

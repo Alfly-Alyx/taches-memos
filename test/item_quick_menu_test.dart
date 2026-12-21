@@ -51,6 +51,41 @@ void main() {
     expect(find.byType(BottomSheet), findsOneWidget);
   });
 
+  testWidgets('PC : clic droit › « Sélectionner », puis simples clics pour '
+      'en ajouter ; supprimer en une fois', (tester) async {
+    final state = await pumpApp(tester, const Size(1400, 900));
+    for (final t in ['Un', 'Deux', 'Trois']) {
+      await addVia(tester, ItemKind.task, t);
+    }
+    final center = tester.getCenter(find.text('Un').first);
+    final gesture = await tester.startGesture(
+      center,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sélectionner').last);
+    await tester.pumpAndSettle();
+    expect(find.text('1 sélectionné'), findsOneWidget);
+    expect(
+      find.text('Cliquez sur d\'autres éléments pour les ajouter'),
+      findsOneWidget,
+    );
+    // Simples clics, sans Ctrl : ajoutés.
+    await tester.tap(find.text('Deux').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trois').first);
+    await tester.pumpAndSettle();
+    expect(find.text('3 sélectionnés'), findsOneWidget);
+    await tester.tap(find.text('Supprimer').first);
+    await tester.pumpAndSettle();
+    expect(state.openTasks, isEmpty);
+    // Fin du délai « Annuler ».
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('PC : appui long à la souris = sélection multiple', (
     tester,
   ) async {

@@ -11,9 +11,10 @@ import 'theme.dart';
 /// Sélection de plusieurs tâches ou mémos dans une liste, comme dans
 /// l'Explorateur Windows : Ctrl+clic ajoute ou retire un élément, Maj+clic
 /// sélectionne une plage, Ctrl+A sélectionne tout, Échap annule, Suppr
-/// supprime. Appui long (téléphone et PC) pour commencer, puis simple appui
-/// (téléphone) ou appui long. Un seul élément choisi : « Modifier » ouvre
-/// son menu rapide.
+/// supprime. Pour commencer sans clavier : appui long (téléphone et PC) ou
+/// « Sélectionner » dans le menu du clic droit ; ensuite un simple clic ou
+/// appui ajoute ou retire un élément. Un seul élément choisi : « Modifier »
+/// ouvre son menu rapide.
 class MultiSelection extends ChangeNotifier {
   final Set<String> _ids = {};
   String? _anchor;
@@ -92,11 +93,10 @@ bool handleSelectionTap(BuildContext context, Item item) {
     return true;
   }
   if (sel.active) {
-    if (isDesktop(context)) {
-      // Comme l'Explorateur : un clic simple remplace la sélection.
-      sel.clear();
-      return false;
-    }
+    // Sélection en cours : un clic (ou appui) simple ajoute ou retire
+    // l'élément, sur PC comme sur téléphone. Avant la 0.3.6, sur PC, il
+    // annulait la sélection et ouvrait l'élément : on ne pouvait en
+    // choisir plusieurs qu'avec Ctrl (retour d'Alyx, 21/12/2026).
     sel.toggle(item.id);
     return true;
   }
@@ -253,6 +253,14 @@ class SelectionBar extends StatelessWidget {
               style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
             ),
           ),
+          if (n == 1)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(
+                tr('Cliquez sur d\'autres éléments pour les ajouter'),
+                style: TextStyle(color: p.muted),
+              ),
+            ),
           TextButton(
             onPressed: n == sel.order.length ? null : sel.selectAll,
             child: Text(tr('Tout sélectionner')),
