@@ -5,6 +5,15 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3.6
+
+- Sélection multiple sur PC : une fois la sélection commencée, un simple
+  clic ajoute ou retire une tâche (avant, il annulait la sélection et
+  ouvrait la tâche ; seul Ctrl+clic ajoutait). Pour commencer : clic droit
+  › « Sélectionner », ou appui long, ou Ctrl+clic. La barre de sélection
+  rappelle « Cliquez sur d'autres éléments pour les ajouter ». Échap
+  annule la sélection.
+
 ## Nouveautés de la 0.3.5
 
 - Sélection multiple : l'appui long sélectionne de nouveau, sur
@@ -337,6 +346,14 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3.6
+
+- Multiple selection on PC: once a selection has started, a simple click
+  adds or removes a task (before, it cancelled the selection and opened
+  the task; only Ctrl+click added). To start: right-click › "Select", or
+  long press, or Ctrl+click. The selection bar says "Click other items to
+  add them". Esc cancels the selection.
 
 ## New in 0.3.5
 

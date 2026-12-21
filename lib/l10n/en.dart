@@ -424,6 +424,8 @@ const Map<String, String> enStrings = {
   '1 sélectionné': '1 selected',
   '{n} sélectionnés': '{n} selected',
   'Modifier': 'Edit',
+  'Cliquez sur d\'autres éléments pour les ajouter':
+      'Click other items to add them',
   'Tout sélectionner': 'Select all',
   'À faire': 'To do',
   'Terminer': 'Complete',
