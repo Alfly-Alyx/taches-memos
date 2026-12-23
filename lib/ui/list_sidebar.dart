@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/l10n/tr.dart';
 
 import '../model/models.dart';
+import 'ai_scope.dart';
 import 'app_scope.dart';
+import 'list_proposals.dart';
 import '../sync/sync_controller.dart';
 import 'settings_page.dart';
 import 'sync_scope.dart';
@@ -150,6 +152,17 @@ class ListSidebar extends StatelessWidget {
                       }
                     },
                   ),
+                  if (AiScope.maybeOf(context)?.hasModel ?? false)
+                    SidebarItem(
+                      key: const ValueKey('ask-lists'),
+                      icon: Icons.auto_awesome_outlined,
+                      label: tr('Proposer des listes (IA)'),
+                      muted: true,
+                      onTap: () {
+                        askListProposals(context);
+                        onSelected?.call();
+                      },
+                    ),
                 ],
               ),
             ),

@@ -15,9 +15,11 @@ import '../energy/energy_policy.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import 'ai_engine.dart';
+import '../ui/format.dart' show toIsoDate;
 import 'assistant.dart';
 import 'embedded_engine.dart';
 import 'model_manager.dart';
+import 'web_lookup.dart';
 
 enum AiMode {
   none('Désactivée (règles simples)'),
@@ -42,6 +44,7 @@ class AiConfig {
     this.threads,
     this.autoSuggest = true,
     this.userDisabled = false,
+    this.web = false,
   });
 
   final AiMode mode;
@@ -59,12 +62,18 @@ class AiConfig {
   /// le modèle finit de se télécharger.
   final bool userDisabled;
 
+  /// Autoriser l'IA à chercher sur internet (Wikipédia). Décoché par
+  /// défaut : des mots du titre des tâches sortent alors de l'appareil.
+  /// Propre à chaque appareil.
+  final bool web;
+
   Map<String, Object?> toJson() => {
     'mode': mode.name,
     'model_path': modelPath,
     'threads': threads,
     'auto_suggest': autoSuggest,
     'user_disabled': userDisabled,
+    'internet': web,
   };
 
   factory AiConfig.fromJson(Map<String, dynamic> j) => AiConfig(
@@ -74,6 +83,7 @@ class AiConfig {
     threads: j['threads'] as int?,
     autoSuggest: j['auto_suggest'] as bool? ?? true,
     userDisabled: j['user_disabled'] as bool? ?? false,
+    web: j['internet'] == true,
   );
 
   AiConfig copyWith({
@@ -82,12 +92,14 @@ class AiConfig {
     int? Function()? threads,
     bool? autoSuggest,
     bool? userDisabled,
+    bool? web,
   }) => AiConfig(
     mode: mode ?? this.mode,
     modelPath: modelPath ?? this.modelPath,
     threads: threads != null ? threads() : this.threads,
     autoSuggest: autoSuggest ?? this.autoSuggest,
     userDisabled: userDisabled ?? this.userDisabled,
+    web: web ?? this.web,
   );
 }
 
@@ -157,9 +169,11 @@ class AiController extends ChangeNotifier {
     this.models,
     EnergyMonitor? energy,
     this.backgroundEnabled = true,
+    DateTime Function()? clock,
     @visibleForTesting AiEngine Function(AiConfig)? engineFactory,
   }) : energy =
            energy ?? EnergyMonitor.fixed(const EnergyState(charging: true)),
+       _clock = clock ?? DateTime.now,
        _engineFactory = engineFactory ?? _defaultEngine {
     this.energy.addListener(_onEnergy);
     state.addListener(_onState);
@@ -174,6 +188,7 @@ class AiController extends ChangeNotifier {
   final EnergyMonitor energy;
   final bool backgroundEnabled;
   final AiEngine Function(AiConfig) _engineFactory;
+  final DateTime Function() _clock;
 
   AiConfig config = const AiConfig();
   AiEngine? _engine;
@@ -298,7 +313,7 @@ class AiController extends ChangeNotifier {
                 ? c.copyWith(modelPath: models!.path)
                 : c,
           );
-    assistant = Assistant(_engine);
+    assistant = Assistant(_engine, web: c.web ? WebLookup() : null);
     lastError = null;
   }
 
@@ -354,10 +369,11 @@ class AiController extends ChangeNotifier {
       _syncHold();
       return;
     }
+    if (config.mode != AiMode.none) _relancer();
     // Suggestions déjà calculées mais pas encore appliquées (version 0.1.0,
     // ou reçues d'un autre appareil) : appliquées sans recalcul, ce qui ne
     // coûte rien en énergie.
-    for (final t in state.openTasks) {
+    for (final t in state.allOpenTasks) {
       if (_applying.contains(t.id)) continue;
       final s = suggestionFor(t.id);
       if (s != null) {
@@ -373,7 +389,7 @@ class AiController extends ChangeNotifier {
     }
     if (_engine == null) return;
     final before = _queue.length;
-    for (final t in state.openTasks) {
+    for (final t in state.allOpenTasks) {
       if (_seen.add(t.id) &&
           !state.analyzedByAi(t.id) &&
           (t.dueDate == null ||
@@ -398,7 +414,9 @@ class AiController extends ChangeNotifier {
       // 0.2.2, une suggestion de fond en cours était jetée (Pixel 8,
       // 10/12/2026 : 4 min de processeur perdues).
       _idle?.cancel();
-      final queued = _queue.isNotEmpty && energy.policy.backgroundAiAllowed(s);
+      final queued =
+          (_queue.isNotEmpty || _listsRunning) &&
+          energy.policy.backgroundAiAllowed(s);
       if (!busy && !_draining && !queued) _engine?.unload();
     }
     if (_queue.isNotEmpty) _notify();
@@ -419,7 +437,7 @@ class AiController extends ChangeNotifier {
         backgroundEnabled &&
         config.autoSuggest &&
         _engine != null &&
-        _queue.isNotEmpty &&
+        (_queue.isNotEmpty || _listsRunning) &&
         energy.policy.backgroundAiAllowed(energy.state);
     if (want && !_holding && energy.state.foreground) {
       _holding = true;
@@ -431,7 +449,7 @@ class AiController extends ChangeNotifier {
   }
 
   void _scheduleQueue() {
-    if (_queue.isEmpty || _draining) return;
+    if (_draining || (_queue.isEmpty && !_listsDue)) return;
     if (!energy.policy.backgroundAiAllowed(energy.state)) return;
     _queueTimer?.cancel();
     // Petit délai : l'utilisateur est peut-être encore en train de saisir.
@@ -466,11 +484,7 @@ class AiController extends ChangeNotifier {
           ...energy.state.toJournal(),
         });
         try {
-          final s = await assistant.suggest(
-            task,
-            state.openTasks,
-            DateTime.now(),
-          );
+          final s = await assistant.suggest(task, state.allOpenTasks, _clock());
           await autoApply(id, s);
           _queue.remove(id);
           _runDone++;
@@ -497,6 +511,23 @@ class AiController extends ChangeNotifier {
           _stalled = true;
           _notify();
           break;
+        }
+      }
+      if (!failed &&
+          _queue.isEmpty &&
+          !busy &&
+          _listsDue &&
+          energy.policy.backgroundAiAllowed(energy.state)) {
+        _listsRunning = true;
+        _syncHold();
+        try {
+          await _computeLists(assistant);
+        } catch (e) {
+          // Pas de nouvel essai en boucle : au prochain lancement.
+          _listsFailed = true;
+          debugPrint('IA : listes non proposées : $e');
+        } finally {
+          _listsRunning = false;
         }
       }
     } finally {
@@ -598,7 +629,7 @@ class AiController extends ChangeNotifier {
         'importance': task.importance.name,
         'duree': task.estimateMinutes,
       },
-      'autres_taches': state.openTasks.length - 1,
+      'autres_taches': state.allOpenTasks.length - 1,
     });
     if (due != null || imp != null || minutes != null) {
       await state.updateItem(task, (i) {
@@ -617,8 +648,200 @@ class AiController extends ChangeNotifier {
       taskId,
       TaskSuggestion(reason: s.reason, byAi: s.byAi),
     );
-    if (analyzed) await state.markAiAnalyzed(taskId);
+    if (analyzed) {
+      await state.markAiAnalyzed(
+        taskId,
+        note: {
+          'raison': s.reason,
+          'premier_pas': ?s.firstStep,
+          'genre': ?s.genre,
+          // Valeurs posées par l'IA : elle ne relancera que celles-là.
+          'echeance': ?due,
+          if (imp != null) ...{'importance': imp.value, 'base': imp.value},
+        },
+      );
+    }
   }
+
+  // ------------------------------------------------------------- Relance
+
+  String? _relanceJour;
+
+  /// Échéance choisie par l'IA et dépassée : l'importance (si l'IA l'a
+  /// choisie aussi) monte d'un niveau, puis d'un autre après une semaine,
+  /// pour que la tâche remonte dans la liste au lieu de s'y oublier.
+  /// L'échéance dépassée n'est pas repoussée : la décaler en silence
+  /// aiderait à repousser. Ce que l'utilisateur a choisi ou corrigé n'est
+  /// jamais touché. Sans modèle : aucun calcul, une fois par jour.
+  void _relancer() {
+    final now = _clock();
+    final jour = toIsoDate(now);
+    if (_relanceJour == jour) return;
+    _relanceJour = jour;
+    final t0 = DateTime.utc(now.year, now.month, now.day);
+    for (final t in state.allOpenTasks) {
+      final note = state.aiNote(t.id);
+      final base = note['base'];
+      if (base is! int ||
+          t.dueDate == null ||
+          note['echeance'] != t.dueDate ||
+          note['importance'] != t.importance.value ||
+          state.isBlocked(t)) {
+        continue;
+      }
+      final d = DateTime.parse(t.dueDate!);
+      final retard = t0.difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+      if (retard < 1) continue;
+      final max = note['genre'] == 'rangement_loisir'
+          ? Importance.normal
+          : Importance.high;
+      final cible = (base + (retard >= 7 ? 2 : 1)).clamp(base, max.value);
+      if (cible <= t.importance.value) continue;
+      unawaited(_releverImportance(t, note, Importance.fromValue(cible)));
+    }
+  }
+
+  Future<void> _releverImportance(
+    Item t,
+    Map<String, dynamic> note,
+    Importance imp,
+  ) async {
+    await state.updateItem(t, (i) => i.importance = imp, origine: 'ia_relance');
+    await state.saveAiNote(t.id, {...note, 'importance': imp.value});
+  }
+
+  /// Vrai si l'IA a relevé l'importance de cette tâche en retard.
+  bool wasBoosted(Item t) {
+    final n = state.aiNote(t.id);
+    final base = n['base'];
+    return base is int &&
+        n['importance'] == t.importance.value &&
+        t.importance.value > base;
+  }
+
+  // -------------------------------------------------------------- Listes
+
+  static const _listsId = 'ia-listes';
+
+  /// Tâches nouvelles sans liste qu'il faut pour relancer un calcul.
+  static const _newForLists = 3;
+
+  bool _listsRunning = false;
+  bool _listsFailed = false;
+
+  Set<String> _strings(String cle) =>
+      ((state.aiRecord(_listsId)[cle] as List?) ?? const [])
+          .whereType<String>()
+          .toSet();
+
+  /// Le moment de chercher des listes : assez de tâches sans liste que
+  /// l'IA n'a pas encore regardées, et aucune proposition en attente.
+  bool get _listsDue {
+    if (!backgroundEnabled ||
+        !config.autoSuggest ||
+        _engine == null ||
+        _listsFailed ||
+        listProposals.isNotEmpty) {
+      return false;
+    }
+    final vues = _strings('vues');
+    return state.allOpenTasks
+            .where(
+              (t) => state.listById(t.listId) == null && !vues.contains(t.id),
+            )
+            .length >=
+        _newForLists;
+  }
+
+  /// Listes proposées par l'IA, en attente de réponse. Les tâches
+  /// supprimées ou rangées depuis en sont retirées.
+  List<ListProposal> get listProposals {
+    final brut = state.aiRecord(_listsId)['propositions'];
+    if (brut is! List) return const [];
+    final out = <ListProposal>[];
+    for (final b in brut) {
+      final p = ListProposal.fromJson(b);
+      if (p == null) continue;
+      if (p.listId != null && state.listById(p.listId) == null) continue;
+      final ids = [
+        for (final id in p.itemIds)
+          if (state.itemById(id) case final i?
+              when i.isTask && state.listById(i.listId) == null)
+            id,
+      ];
+      if (!ids.any((id) => !state.itemById(id)!.done)) continue;
+      out.add(ListProposal(name: p.name, itemIds: ids, listId: p.listId));
+    }
+    return out;
+  }
+
+  Future<void> _computeLists(Assistant a) async {
+    final taches = state.unlistedTasks();
+    final refuses = _strings('refusees');
+    final sw = Stopwatch()..start();
+    final l = await a.proposeLists(taches, [
+      for (final x in state.lists) (x, state.sampleTitles(x.id)),
+    ], refused: refuses);
+    UsageJournal.log('ia_listes', {
+      'taches': taches.length,
+      'duree_ms': sw.elapsedMilliseconds,
+      'propositions': [for (final p in l) '${p.name} (${p.itemIds.length})'],
+    });
+    await _saveLists(l, refuses, taches.map((t) => t.id).toSet());
+  }
+
+  Future<void> _saveLists(
+    List<ListProposal> l,
+    Set<String> refuses,
+    Set<String> vues,
+  ) => state.saveAiRecord(_listsId, {
+    'propositions': [for (final p in l) p.toJson()],
+    'refusees': refuses.toList(),
+    'vues': vues.toList(),
+  });
+
+  /// Cherche des listes à la demande. Renvoie le nombre de propositions.
+  Future<int> askLists() async {
+    await run(_computeLists);
+    return listProposals.length;
+  }
+
+  /// Accepte [p] : la liste est créée si besoin, sous le nom [name], et les
+  /// tâches [itemIds] y sont rangées.
+  Future<void> acceptList(
+    ListProposal p, {
+    String? name,
+    Iterable<String>? itemIds,
+  }) async {
+    final nom = (name ?? p.name).trim();
+    final existante =
+        state.listById(p.listId) ??
+        state.lists
+            .where((l) => AppState.foldText(l.name) == AppState.foldText(nom))
+            .firstOrNull;
+    final liste = existante ?? await state.createList(nom, select: false);
+    for (final id in itemIds ?? p.itemIds) {
+      final i = state.itemById(id);
+      if (i != null) {
+        await state.updateItem(
+          i,
+          (x) => x.listId = liste.id,
+          origine: 'ia_acceptee',
+        );
+      }
+    }
+    await _dropProposal(p);
+  }
+
+  /// Refuse [p]. Un nom de nouvelle liste refusé n'est plus proposé.
+  Future<void> refuseList(ListProposal p) =>
+      _dropProposal(p, refused: p.listId == null);
+
+  Future<void> _dropProposal(ListProposal p, {bool refused = false}) =>
+      _saveLists(listProposals.where((x) => x.name != p.name).toList(), {
+        ..._strings('refusees'),
+        if (refused) p.name,
+      }, _strings('vues'));
 
   /// Applique une suggestion à une tâche (champs choisis par l'utilisateur).
   Future<void> applySuggestion(

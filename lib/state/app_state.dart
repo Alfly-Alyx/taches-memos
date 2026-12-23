@@ -145,7 +145,7 @@ class AppState extends ChangeNotifier {
     return PlannedPeriod.later;
   }
 
-  Future<TaskList> createList(String name) async {
+  Future<TaskList> createList(String name, {bool select = true}) async {
     final now = _now();
     final position = lists.isEmpty
         ? 0
@@ -160,8 +160,10 @@ class AppState extends ChangeNotifier {
     );
     _lists[list.id] = list;
     await _db.saveList(list);
-    selectedListId = list.id;
-    planned = false;
+    if (select) {
+      selectedListId = list.id;
+      planned = false;
+    }
     notifyListeners();
     return list;
   }
@@ -266,6 +268,42 @@ class AppState extends ChangeNotifier {
     }
     return result;
   }
+
+  /// Tâches non terminées de toutes les listes, quelle que soit la vue
+  /// affichée, par priorité. Pour l'IA : avec [openTasks], les tâches des
+  /// listes non affichées n'étaient ni analysées ni connues.
+  List<Item> get allOpenTasks {
+    final today = _clock();
+    return _items.values
+        .where((i) => !i.deleted && i.isTask && !i.done)
+        .toList()
+      ..sort((a, b) => comparePriority(a, b, today));
+  }
+
+  /// Tâches sans liste, à faire ou terminées depuis moins de [days] jours :
+  /// ce que l'IA regarde pour proposer des listes (les tâches faites
+  /// montrent ce qui revient souvent).
+  List<Item> unlistedTasks({int days = 60}) {
+    final depuis = _now() - Duration(days: days).inMilliseconds;
+    return [
+      ...allOpenTasks.where((i) => listById(i.listId) == null),
+      ..._items.values.where(
+        (i) =>
+            !i.deleted &&
+            i.isTask &&
+            i.done &&
+            (i.completedAt ?? 0) >= depuis &&
+            listById(i.listId) == null,
+      ),
+    ];
+  }
+
+  /// Titres de quelques tâches de la liste [listId], en exemple.
+  List<String> sampleTitles(String listId, [int max = 4]) => _items.values
+      .where((i) => !i.deleted && i.isTask && i.listId == listId)
+      .map((i) => i.title)
+      .take(max)
+      .toList();
 
   /// Tâches terminées de la liste affichée, les plus récentes d'abord.
   List<Item> get completedTasks =>
@@ -1039,7 +1077,10 @@ class AppState extends ChangeNotifier {
 
   /// Marque la tâche comme analysée par l'IA de fond (voir [analyzedByAi]),
   /// sans changer ce qui est proposé.
-  Future<void> markAiAnalyzed(String taskId) async {
+  Future<void> markAiAnalyzed(
+    String taskId, {
+    Map<String, Object?>? note,
+  }) async {
     final cur = _suggestions[taskId];
     Map<String, dynamic> j = {};
     if (cur != null) {
@@ -1049,6 +1090,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     j['v'] = 2;
+    if (note != null) j['note'] = note;
     if (cur != null) {
       cur.data = jsonEncode(j);
       _touch(cur);
@@ -1092,6 +1134,40 @@ class AppState extends ChangeNotifier {
       _suggestions[taskId] = s;
       await _db.saveSuggestion(s);
     }
+    notifyListeners();
+  }
+
+  /// Enregistrement libre de l'IA rangé avec les suggestions (et donc
+  /// synchronisé avec elles) sous [id], qui n'est pas celui d'une tâche.
+  Map<String, dynamic> aiRecord(String id) => _aiJson(id);
+
+  Future<void> saveAiRecord(String id, Map<String, Object?> data) =>
+      saveSuggestion(id, jsonEncode(data));
+
+  Map<String, dynamic> _aiJson(String id) {
+    final s = _suggestions[id];
+    if (s == null) return {};
+    try {
+      final d = jsonDecode(s.data);
+      return d is Map<String, dynamic> ? d : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Ce que l'IA a décidé pour une tâche (explication, premier pas, valeurs
+  /// posées), gardé après l'application. Vide si rien.
+  Map<String, dynamic> aiNote(String taskId) {
+    final n = _aiJson(taskId)['note'];
+    return n is Map<String, dynamic> ? n : {};
+  }
+
+  Future<void> saveAiNote(String taskId, Map<String, Object?> note) async {
+    final cur = _suggestions[taskId];
+    if (cur == null) return;
+    cur.data = jsonEncode({..._aiJson(taskId), 'note': note});
+    _touch(cur);
+    await _db.saveSuggestion(cur);
     notifyListeners();
   }
 

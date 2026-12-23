@@ -222,6 +222,7 @@ void main() {
       db: pc.db,
       state: pc.state,
       energy: energy,
+      clock: () => DateTime(2026, 12, 11),
       engineFactory: (_) => engine,
     );
     addTearDown(ai.dispose);

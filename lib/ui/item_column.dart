@@ -11,6 +11,7 @@ import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
 import 'format.dart';
 import 'item_tile.dart';
+import 'list_proposals.dart';
 import 'multi_select.dart';
 import 'theme.dart';
 import 'update_ui.dart';
@@ -142,6 +143,10 @@ class ItemColumn extends StatelessWidget {
               child: FilterBar(kind: kind),
             ),
           const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
+          if (isTask)
+            const ListProposalBanner(
+              padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
             child: SelectionBar(kind: kind),
@@ -286,6 +291,15 @@ class ItemColumn extends StatelessWidget {
             const _ModelBanner(padding: EdgeInsets.fromLTRB(48, 20, 40, 0)),
           ),
         ),
+        if (isTask)
+          SliverToBoxAdapter(
+            child: centered(
+              padding: EdgeInsets.zero,
+              const ListProposalBanner(
+                padding: EdgeInsets.fromLTRB(48, 18, 40, 0),
+              ),
+            ),
+          ),
         SliverToBoxAdapter(
           child: centered(
             padding: const EdgeInsets.fromLTRB(48, 18, 40, 0),

@@ -251,19 +251,19 @@ void main() {
         return r.dueDate;
       }
 
-      // Entretien : du 14 au 28/12 ; trop tôt → le 14, dans la fourchette
+      // Entretien : du 11 au 19/12 ; trop tôt → le 11, dans la fourchette
       // → inchangée.
-      expect(await date(four, 'entretien', '2026-12-09', lundi), '2026-12-14');
-      expect(await date(four, 'entretien', '2026-12-20', lundi), '2026-12-20');
+      expect(await date(four, 'entretien', '2026-12-09', lundi), '2026-12-11');
+      expect(await date(four, 'entretien', '2026-12-18', lundi), '2026-12-18');
       // Pas de fourchette pour un événement.
       expect(await date(four, 'evenement', '2026-12-09', lundi), '2026-12-09');
       // Repère de date dans le titre : la date n'est pas touchée.
       expect(await date(caf, 'demarche', '2026-12-09', lundi), '2026-12-09');
-      // Borne un jour férié (1er janvier) : la veille.
+      // Borne un jour férié (Noël) : la veille.
       final vendredi = DateTime(2026, 12, 11);
       expect(
         await date(sac, 'achat_objet', '2027-01-05', vendredi),
-        '2026-12-31',
+        '2026-12-24',
       );
       // Noël dans la fourchette d'un achat : la veille.
       expect(
@@ -298,7 +298,7 @@ void main() {
         },
       ]);
       final r = await Assistant(e).suggest(four, [four], lundi);
-      expect(r.dueDate, '2026-12-14');
+      expect(r.dueDate, '2026-12-11');
       expect(r.reason, 'Nettoyer le four. ${Assistant.quand('entretien')}');
       expect(
         suggestionHints(santa, [], lundi).single,
