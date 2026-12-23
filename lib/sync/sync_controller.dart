@@ -75,6 +75,9 @@ class SyncController extends ChangeNotifier {
   Timer? _debounce;
   bool _running = false;
   bool _again = false;
+
+  /// Synchronisation en cours (terminée avec les reprises enchaînées).
+  Completer<void>? _current;
   bool _reloading = false;
 
   /// Modification locale faite pendant une synchronisation : elle n'est
@@ -393,9 +396,10 @@ class SyncController extends ChangeNotifier {
     if (engine == null) return;
     if (_running) {
       _again = true;
-      return;
+      return _current!.future;
     }
     _running = true;
+    final current = _current = Completer<void>();
     _debounce?.cancel();
     status = SyncStatus.syncing;
     notifyListeners();
@@ -456,7 +460,45 @@ class SyncController extends ChangeNotifier {
         _onLocalChange();
       }
       notifyListeners();
+      current.complete();
     }
+  }
+
+  /// À la fermeture de l'appli : envoie tout de suite ce qui n'est pas
+  /// encore parti, en attendant au plus [limit].
+  ///
+  /// Sans cela, une tâche cochée juste avant de fermer la fenêtre restait
+  /// sur cet appareil jusqu'au lancement suivant (PC, 22/12/2026 : quatre
+  /// coches jamais envoyées, l'appli fermée avant la synchro prévue
+  /// 10 secondes après la modification).
+  Future<void> flushBeforeExit({
+    Duration limit = const Duration(seconds: 8),
+  }) async {
+    if (_engine == null) return;
+    final sw = Stopwatch()..start();
+    final waiting = _debounce?.isActive ?? false;
+    final pending = await db.pendingCount();
+    if (!waiting && !_running && pending == 0) return;
+    _debounce?.cancel();
+    var finished = true;
+    try {
+      // Une synchro déjà en cours a pu lire les modifications avant les
+      // dernières : on enchaîne jusqu'à ce que tout soit parti.
+      await () async {
+        do {
+          await syncNow();
+        } while (status != SyncStatus.error && await db.pendingCount() > 0);
+      }().timeout(limit);
+    } on TimeoutException {
+      finished = false;
+    }
+    UsageJournal.log('synchro_fermeture', {
+      'a_envoyer': pending,
+      'reste': await db.pendingCount(),
+      'termine': finished,
+      'duree_ms': sw.elapsedMilliseconds,
+    });
+    await UsageJournal.current?.flush();
   }
 
   static String _describe(Object e) => switch (e) {
