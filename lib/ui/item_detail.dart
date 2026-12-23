@@ -856,7 +856,7 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
     });
     try {
       final s = await ai.run(
-        (a) => a.suggest(widget.task, state.openTasks, DateTime.now()),
+        (a) => a.suggest(widget.task, state.allOpenTasks, DateTime.now()),
       );
       await ai.storeSuggestion(widget.task.id, s);
       if (s.isEmpty) _error = tr('Aucune suggestion.');
@@ -939,6 +939,13 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
         );
       }
     }
+    // Suggestion déjà appliquée par l'IA : l'explication et le premier pas
+    // restent lisibles.
+    final note = s == null ? state.aiNote(task.id) : const <String, dynamic>{};
+    final raison = s?.reason ?? (note['raison'] as String? ?? '');
+    final pas = s?.firstStep ?? note['premier_pas'] as String?;
+    final pasPris =
+        pas == null || task.done || task.steps.any((x) => x.title == pas);
     final p = Palette.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -974,11 +981,32 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
                   ),
               ],
             ),
-            if (s != null && s.reason.isNotEmpty)
+            if (raison.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(s.reason, style: theme.textTheme.bodySmall),
+                child: Text(raison, style: theme.textTheme.bodySmall),
               ),
+            if (ai.wasBoosted(task))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  tr('Échéance dépassée : l\'IA a relevé l\'importance.'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            if (!pasPris) ...[
+              const SizedBox(height: 6),
+              Text(
+                tr('Pour démarrer : {pas}', {'pas': pas}),
+                style: theme.textTheme.bodyMedium,
+              ),
+              TextButton.icon(
+                key: const ValueKey('first-step'),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(tr('Ajouter comme étape')),
+                onPressed: () => state.addStep(task, pas),
+              ),
+            ],
             if (chips.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: chips),

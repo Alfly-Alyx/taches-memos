@@ -5,6 +5,7 @@ import '../l10n/tr.dart';
 import '../model/models.dart';
 import '../ui/format.dart' show toIsoDate;
 import 'ai_engine.dart';
+import 'web_lookup.dart';
 
 /// Suggestions pour une tâche. Les champs `null` : pas de proposition.
 class TaskSuggestion {
@@ -16,6 +17,7 @@ class TaskSuggestion {
     this.reason = '',
     this.byAi = false,
     this.genre,
+    this.firstStep,
   });
 
   final String? dueDate;
@@ -33,6 +35,10 @@ class TaskSuggestion {
   /// pour le journal et le banc.
   final String? genre;
 
+  /// Petite action pour commencer (quelques minutes), proposée pour les
+  /// tâches qu'on repousse facilement.
+  final String? firstStep;
+
   bool get isEmpty =>
       dueDate == null &&
       importance == null &&
@@ -47,6 +53,7 @@ class TaskSuggestion {
     'reason': reason,
     'by_ai': byAi,
     if (genre != null) 'genre': genre,
+    if (firstStep != null) 'premier_pas': firstStep,
   };
 
   /// Relit une suggestion enregistrée. Les valeurs invalides (venant par
@@ -68,6 +75,7 @@ class TaskSuggestion {
       reason: j['reason'] is String ? j['reason'] as String : '',
       byAi: j['by_ai'] == true,
       genre: j['genre'] is String ? j['genre'] as String : null,
+      firstStep: j['premier_pas'] is String ? j['premier_pas'] as String : null,
     );
   }
 }
@@ -77,6 +85,36 @@ class MergeResult {
   MergeResult(this.title, this.body);
   final String title;
   final String body;
+}
+
+/// Liste proposée par l'IA pour des tâches qui n'en ont pas.
+class ListProposal {
+  ListProposal({required this.name, required this.itemIds, this.listId});
+
+  final String name;
+
+  /// Tâches à y ranger.
+  final List<String> itemIds;
+
+  /// Liste existante, ou `null` si la liste est à créer.
+  final String? listId;
+
+  Map<String, Object?> toJson() => {
+    'nom': name,
+    'taches': itemIds,
+    if (listId != null) 'liste': listId,
+  };
+
+  static ListProposal? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final nom = j['nom'], ids = j['taches'], liste = j['liste'];
+    if (nom is! String || nom.isEmpty || ids is! List) return null;
+    return ListProposal(
+      name: nom,
+      itemIds: ids.whereType<String>().toList(),
+      listId: liste is String ? liste : null,
+    );
+  }
 }
 
 const _weekdays = [
@@ -325,7 +363,7 @@ String get _system =>
 /// identifiants connus) avant d'être proposées ; rien n'est appliqué sans
 /// l'accord de l'utilisateur.
 class Assistant {
-  Assistant(this.engine, {this.temperature = 0});
+  Assistant(this.engine, {this.temperature = 0, this.web});
 
   final AiEngine? engine;
 
@@ -335,7 +373,19 @@ class Assistant {
   /// 97 % à 0, 81 % à 0,2 sur le même passage).
   final double temperature;
 
+  /// Recherche sur internet, seulement si l'utilisateur l'a autorisée.
+  final WebLookup? web;
+
   bool get hasModel => engine != null;
+
+  /// Ce que Wikipédia dit du sujet, à ajouter à la demande (ou rien).
+  Future<String> _renseignements(Item item) async {
+    final r = await web?.lookup(item);
+    return r == null
+        ? ''
+        : 'Renseignements trouvés sur Wikipédia (parfois hors sujet : '
+              'dans ce cas, ignore-les) : $r\n';
+  }
 
   // ------------------------------------------------------------ Suggestions
 
@@ -349,17 +399,25 @@ class Assistant {
   /// surlendemain, poche poubelle et rendez-vous à prendre la semaine
   /// suivante, malgré les fourchettes écrites dans la consigne). Sans
   /// fourchette : la date vient du texte ou d'un événement.
+  ///
+  /// Délais courts exprès (demande du 22/12/2026 : aider quelqu'un qui
+  /// repousse à agir). Une échéance lointaine dit « rien ne presse » : dans
+  /// un essai sur 3 276 personnes, le délai d'un mois donne moins de
+  /// réponses que celui d'une semaine (Knowles, Servátka, Sullivan et Genç,
+  /// 2022). Et on repousse surtout ce qui est désagréable ou lointain
+  /// (Steel, 2007) : démarches et rendez-vous à prendre passent en premier.
+  /// Rien au-delà de trois semaines.
   static const fourchettes = <String, (int, int)?>{
     'urgence': (0, 1),
     'geste_quotidien': (0, 2),
     'courses': (1, 5),
-    'prendre_rdv': (1, 5),
-    'demarche': (7, 14),
-    'visite': (7, 14),
-    'achat_objet': (7, 21),
-    'entretien': (7, 21),
+    'prendre_rdv': (1, 3),
+    'demarche': (2, 6),
+    'visite': (3, 10),
+    'achat_objet': (4, 14),
+    'entretien': (4, 12),
     'aller_rdv': (7, 21),
-    'rangement_loisir': (21, 42),
+    'rangement_loisir': (10, 21),
     'evenement': null,
     'date_donnee': null,
   };
@@ -375,37 +433,63 @@ class Assistant {
     'urgence': 'Urgent : aujourd\'hui ou demain.',
     'geste_quotidien': 'Geste du quotidien : dans les deux jours.',
     'courses': 'Course courante : dans les cinq jours.',
-    'prendre_rdv': 'Rendez-vous à prendre : dans les cinq jours.',
-    'demarche': 'Démarche sans date : d\'ici une à deux semaines.',
-    'visite': 'Proche à voir ou à appeler : d\'ici une à deux semaines.',
-    'achat_objet': 'Achat d\'un objet durable : d\'ici une à trois semaines.',
-    'entretien': 'Entretien : d\'ici une à trois semaines.',
+    'prendre_rdv': 'Rendez-vous à prendre : dans les trois jours.',
+    'demarche': 'Démarche, facile à repousser : dans les six jours.',
+    'visite': 'Proche à voir ou à appeler : dans les dix jours.',
+    'achat_objet': 'Achat d\'un objet durable : dans les deux semaines.',
+    'entretien': 'Entretien : dans les douze jours.',
     'aller_rdv':
         'Rendez-vous à prendre d\'abord : d\'ici une à trois semaines.',
-    'rangement_loisir': 'Rien ne presse : d\'ici trois à six semaines.',
+    'rangement_loisir':
+        'Sans urgence, mais avec une date : d\'ici dix jours à trois semaines.',
   };
 
   static const _quandEn = {
     'urgence': 'Urgent: today or tomorrow.',
     'geste_quotidien': 'Daily chore: within two days.',
     'courses': 'Everyday shopping: within five days.',
-    'prendre_rdv': 'Appointment to book: within five days.',
-    'demarche': 'Paperwork with no date: within one to two weeks.',
-    'visite': 'Someone to see or call: within one to two weeks.',
-    'achat_objet': 'Lasting item to buy: within one to three weeks.',
-    'entretien': 'Upkeep: within one to three weeks.',
+    'prendre_rdv': 'Appointment to book: within three days.',
+    'demarche': 'Paperwork, easy to put off: within six days.',
+    'visite': 'Someone to see or call: within ten days.',
+    'achat_objet': 'Lasting item to buy: within two weeks.',
+    'entretien': 'Upkeep: within twelve days.',
     'aller_rdv': 'Appointment to book first: within one to three weeks.',
-    'rangement_loisir': 'No hurry: within three to six weeks.',
+    'rangement_loisir':
+        'Not urgent, but dated: within ten days to three weeks.',
   };
 
   /// Genres pour lesquels un jour férié est évité (magasins et services
   /// fermés).
+  /// Genres qu'on repousse volontiers alors qu'ils comptent (papiers,
+  /// argent, santé) : jamais « basse », et un premier pas est proposé.
+  static const _repousses = {'demarche', 'prendre_rdv'};
+
+  /// Genres faits d'un seul geste : pas de premier pas.
+  static const _unSeulGeste = {'urgence', 'geste_quotidien', 'courses'};
+
   static const _sansFerie = {
     'courses',
     'prendre_rdv',
     'demarche',
     'achat_objet',
   };
+
+  static final _appel = RegExp(r'^(r?appeler|telephoner|call|phone)\b');
+  static final _paiement = RegExp(r'^(payer|regler|pay)\b');
+  static final _preparatif = RegExp(
+    r'^(prepar|organis|cadeau|achat|achet|trouver|prepare|organi[sz]e|gift|buy)',
+  );
+
+  /// Tâche d'un quart d'heure au plus : à faire dans les deux jours, quel
+  /// que soit son genre. Journaux d'usage du 21 au 23/12/2026 : les six
+  /// échéances posées par l'IA ont toutes été changées, quatre avancées au
+  /// jour même ou au lendemain (facture à payer, message à écrire).
+  static const _minutesCourte = 15;
+  static const _joursCourte = 2;
+
+  /// Délai quand le modèle dit « date donnée » alors que ni le titre ni la
+  /// note n'en donnent.
+  static const _sansDateEcrite = (1, 7);
 
   static const genres = [
     'urgence',
@@ -445,6 +529,10 @@ class Assistant {
         'items': {'type': 'integer', 'minimum': 1, 'maximum': 99},
         'maxItems': 5,
       },
+      'premier_pas': {
+        'type': ['string', 'null'],
+        'maxLength': 90,
+      },
     },
     'required': [
       'analyse',
@@ -453,6 +541,7 @@ class Assistant {
       'importance',
       'duree_minutes',
       'depend_de',
+      'premier_pas',
     ],
   };
 
@@ -505,16 +594,17 @@ Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou �
 N'invente rien : aucun fait, aucune date, aucun événement ni aucune personne que le titre ou la note ne donne pas.
 Réponds dans cet ordre :
 - analyse : une ou deux phrases courtes sur CETTE tâche seulement, tirées uniquement du titre et de la note : ce que la tâche demande vraiment. Sans date ni délai, sans citer les autres tâches, sauf celle dont elle dépend, ni ces consignes ;
-- genre : urgence (fuite, panne, sécurité, date limite très proche) ; geste_quotidien (petite tâche ménagère qui revient souvent : vider le lave-vaisselle, lancer une lessive, sortir les poubelles, arroser les plantes) ; courses (acheter ce qui s'use et se rachète : nourriture, carburant, animal, produits ménagers ou d'hygiène) ; prendre_rdv (appeler ou réserver un rendez-vous, une table, une place) ; demarche (papiers, facture, abonnement, banque, cadeau sans date) ; visite (rendre visite ou téléphoner à un proche) ; achat_objet (acheter ou choisir un objet qui dure : outil, meuble, appareil, vêtement, sac, équipement) ; entretien (ménage de fond, jardin, voiture, mises à jour, petites réparations ; un achat n'est jamais de l'entretien) ; aller_rdv (aller à un rendez-vous qu'une autre tâche doit d'abord prendre) ; rangement_loisir (rangement, tri, loisir, sortie, projet personnel, voyage sans date, « un jour ») ; evenement (préparer une fête, Noël, un échange de cadeaux, un anniversaire) ; date_donnee (le titre ou la note donne une date ou un jour) ;
-- echeance : AAAA-MM-JJ, toujours. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; un message ou une préparation « pour samedi » = au plus tard la veille). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est 3 à 7 jours AVANT l'événement. Sinon, une date dans la fourchette du genre : urgence ${d(0)} ou ${d(1)} ; geste_quotidien du ${d(0)} au ${d(2)} ; courses et prendre_rdv du ${d(1)} au ${d(5)} ; demarche et visite du ${d(7)} au ${d(14)} ; achat_objet, entretien et aller_rdv du ${d(7)} au ${d(21)} ; rangement_loisir du ${d(21)} au ${d(42)}. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
-- importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, ranger le garage, la cave ou une pièce, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le titre ou la note signale une urgence. Préparer un voyage ou un projet sans date est normal ;
+- genre : urgence (fuite, panne, sécurité, date limite très proche) ; geste_quotidien (petite tâche ménagère qui revient souvent : vider le lave-vaisselle, lancer une lessive (« faire une machine »), sortir les poubelles, arroser les plantes) ; courses (acheter ce qui s'use et se rachète : nourriture, carburant, animal, produits ménagers ou d'hygiène) ; prendre_rdv (appeler ou réserver un rendez-vous, une table, une place) ; demarche (papiers, facture, abonnement, banque, cadeau sans date) ; visite (rendre visite ou téléphoner à un proche) ; achat_objet (acheter ou choisir un objet qui dure : outil, meuble, appareil, vêtement, sac, équipement) ; entretien (ménage de fond, jardin, voiture, mises à jour, petites réparations ; un achat n'est jamais de l'entretien) ; aller_rdv (aller à un rendez-vous qu'une autre tâche doit d'abord prendre) ; rangement_loisir (rangement, tri, loisir, sortie, projet personnel, voyage sans date, « un jour ») ; evenement (préparer une fête, Noël, un échange de cadeaux, un anniversaire) ; date_donnee (le titre ou la note donne une date ou un jour) ;
+- echeance : AAAA-MM-JJ, toujours. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; un message ou une préparation « pour samedi » = au plus tard la veille). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est 3 à 7 jours AVANT l'événement. Sinon, une date dans la fourchette du genre : urgence ${d(0)} ou ${d(1)} ; geste_quotidien du ${d(0)} au ${d(2)} ; courses du ${d(1)} au ${d(5)} ; prendre_rdv du ${d(1)} au ${d(3)} ; demarche du ${d(2)} au ${d(6)} ; visite du ${d(3)} au ${d(10)} ; achat_objet du ${d(4)} au ${d(14)} ; entretien du ${d(4)} au ${d(12)} ; aller_rdv du ${d(7)} au ${d(21)} ; rangement_loisir du ${d(10)} au ${d(21)}. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
+- importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, ranger le garage, la cave ou une pièce, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le titre ou la note signale une urgence. Préparer un voyage ou un projet sans date est normal. Juge les conséquences si ce n'est jamais fait, pas la facilité ni l'envie : une démarche, une facture, un soin ou une promesse faite à quelqu'un est au moins normal, même sans date ;
 - duree_minutes : temps total estimé pour CETTE tâche, trajet aller-retour compris quand il faut se déplacer, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne, prendre un rendez-vous par téléphone ou en ligne 10 ; passer un coup de fil, même à un proche, ou commander un article déjà choisi 15 ; acheter un ou deux articles dans un commerce proche 20 à 30 ; comparer et acheter un objet en ligne 30 à 45 ; acheter un objet dans un magasin spécialisé (bricolage, jardinerie) 45 à 60 ; faire toutes les courses de la semaine 60 ; aller à un rendez-vous (médecin, dentiste) 90 ; une sortie ou une promenade (parc, balade) 60 à 120 ; rendre visite à un proche 120 à 180 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
-- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier, rendez-vous à prendre avant d'y aller) ; elle porte sur le même objet, la même personne ou le même projet, un mot en commun ne suffit pas ; une tâche sans rapport, ou qui peut simplement se faire en même temps (même magasin, même sortie), n'en fait jamais partie ; souvent aucune.''';
+- depend_de : numéros des autres tâches qui doivent vraiment être terminées avant celle-ci : celles qui fournissent un élément nécessaire (pièces à commander avant de réparer, chiffres à récupérer avant de présenter, certificat avant d'envoyer un dossier, rendez-vous à prendre avant d'y aller) ; elle porte sur le même objet, la même personne ou le même projet, un mot en commun ne suffit pas ; une tâche sans rapport, ou qui peut simplement se faire en même temps (même magasin, même sortie), n'en fait jamais partie ; souvent aucune ;
+- premier_pas : la toute première action concrète pour commencer cette tâche, faisable en moins de 10 minutes, un verbe et peu de mots (« sortir les papiers sur la table », « chercher le numéro ») ; null si la tâche elle-même prend moins de 20 minutes.''';
     final hints = suggestionHints(task, candidates, today);
     final prompt =
         '''
 Tâche : « ${task.title} »
-${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}${hints.isEmpty ? '' : 'À savoir : ${hints.join(' ')}\n'}
+${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 600)}\n'}${await _renseignements(task)}${hints.isEmpty ? '' : 'À savoir : ${hints.join(' ')}\n'}
 Autres tâches en cours :
 ${list.isEmpty ? '(aucune)' : list}''';
     final raw = await e.complete(
@@ -522,11 +612,11 @@ ${list.isEmpty ? '(aucune)' : list}''';
       system: system,
       user: prompt,
       jsonSchema: _suggestSchema,
-      maxTokens: 400,
+      maxTokens: 460,
     );
     final j = _decode(raw);
     String? due = _validDate(j['echeance'], today);
-    final imp = switch (j['importance']) {
+    var imp = switch (j['importance']) {
       'basse' => Importance.low,
       'normale' => Importance.normal,
       'haute' => Importance.high,
@@ -542,13 +632,26 @@ ${list.isEmpty ? '(aucune)' : list}''';
     }
     var minutes = j['duree_minutes'] is int ? j['duree_minutes'] as int : null;
     if (minutes != null && (minutes < 5 || minutes > 480)) minutes = null;
+    // Un appel, même à un proche, n'est pas une visite (« appeler maman » :
+    // 150 min, bancs du 13 et du 23/12/2026).
+    if (minutes != null && minutes > 45 && _appel.hasMatch(_plie(task.title))) {
+      minutes = 15;
+    }
     // Une dépendance n'est gardée que si elle porte sur la même chose que
     // la tâche : un mot porteur de sens commun avec son titre, sa note ou
     // l'analyse du modèle. Bancs 134 et 138 : l'ampoule puis le joint de
     // douche dépendaient de « trouver sac a dos de randonnee » parce que
     // l'analyse parlait de trouver ou d'acheter la pièce.
+    // Prendre un rendez-vous, une course ou un geste du quotidien ne
+    // dépendent presque jamais d'autre chose : là, l'analyse ne suffit pas
+    // (banc du 23/12/2026 : « rdv dentiste » liée à « achat croquette »,
+    // que l'analyse citait elle-même).
+    final genre = j['genre'] is String ? j['genre'] as String : null;
+    final analyseCompte =
+        genre != 'prendre_rdv' && !_unSeulGeste.contains(genre);
     final texteTache =
-        '${task.title} ${task.body} ${j['analyse'] is String ? j['analyse'] : ''}';
+        '${task.title} ${task.body} '
+        '${analyseCompte && j['analyse'] is String ? j['analyse'] : ''}';
     final deps = <String>{};
     for (final n in (j['depend_de'] as List? ?? const [])) {
       if (n is int &&
@@ -560,20 +663,39 @@ ${list.isEmpty ? '(aucune)' : list}''';
     }
     // Date ramenée dans la fourchette du genre, quand rien dans le texte
     // ni dans les indices ne la fixe.
-    final genre = j['genre'] is String ? j['genre'] as String : null;
-    final f = fourchettes[genre];
-    final parGenre =
-        f != null &&
-        due != null &&
+    final sansRepere =
         rules.dueDate == null &&
         hints.isEmpty &&
         !hasDateCue('${task.title} ${task.body}');
+    var f = fourchettes[genre];
+    if (genre == 'date_donnee' && sansRepere) f = _sansDateEcrite;
+    final duree = task.estimateMinutes ?? rules.estimateMinutes ?? minutes;
+    // Un rendez-vous où aller dépend d'une autre tâche : pas de raccourci.
+    final courte =
+        f != null &&
+        genre != 'aller_rdv' &&
+        ((duree != null && duree <= _minutesCourte) ||
+            _paiement.hasMatch(_plie(task.title))) &&
+        f.$2 > _joursCourte;
+    if (courte) f = (f.$1.clamp(0, _joursCourte), _joursCourte);
+    if (_repousses.contains(genre) && imp == Importance.low) {
+      imp = Importance.normal;
+    }
+    final parGenre = f != null && due != null && sansRepere;
     if (parGenre) {
       due = _dansFourchette(
         due,
         t0,
         f.$1,
         f.$2,
+        eviterFeries: _sansFerie.contains(genre),
+      );
+      due = _jourMoinsCharge(
+        due,
+        t0,
+        f.$1,
+        f.$2,
+        others.where((o) => o.id != task.id && o.isTask && !o.done),
         eviterFeries: _sansFerie.contains(genre),
       );
     }
@@ -583,7 +705,17 @@ ${list.isEmpty ? '(aucune)' : list}''';
       candidates,
       avecDependance: deps.isNotEmpty,
     );
-    final phrase = parGenre || genre == 'aller_rdv'
+    final phrase = parGenre && courte
+        ? (AppLanguage.isEnglish
+              ? 'Quick to do: within two days.'
+              : 'Vite fait : dans les deux jours.')
+        : genre == 'date_donnee' && sansRepere
+        ? (AppLanguage.isEnglish
+              ? 'No date given: within a week.'
+              : 'Sans date écrite : dans la semaine.')
+        : genre == 'evenement' && sansRepere
+        ? ''
+        : parGenre || genre == 'aller_rdv'
         ? quand(genre!)
         : due != null && genre != null
         ? (AppLanguage.isEnglish
@@ -617,6 +749,19 @@ ${list.isEmpty ? '(aucune)' : list}''';
         }
       }
     }
+    // Préparer un événement : au moins deux jours avant, quand le modèle
+    // rend le jour même (« preparer anniversaire lucas le 19 », banc du
+    // 23/12/2026).
+    if (genre == 'evenement' &&
+        due != null &&
+        rules.dueDate == null &&
+        pour == null &&
+        _preparatif.hasMatch(_plie(task.title)) &&
+        RegExp('\\b0?${DateTime.parse(due).day}\\b').hasMatch(task.title)) {
+      final d = DateTime.parse(due);
+      final avant = DateTime(d.year, d.month, d.day - 2);
+      due = toIsoDate(avant.isBefore(t0) ? t0 : avant);
+    }
     return TaskSuggestion(
       dueDate: task.dueDate == null ? due : null,
       importance: task.importance == Importance.none ? imp : null,
@@ -627,7 +772,26 @@ ${list.isEmpty ? '(aucune)' : list}''';
       reason: [analyse, phrase].where((x) => x.isNotEmpty).join(' '),
       byAi: true,
       genre: genre,
+      firstStep:
+          // Pas de premier pas pour une tâche qui en attend une autre.
+          _unSeulGeste.contains(genre) ||
+              deps.isNotEmpty ||
+              (duree != null && duree < 20)
+          ? null
+          : _premierPas(j['premier_pas'], task),
     );
+  }
+
+  /// Premier pas proposé par le modèle, s'il dit autre chose que le titre.
+  static String? _premierPas(Object? v, Item task) {
+    if (v is! String) return null;
+    final s = v.trim();
+    if (s.length < 5 ||
+        _plie(s) == _plie(task.title) ||
+        RegExp(r't[âa]che n?°? ?\d', caseSensitive: false).hasMatch(s)) {
+      return null;
+    }
+    return s[0].toUpperCase() + s.substring(1);
   }
 
   // -------------------------------------------------------------- Détection
@@ -784,6 +948,141 @@ $text
     return result;
   }
 
+  // ---------------------------------------------------------------- Listes
+
+  static const _listesSchema = {
+    'type': 'object',
+    'properties': {
+      'listes': {
+        'type': 'array',
+        'maxItems': 6,
+        'items': {
+          'type': 'object',
+          'properties': {
+            'nom': {'type': 'string', 'maxLength': 30},
+            'taches': {
+              'type': 'array',
+              'items': {'type': 'integer'},
+              'minItems': 1,
+              'maxItems': 40,
+            },
+          },
+          'required': ['nom', 'taches'],
+        },
+      },
+    },
+    'required': ['listes'],
+  };
+
+  /// Nombre de tâches différentes qu'il faut pour proposer une nouvelle
+  /// liste.
+  static const minPourUneListe = 3;
+
+  /// Noms qui ne disent rien : une liste « Divers » ne range pas.
+  static const _nomsVides = {
+    'divers',
+    'autre',
+    'autres',
+    'tache',
+    'taches',
+    'liste',
+    'general',
+    'a faire',
+    'personnel',
+    'quotidien',
+    'other',
+    'others',
+    'misc',
+    'miscellaneous',
+    'tasks',
+    'to do',
+    'general tasks',
+  };
+
+  /// Propose des listes pour les tâches [items] qui n'en ont pas : listes
+  /// existantes ([lists], avec quelques titres en exemple) ou nouvelles.
+  /// Une tâche qui revient (même titre) ne compte qu'une fois.
+  /// [refused] : noms déjà refusés par l'utilisateur.
+  Future<List<ListProposal>> proposeLists(
+    List<Item> items,
+    List<(TaskList, List<String>)> lists, {
+    Set<String> refused = const {},
+  }) async {
+    _requireModel();
+    final groupes = <String, List<Item>>{};
+    for (final i in items) {
+      groupes.putIfAbsent(_plie(i.title), () => []).add(i);
+    }
+    final lignes = groupes.values.take(40).toList();
+    if (lignes.isEmpty) return const [];
+    final existantes = StringBuffer();
+    for (final (l, exemples) in lists.take(20)) {
+      existantes.writeln(
+        '- ${l.name}${exemples.isEmpty ? '' : ' (${exemples.take(4).join(' ; ')})'}',
+      );
+    }
+    final numeros = StringBuffer();
+    for (var i = 0; i < lignes.length; i++) {
+      final n = lignes[i].length;
+      numeros.writeln(
+        '${i + 1}. ${_clip(lignes[i].first.title, 90)}'
+        '${n > 1 ? ' ($n fois)' : ''}',
+      );
+    }
+    final raw = await engine!.complete(
+      temperature: temperature,
+      system: _system,
+      user:
+          'Range ces tâches dans des listes par domaine de la vie, comme le '
+          'ferait une personne organisée : par exemple Courses, Maison, '
+          'Papiers, Santé, Famille, Voyage, Travail, Jardin, Voiture.\n'
+          '- Si une liste existante convient, reprends son nom exact.\n'
+          '- Une nouvelle liste regroupe au moins $minPourUneListe tâches du '
+          'même domaine ; son nom fait un ou deux mots.\n'
+          '- Une tâche va dans une seule liste. Laisse de côté celles qui ne '
+          'vont clairement nulle part. Pas de liste « Divers ».\n'
+          '${refused.isEmpty ? '' : '- Noms refusés, à ne pas proposer : ${refused.join(', ')}.\n'}'
+          '\nListes existantes :\n'
+          '${existantes.isEmpty ? '(aucune)\n' : existantes}'
+          '\nTâches :\n$numeros',
+      jsonSchema: _listesSchema,
+      maxTokens: 700,
+    );
+    final parNom = {for (final (l, _) in lists) _plie(l.name): l};
+    final refuses = refused.map(_plie).toSet();
+    final prises = <int>{};
+    final out = <String, ListProposal>{};
+    for (final g in (_decode(raw)['listes'] as List? ?? const [])) {
+      if (g is! Map) continue;
+      final nom = (g['nom'] as String? ?? '').trim();
+      final cle = _plie(nom);
+      if (cle.isEmpty || _nomsVides.contains(cle) || refuses.contains(cle)) {
+        continue;
+      }
+      final nums = {
+        for (final n in (g['taches'] as List? ?? const []))
+          if (n is int && n >= 1 && n <= lignes.length && !prises.contains(n))
+            n,
+      };
+      final liste = parNom[cle];
+      if (nums.isEmpty || (liste == null && nums.length < minPourUneListe)) {
+        continue;
+      }
+      // Au moins une tâche encore à faire.
+      if (!nums.any((n) => lignes[n - 1].any((i) => !i.done))) continue;
+      prises.addAll(nums);
+      out[cle] = ListProposal(
+        name: liste?.name ?? nom[0].toUpperCase() + nom.substring(1),
+        listId: liste?.id,
+        itemIds: [
+          ...?out[cle]?.itemIds,
+          for (final n in nums) ...lignes[n - 1].map((i) => i.id),
+        ],
+      );
+    }
+    return out.values.toList();
+  }
+
   // ------------------------------------------- Reformuler, scinder, fusionner
 
   void _requireModel() {
@@ -832,7 +1131,8 @@ $text
           'Découpe cette tâche en 2 à 6 étapes concrètes, dans l\'ordre, '
           'chacune avec un titre court commençant par un verbe.\n'
           'Tâche : « ${task.title} »\n'
-          '${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 800)}\n'}',
+          '${task.body.trim().isEmpty ? '' : 'Note : ${_clip(task.body, 800)}\n'}'
+          '${await _renseignements(task)}',
       jsonSchema: const {
         'type': 'object',
         'properties': {
@@ -902,7 +1202,8 @@ $text
 
   /// Date AAAA-MM-JJ plausible (pas plus de 2 ans avant/après), sinon null.
   static final _dateCue = RegExp(
-    r"\d|demain|aujourd|ce soir|cette semaine|semaine|mois|week|lundi|mardi|"
+    // « 3d », « 4k » ou « a4 » ne sont pas des dates (journaux du 23/12/2026).
+    r"(?<![a-z\d])\d+(?![a-z\d])|\d ?(?:h|j|er|am|pm)(?![a-z])|\d[hj]\d|demain|aujourd|ce soir|cette semaine|semaine|mois|week|lundi|mardi|"
     r"mercredi|jeudi|vendredi|samedi|dimanche|janvier|f[eé]vrier|mars|avril|"
     r"mai\b|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre|"
     r"no[eë]l|r[eé]veillon|urgent|vite|d[eè]s que|avant|apr[eè]s|fin |"
@@ -1138,6 +1439,44 @@ $text
       }
     }
     return toIsoDate(j(n));
+  }
+
+  /// Au-delà, une journée est jugée pleine : la date proposée par l'IA va
+  /// au jour le moins chargé de la fourchette (des échéances réparties sont
+  /// mieux tenues que groupées : Ariely et Wertenbroch, 2002).
+  static const _tachesParJour = 3;
+  static const _minutesParJour = 180;
+
+  static String _jourMoinsCharge(
+    String due,
+    DateTime t0,
+    int min,
+    int max,
+    Iterable<Item> autres, {
+    bool eviterFeries = false,
+  }) {
+    final nb = <String, int>{}, minutes = <String, int>{};
+    for (final o in autres) {
+      final d = o.dueDate;
+      if (d == null) continue;
+      nb[d] = (nb[d] ?? 0) + 1;
+      minutes[d] = (minutes[d] ?? 0) + (o.estimateMinutes ?? 30);
+    }
+    bool plein(String d) =>
+        (nb[d] ?? 0) >= _tachesParJour || (minutes[d] ?? 0) >= _minutesParJour;
+    if (!plein(due)) return due;
+    var mieux = due;
+    // Du plus proche au plus lointain : à charge égale, le plus tôt gagne.
+    for (var n = min; n <= max; n++) {
+      final j = DateTime(t0.year, t0.month, t0.day + n);
+      if (eviterFeries && publicHolidays(j.year).containsKey(j)) continue;
+      final d = toIsoDate(j);
+      if ((nb[d] ?? 0) < (nb[mieux] ?? 0) ||
+          (plein(mieux) && !plein(d) && (nb[d] ?? 0) <= (nb[mieux] ?? 0))) {
+        mieux = d;
+      }
+    }
+    return mieux;
   }
 
   static String _clip(String s, int max) =>

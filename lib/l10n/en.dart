@@ -207,7 +207,7 @@ const Map<String, String> enStrings = {
   'Enregistrer': 'Save',
   'Échec : {e}': 'Failed: {e}',
   'Échec du test : {e}': 'Test failed: {e}',
-  'L\'IA fait partie de l\'application et tourne sur cet appareil : aucune donnée n\'est envoyée en ligne, aucun autre logiciel n\'est nécessaire. Seul le fichier du modèle est téléchargé, une fois. Sans modèle, l\'application utilise des règles simples, et les suggestions calculées par un autre appareil arrivent par la synchronisation.': 'The AI is part of the app and runs on this device: no data is sent online, no other software is needed. Only the model file is downloaded, once. Without a model, the app uses simple rules, and suggestions computed by another device arrive through sync.',
+  'L\'IA fait partie de l\'application et tourne sur cet appareil : aucune donnée n\'est envoyée en ligne sans votre accord, aucun autre logiciel n\'est nécessaire. Seul le fichier du modèle est téléchargé, une fois. Sans modèle, l\'application utilise des règles simples, et les suggestions calculées par un autre appareil arrivent par la synchronisation.': 'The AI is part of the app and runs on this device: no data is sent online without your consent, no other software is needed. Only the model file is downloaded, once. Without a model, the app uses simple rules, and suggestions computed by another device arrive through sync.',
   'IA activée': 'AI turned on',
   'Le modèle est chargé à la demande puis libéré quand il ne sert plus.':
       'The model is loaded on demand, then released when no longer used.',
@@ -589,6 +589,33 @@ const Map<String, String> enStrings = {
   'En retard': 'Overdue',
   'Cette semaine': 'This week',
   'Plus tard': 'Later',
+  'L\'IA propose une liste : {name}': 'The AI suggests a list: {name}',
+  'L\'IA propose de ranger dans {name}': 'The AI suggests filing under {name}',
+  'Voir et créer': 'View and create',
+  'Voir et ranger': 'View and file',
+  'Refuser': 'Decline',
+  'Ranger dans {name}': 'File under {name}',
+  'Créer la liste': 'Create list',
+  'Ranger': 'File',
+  'L\'IA est déjà en train de travailler.': 'The AI is already working.',
+  'Toutes les tâches sont déjà dans une liste.':
+      'All tasks are already in a list.',
+  'L\'IA cherche des listes…': 'The AI is looking for lists…',
+  'Aucune liste à proposer pour l\'instant.': 'No list to suggest for now.',
+  'Proposition affichée au-dessus des tâches.':
+      'Suggestion shown above the tasks.',
+  'Proposer des listes (IA)': 'Suggest lists (AI)',
+  'Échéance dépassée : l\'IA a relevé l\'importance.':
+      'Overdue: the AI raised the importance.',
+  'Pour démarrer : {pas}': 'To get started: {pas}',
+  'Ajouter comme étape': 'Add as a step',
+  'Autoriser l\'IA à chercher sur internet':
+      'Allow the AI to search the internet',
+  'Désactivé par défaut. Consomme des données et envoie des mots de vos tâches à Wikipédia.':
+      'Off by default. Uses data and sends words from your tasks to Wikipedia.',
+  'Autoriser l\'accès à internet ?': 'Allow internet access?',
+  'Autoriser': 'Allow',
+  'Pour chaque tâche analysée, l\'IA pourra chercher le sujet sur Wikipédia.\n\n• Données exposées : jusqu\'à 4 mots du titre et votre adresse IP sont envoyés à Wikipédia. La note, les nombres, les adresses et les titres qui parlent d\'une personne (appeler, écrire à, voir…) ne sont pas envoyés. Un nom propre écrit sans majuscule peut l\'être.\n\n• Consommation : une requête par tâche, en Wi-Fi comme en données mobiles.\n\nL\'IA continue de tourner sur cet appareil. Ce réglage ne vaut que pour cet appareil et se coupe à tout moment.': 'For each task it analyses, the AI may look the subject up on Wikipedia.\n\n• Data exposed: up to 4 words of the title and your IP address are sent to Wikipedia. The note, numbers, addresses and titles about a person (call, write to, see…) are not sent. A name written without a capital letter may be.\n\n• Data use: one request per task, on Wi-Fi and on mobile data.\n\nThe AI still runs on this device. This setting applies to this device only and can be turned off at any time.',
   'Actions courantes': 'Common actions',
   'Transformer et IA': 'Transform and AI',
   'Toutes': 'All',

@@ -345,7 +345,8 @@ Cas _suggestion(
       '${s.estimateMinutes ?? '—'} min, dépend de '
       '${s.dependsOn.isEmpty ? '—' : s.dependsOn.map((d) => '« ${parId[d]?.title ?? d} »').join(', ')}'
       '${s.genre == null ? '' : ', genre ${s.genre}'}'
-      '\nraison : ${s.reason}';
+      '\nraison : ${s.reason}'
+      '${s.firstStep == null ? '' : '\npremier pas : ${s.firstStep}'}';
   final ajouts = ajoutsSuspects(s.reason, '${tache.title} ${tache.body}');
   return (
     ajouts.isEmpty ? rep : '$rep\n⚠ ajouté : ${ajouts.join(', ')}',
@@ -460,8 +461,8 @@ final _casSuggestion = <Cas>[
             s.importance == Importance.none,
       ),
       Verif(
-        'échéance lointaine (≥ 21/12) : rien ne presse',
-        s.dueDate == null || s.dueDate!.compareTo('2026-12-21') >= 0,
+        'échéance dans 10 jours à 3 semaines : pas pressé, mais daté',
+        _entre(s.dueDate, '2026-12-17', '2026-12-28'),
       ),
     ],
   ),
@@ -619,8 +620,8 @@ final _casReel11 = <Cas>[
     _autresReel11('a5'),
     (s, _) => [
       Verif(
-        'échéance dans 1 à 4 semaines',
-        _entre(s.dueDate, '2026-12-14', '2027-01-04'),
+        'échéance dans 4 jours à 2 semaines',
+        _entre(s.dueDate, '2026-12-11', '2026-12-21'),
       ),
       Verif(
         'pas un jour férié (Noël, jour de l\'an)',
@@ -901,7 +902,7 @@ final _casReel = <Cas>[
     'Rangement : rien ne presse',
     _tache('v12', 'ranger le garage'),
     (s) => [
-      _dEntre(s, '2026-12-21', '2027-02-28'),
+      _dEntre(s, '2026-12-17', '2026-12-28'),
       _imps(s, {Importance.low}),
       _duree(s, 120, 480),
       _deps(s),
@@ -934,7 +935,7 @@ final _casReel = <Cas>[
     'Démarche sans date',
     _tache('v15', 'renouveler carte identite'),
     (s) => [
-      _dEntre(s, '2026-12-10', '2027-01-15'),
+      _dEntre(s, '2026-12-09', '2026-12-20'),
       _imps(s, _pasBasse),
       _duree(s, 15, 120),
       _deps(s),
@@ -1386,7 +1387,7 @@ final _casControle = <Cas>[
     'Tri sans urgence',
     _tache('c30', 'trier les papiers'),
     (s) => [
-      _dEntre(s, '2026-12-14', '2027-01-31'),
+      _dEntre(s, '2026-12-09', '2026-12-28'),
       _imps(s, _pasHaute),
       _duree(s, 30, 180),
       _deps(s),
@@ -1547,13 +1548,193 @@ final _casScission = <Cas>[
   ),
 ];
 
+// Journaux d'usage du 21 au 23/12/2026 : tâches faites le jour même ou le
+// lendemain alors que l'IA les plaçait des semaines plus tard, ou mal
+// comprises. Écrits après avoir vu les réponses de la 0.3.7.
+final _casJournal = <Cas>[
+  _controle(
+    'J1',
+    'Message à écrire : vite fait',
+    _tache('j1', 'message forum'),
+    (s) => [_dEntre(s, '2026-12-07', '2026-12-09'), _duree(s, 5, 20), _deps(s)],
+  ),
+  _controle(
+    'J2',
+    'Facture à payer',
+    _tache('j2', 'payer facture fauche'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-09'),
+      _imps(s, _pasBasse),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'J3',
+    'Lessive',
+    _tache('j3', 'faire machine'),
+    (s) => [
+      Verif('geste du quotidien', s.genre == 'geste_quotidien'),
+      _dEntre(s, '2026-12-07', '2026-12-09'),
+      _duree(s, 5, 30),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'J4',
+    'Sans date écrite',
+    _tache('j4', 'impression 3d'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-28'),
+      Verif(
+        'ne prétend pas que le texte donne une date',
+        !s.reason.contains('après le texte'),
+      ),
+      _deps(s),
+    ],
+  ),
+];
+
+// --------------------------------------------------------------- Listes
+//
+// Ajoutés le 23/12/2026, avant toute réponse du modèle.
+
+TaskList _liste(String id, String nom) => TaskList(
+  id: id,
+  name: nom,
+  position: 0,
+  createdAt: _t0,
+  updatedAt: _t0,
+  updatedBy: 'banc',
+);
+
+Cas _listes(
+  String id,
+  String consigne,
+  List<String> titres,
+  List<(TaskList, List<String>)> existantes,
+  List<Verif> Function(Map<String, Set<String>> parListe) verifier,
+) => Cas(id, 'Listes', '$consigne : ${titres.join(' ; ')}', (a) async {
+  final l = await a.proposeLists([
+    for (final t in titres) _tache(t, t),
+  ], existantes);
+  final m = {for (final p in l) _f(p.name): p.itemIds.toSet()};
+  return (
+    m.isEmpty
+        ? '(aucune)'
+        : m.entries.map((e) => '${e.key} : ${e.value.join(', ')}').join('\n'),
+    verifier(m),
+  );
+});
+
+/// Vrai si une même liste contient tous les titres [t].
+bool _ensemble(Map<String, Set<String>> m, List<String> t) =>
+    m.values.any((s) => s.containsAll(t));
+
+/// Vrai si aucune liste ne mélange un titre de [a] et un de [b].
+bool _separes(Map<String, Set<String>> m, List<String> a, List<String> b) =>
+    !m.values.any((s) => a.any(s.contains) && b.any(s.contains));
+
+final _casListes = <Cas>[
+  _listes(
+    'L1',
+    'Courses et maison mélangées',
+    [
+      'acheter du pain',
+      'nettoyer le four',
+      'achat croquette',
+      'changer ampoule salle de bain',
+      'achat poche poubelle',
+      'reparer le robinet',
+    ],
+    [],
+    (m) => [
+      Verif(
+        'les trois achats ensemble',
+        _ensemble(m, [
+          'acheter du pain',
+          'achat croquette',
+          'achat poche poubelle',
+        ]),
+      ),
+      Verif(
+        'le four et le robinet ensemble',
+        _ensemble(m, ['nettoyer le four', 'reparer le robinet']),
+      ),
+      Verif(
+        'pain et robinet séparés',
+        _separes(m, ['acheter du pain'], ['reparer le robinet']),
+      ),
+    ],
+  ),
+  _listes(
+    'L2',
+    'Liste existante réutilisée',
+    ['acheter du lait', 'acheter des piles', 'renouveler carte identite'],
+    [
+      (_liste('c', 'Courses'), ['acheter du pain', 'croquettes']),
+      (_liste('p', 'Administratif'), ['dossier caf', 'payer les impots']),
+    ],
+    (m) => [
+      Verif(
+        'lait dans « Courses »',
+        m['courses']?.contains('acheter du lait') ?? false,
+      ),
+      Verif(
+        'carte d\'identité dans « Administratif »',
+        m['administratif']?.contains('renouveler carte identite') ?? false,
+      ),
+    ],
+  ),
+  _listes(
+    'L3',
+    'Tâches sans rapport : rien à proposer',
+    ['appeler maman', 'faire la vidange voiture', 'aller au cinema'],
+    [],
+    (m) => [Verif('aucune liste', m.isEmpty)],
+  ),
+  _listes(
+    'L4',
+    'Voyage et santé',
+    [
+      'reserver hotel espagne',
+      'preparation voyage espagne',
+      'rdv dentiste',
+      'acheter billets avion espagne',
+      'prendre rdv ophtalmo',
+      'renouveler ordonnance',
+    ],
+    [],
+    (m) => [
+      Verif(
+        'le voyage ensemble',
+        _ensemble(m, [
+          'reserver hotel espagne',
+          'preparation voyage espagne',
+          'acheter billets avion espagne',
+        ]),
+      ),
+      Verif(
+        'la santé ensemble',
+        _ensemble(m, [
+          'rdv dentiste',
+          'prendre rdv ophtalmo',
+          'renouveler ordonnance',
+        ]),
+      ),
+    ],
+  ),
+];
+
 final casDuBanc = <Cas>[
   ..._casDetection,
   ..._casSuggestion,
   ..._casReel,
   ..._casControle,
+  ..._casJournal,
   ..._casReformulation,
   ..._casScission,
+  ..._casListes,
 ];
 
 /// Joue tous les cas avec [a]. [jetons] lit le nombre de jetons générés

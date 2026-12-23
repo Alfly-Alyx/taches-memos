@@ -66,6 +66,38 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     }
   }
 
+  /// L'accès à internet n'est ouvert qu'après l'avertissement.
+  Future<void> _setWeb(bool v) async {
+    final ai = AiScope.read(context);
+    if (v) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Autoriser l\'accès à internet ?')),
+          content: SingleChildScrollView(
+            child: Text(
+              tr(
+                'Pour chaque tâche analysée, l\'IA pourra chercher le sujet sur Wikipédia.\n\n• Données exposées : jusqu\'à 4 mots du titre et votre adresse IP sont envoyés à Wikipédia. La note, les nombres, les adresses et les titres qui parlent d\'une personne (appeler, écrire à, voir…) ne sont pas envoyés. Un nom propre écrit sans majuscule peut l\'être.\n\n• Consommation : une requête par tâche, en Wi-Fi comme en données mobiles.\n\nL\'IA continue de tourner sur cet appareil. Ce réglage ne vaut que pour cet appareil et se coupe à tout moment.',
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(tr('Annuler')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(tr('Autoriser')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    await _set(ai.config.copyWith(web: v));
+  }
+
   Future<void> _pickModel() async {
     final r = await FilePicker.pickFiles(
       type: FileType.custom,
@@ -112,7 +144,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               children: [
                 Text(
                   tr(
-                    'L\'IA fait partie de l\'application et tourne sur cet appareil : aucune donnée n\'est envoyée en ligne, aucun autre logiciel n\'est nécessaire. Seul le fichier du modèle est téléchargé, une fois. Sans modèle, l\'application utilise des règles simples, et les suggestions calculées par un autre appareil arrivent par la synchronisation.',
+                    'L\'IA fait partie de l\'application et tourne sur cet appareil : aucune donnée n\'est envoyée en ligne sans votre accord, aucun autre logiciel n\'est nécessaire. Seul le fichier du modèle est téléchargé, une fois. Sans modèle, l\'application utilise des règles simples, et les suggestions calculées par un autre appareil arrivent par la synchronisation.',
                   ),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
@@ -158,6 +190,19 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                       ),
                     ),
                     onChanged: (v) => _set(ai.config.copyWith(autoSuggest: v)),
+                  ),
+                if (ai.config.mode == AiMode.embedded)
+                  SwitchListTile(
+                    key: const ValueKey('ai-web'),
+                    contentPadding: EdgeInsets.zero,
+                    value: ai.config.web,
+                    title: Text(tr('Autoriser l\'IA à chercher sur internet')),
+                    subtitle: Text(
+                      tr(
+                        'Désactivé par défaut. Consomme des données et envoie des mots de vos tâches à Wikipédia.',
+                      ),
+                    ),
+                    onChanged: _setWeb,
                   ),
                 const SizedBox(height: 8),
                 TextField(

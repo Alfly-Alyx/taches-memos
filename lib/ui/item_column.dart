@@ -12,6 +12,7 @@ import 'app_scope.dart';
 import 'fly_in.dart';
 import 'format.dart';
 import 'item_tile.dart';
+import 'list_proposals.dart';
 import 'multi_select.dart';
 import 'theme.dart';
 import 'update_ui.dart';
@@ -157,6 +158,10 @@ class ItemColumn extends StatelessWidget {
               child: FilterBar(kind: kind),
             ),
           const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
+          if (isTask)
+            const ListProposalBanner(
+              padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
+            ),
           Expanded(
             // Barre de sélection PAR-DESSUS la liste, en bas : les lignes ne
             // bougent pas (demande d'Alyx, 22/12/2026).
@@ -321,6 +326,15 @@ class ItemColumn extends StatelessWidget {
             const _ModelBanner(padding: EdgeInsets.fromLTRB(48, 20, 40, 0)),
           ),
         ),
+        if (isTask)
+          SliverToBoxAdapter(
+            child: centered(
+              padding: EdgeInsets.zero,
+              const ListProposalBanner(
+                padding: EdgeInsets.fromLTRB(48, 18, 40, 0),
+              ),
+            ),
+          ),
         SliverToBoxAdapter(
           child: centered(
             padding: const EdgeInsets.fromLTRB(48, 18, 40, 0),

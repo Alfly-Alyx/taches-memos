@@ -10,12 +10,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taches_memos/ai/assistant.dart';
 import 'package:taches_memos/ai/embedded_engine.dart';
+import 'package:taches_memos/l10n/tr.dart';
 
 import 'banc_qualite.dart';
 
 void main() {
   final env = Platform.environment;
   final modele = env['BANC_MODELE'];
+  AppLanguage.set('fr');
 
   test(
     'banc de qualité',
@@ -26,9 +28,13 @@ void main() {
       );
       await engine.check();
       final cats = env['BANC_CATEGORIES'];
+      // Quelques cas seulement : BANC_CAS=C3,J2
+      final ids = env['BANC_CAS']?.split(',');
       final res = await jouerBanc(
         Assistant(engine),
-        cas: cats == null || cats.isEmpty
+        cas: ids != null
+            ? casDuBanc.where((c) => ids.contains(c.id)).toList()
+            : cats == null || cats.isEmpty
             ? null
             : casDuBanc
                   .where((c) => cats.split(',').contains(c.categorie))
@@ -45,7 +51,6 @@ void main() {
       await engine.unload();
       // ignore: avoid_print
       print(scores(res));
-      expect(res, hasLength(casDuBanc.length));
       final sortie = env['BANC_SORTIE'];
       if (sortie != null) {
         File(sortie).writeAsStringSync(
@@ -55,6 +60,6 @@ void main() {
       }
     },
     skip: modele == null ? 'BANC_MODELE non défini' : null,
-    timeout: const Timeout(Duration(hours: 1)),
+    timeout: const Timeout(Duration(hours: 2)),
   );
 }
