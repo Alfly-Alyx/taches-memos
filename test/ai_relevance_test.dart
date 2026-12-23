@@ -92,6 +92,25 @@ void main() {
       expect((await s('date_donnee', 'payer le 20')).dueDate, '2026-12-20');
     });
 
+    test('rendez-vous à prendre : pas lié à une tâche que seule l\'analyse '
+        'cite', () async {
+      final r =
+          await Assistant(
+            FakeEngine([
+              {
+                ...rep('prendre_rdv', '2026-12-09', min: 10),
+                'analyse':
+                    'Prendre rendez-vous. Elle dépend de « achat croquette ».',
+                'depend_de': [1],
+              },
+            ]),
+          ).suggest(memoire('a', 'rdv dentiste'), [
+            memoire('b', 'achat croquette'),
+          ], lundi);
+      expect(r.dependsOn, isEmpty);
+      expect(r.reason, isNot(contains('croquette')));
+    });
+
     test('repères de date : pas dans « 3d »', () {
       for (final t in ['le 15', '14h30', 'à 9 h', '12/03', '1er mars', '3j']) {
         expect(Assistant.hasDateCue(t), isTrue, reason: t);

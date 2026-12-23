@@ -636,12 +636,7 @@ class AppState extends ChangeNotifier {
     // sélection n'apparaissaient pas, la pertinence de l'IA était
     // surestimée).
     for (final item in items.toList()) {
-      await _changeAndLog(
-        item,
-        change,
-        origine: 'utilisateur',
-        groupe: true,
-      );
+      await _changeAndLog(item, change, origine: 'utilisateur', groupe: true);
     }
     notifyListeners();
   }

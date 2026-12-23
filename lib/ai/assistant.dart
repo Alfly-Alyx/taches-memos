@@ -631,8 +631,16 @@ ${list.isEmpty ? '(aucune)' : list}''';
     // l'analyse du modèle. Bancs 134 et 138 : l'ampoule puis le joint de
     // douche dépendaient de « trouver sac a dos de randonnee » parce que
     // l'analyse parlait de trouver ou d'acheter la pièce.
+    // Prendre un rendez-vous, une course ou un geste du quotidien ne
+    // dépendent presque jamais d'autre chose : là, l'analyse ne suffit pas
+    // (banc du 23/12/2026 : « rdv dentiste » liée à « achat croquette »,
+    // que l'analyse citait elle-même).
+    final genre = j['genre'] is String ? j['genre'] as String : null;
+    final analyseCompte =
+        genre != 'prendre_rdv' && !_unSeulGeste.contains(genre);
     final texteTache =
-        '${task.title} ${task.body} ${j['analyse'] is String ? j['analyse'] : ''}';
+        '${task.title} ${task.body} '
+        '${analyseCompte && j['analyse'] is String ? j['analyse'] : ''}';
     final deps = <String>{};
     for (final n in (j['depend_de'] as List? ?? const [])) {
       if (n is int &&
@@ -644,7 +652,6 @@ ${list.isEmpty ? '(aucune)' : list}''';
     }
     // Date ramenée dans la fourchette du genre, quand rien dans le texte
     // ni dans les indices ne la fixe.
-    final genre = j['genre'] is String ? j['genre'] as String : null;
     final sansRepere =
         rules.dueDate == null &&
         hints.isEmpty &&
