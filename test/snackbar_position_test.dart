@@ -17,9 +17,14 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Actions'));
+      await tester.longPress(find.text('Payer la cantine'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Supprimer'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('selection-bar')),
+          matching: find.text('Supprimer'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       final snack = find.byType(SnackBar);

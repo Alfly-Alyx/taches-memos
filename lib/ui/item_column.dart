@@ -9,6 +9,7 @@ import '../ai/model_manager.dart';
 import 'ai_scope.dart';
 import 'ai_settings_page.dart' show ModelCard;
 import 'app_scope.dart';
+import 'fly_in.dart';
 import 'format.dart';
 import 'item_tile.dart';
 import 'multi_select.dart';
@@ -95,6 +96,16 @@ class ItemColumn extends StatelessWidget {
     final filtered = state.filterActive;
 
     final rows = <Widget>[
+      if (isTask && state.planned) const _PlannedFilter(),
+      if (isTask && state.planned && items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 24, 8, 8),
+          child: Text(
+            tr('Aucune tâche dans cette période.'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
+          ),
+        ),
       if (isTask && state.planned)
         ..._plannedRows(context, items)
       else
@@ -130,7 +141,11 @@ class ItemColumn extends StatelessWidget {
       ],
     ];
 
-    final empty = items.isEmpty && completed.isEmpty;
+    final empty =
+        items.isEmpty &&
+        completed.isEmpty &&
+        !(isTask && state.planned && state.plannedFilter != null);
+    final selecting = MultiSelectScope.maybeOf(context)?.active ?? false;
 
     if (!showHeader) {
       return Column(
@@ -142,23 +157,39 @@ class ItemColumn extends StatelessWidget {
               child: FilterBar(kind: kind),
             ),
           const _ModelBanner(padding: EdgeInsets.fromLTRB(12, 10, 12, 0)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: SelectionBar(kind: kind),
-          ),
           Expanded(
-            child: empty
-                ? _EmptyHint(kind: kind, filtered: filtered)
-                // Toutes les lignes sont construites (pas de liste
-                // paresseuse) : une tâche ajoutée hors de l'écran peut ainsi
-                // être amenée à la vue pour qu'on voie son arrivée.
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: rows,
-                    ),
-                  ),
+            // Barre de sélection PAR-DESSUS la liste, en bas : les lignes ne
+            // bougent pas (demande d'Alyx, 22/12/2026).
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: empty
+                      ? _EmptyHint(kind: kind, filtered: filtered)
+                      // Toutes les lignes sont construites (pas de liste
+                      // paresseuse) : une tâche ajoutée hors de l'écran peut
+                      // ainsi être amenée à la vue pour qu'on voie son
+                      // arrivée.
+                      : SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            8,
+                            8,
+                            8,
+                            selecting ? 200 : 24,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: rows,
+                          ),
+                        ),
+                ),
+                Positioned(
+                  left: 8,
+                  right: 8,
+                  bottom: 8,
+                  child: SelectionBar(kind: kind),
+                ),
+              ],
+            ),
           ),
           // Barre d'ajout séparée de la liste, bien visible en bas.
           DecoratedBox(
@@ -227,7 +258,7 @@ class ItemColumn extends StatelessWidget {
       ),
     );
 
-    return CustomScrollView(
+    final scroll = CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
           child: centered(
@@ -266,6 +297,10 @@ class ItemColumn extends StatelessWidget {
                         padding: const EdgeInsets.only(left: 44),
                         child: Text(
                           info,
+                          // Une ligne : la colonne rétrécit quand le détail
+                          // s'ouvre, la liste ne doit pas descendre.
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: p.muted,
                           ),
@@ -289,7 +324,7 @@ class ItemColumn extends StatelessWidget {
         SliverToBoxAdapter(
           child: centered(
             padding: const EdgeInsets.fromLTRB(48, 18, 40, 0),
-            FilterBar(kind: kind),
+            FilterBar(kind: kind, oneLine: true),
           ),
         ),
         SliverToBoxAdapter(
@@ -304,12 +339,6 @@ class ItemColumn extends StatelessWidget {
             _AddField(kind: kind, desktop: true),
           ),
         ),
-        SliverToBoxAdapter(
-          child: centered(
-            padding: const EdgeInsets.fromLTRB(38, 0, 40, 0),
-            SelectionBar(kind: kind),
-          ),
-        ),
         if (empty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -318,13 +347,28 @@ class ItemColumn extends StatelessWidget {
         else
           SliverToBoxAdapter(
             child: centered(
-              padding: const EdgeInsets.fromLTRB(38, 0, 40, 48),
+              padding: EdgeInsets.fromLTRB(38, 0, 40, selecting ? 160 : 48),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: rows,
               ),
             ),
           ),
+      ],
+    );
+    // Barre de sélection par-dessus la liste, en bas de la colonne.
+    return Stack(
+      children: [
+        Positioned.fill(child: scroll),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 16,
+          child: centered(
+            padding: const EdgeInsets.fromLTRB(38, 0, 40, 0),
+            SelectionBar(kind: kind),
+          ),
+        ),
       ],
     );
   }
@@ -445,6 +489,7 @@ class _AddField extends StatefulWidget {
 class _AddFieldState extends State<_AddField> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
+  final _fieldKey = GlobalKey();
   bool _hover = false;
 
   @override
@@ -464,9 +509,19 @@ class _AddFieldState extends State<_AddField> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     final state = AppScope.read(context);
+    // Où est le texte dans le champ : il partira de là vers sa ligne.
+    final from = AddFlight.textOrigin(_fieldKey);
     // Vue « Planifié » : une nouvelle tâche est pour aujourd'hui, sinon
     // elle n'apparaîtrait pas (comme dans To Do).
     final now = DateTime.now();
+    // Filtre de période qui cacherait la nouvelle tâche (datée
+    // d'aujourd'hui) : on revient à « Toutes ».
+    if (state.planned &&
+        widget.kind == ItemKind.task &&
+        state.plannedFilter != null &&
+        state.plannedFilter != PlannedPeriod.today) {
+      state.setPlannedFilter(null);
+    }
     final item = await state.addItem(
       widget.kind,
       text,
@@ -474,7 +529,10 @@ class _AddFieldState extends State<_AddField> {
           ? toIsoDate(DateTime(now.year, now.month, now.day))
           : null,
     );
-    ItemTile.markJustAdded(item.id);
+    ItemTile.markJustAdded(
+      item.id,
+      flight: from == null ? null : AddFlight(text: item.title, from: from),
+    );
     _controller.clear();
     _focus.requestFocus();
   }
@@ -558,32 +616,37 @@ class _AddFieldState extends State<_AddField> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: TextField(
-                key: ValueKey('add-${widget.kind.name}'),
-                controller: _controller,
-                focusNode: _focus,
-                textInputAction: TextInputAction.done,
-                style: theme.textTheme.bodyLarge,
-                decoration: InputDecoration(
-                  hintText: isTask ? tr('Nouvelle tâche') : tr('Nouveau mémo'),
-                  hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                    color: mobile ? p.muted : p.faint,
-                    fontWeight: mobile ? FontWeight.w500 : null,
+              child: KeyedSubtree(
+                key: _fieldKey,
+                child: TextField(
+                  key: ValueKey('add-${widget.kind.name}'),
+                  controller: _controller,
+                  focusNode: _focus,
+                  textInputAction: TextInputAction.done,
+                  style: theme.textTheme.bodyLarge,
+                  decoration: InputDecoration(
+                    hintText: isTask
+                        ? tr('Nouvelle tâche')
+                        : tr('Nouveau mémo'),
+                    hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                      color: mobile ? p.muted : p.faint,
+                      fontWeight: mobile ? FontWeight.w500 : null,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    contentPadding: EdgeInsets.symmetric(
+                      vertical: widget.desktop ? 11 : 14,
+                    ),
                   ),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
-                  contentPadding: EdgeInsets.symmetric(
-                    vertical: widget.desktop ? 11 : 14,
-                  ),
+                  onChanged: (_) => setState(() {}),
+                  // Sans ce rappel, « OK » du clavier retire le focus (le
+                  // clavier se ferme) puis _submit le redonne : le clavier
+                  // disparaissait un instant sur téléphone. Le focus reste.
+                  onEditingComplete: () {},
+                  onSubmitted: (_) => _submit(),
                 ),
-                onChanged: (_) => setState(() {}),
-                // Sans ce rappel, « OK » du clavier retire le focus (le
-                // clavier se ferme) puis _submit le redonne : le clavier
-                // disparaissait un instant sur téléphone. Le focus reste.
-                onEditingComplete: () {},
-                onSubmitted: (_) => _submit(),
               ),
             ),
             if (focused && widget.desktop)
@@ -596,6 +659,52 @@ class _AddFieldState extends State<_AddField> {
               )
             else
               const SizedBox(width: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Filtre de la vue « Planifié » : toutes les périodes ou une seule.
+class _PlannedFilter extends StatelessWidget {
+  const _PlannedFilter();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final p = Palette.of(context);
+    Widget chip(String key, String label, PlannedPeriod? period) {
+      final on = state.plannedFilter == period;
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ChoiceChip(
+          key: ValueKey('planned-filter-$key'),
+          label: Text(label),
+          selected: on,
+          showCheckmark: false,
+          labelStyle: TextStyle(
+            color: on
+                ? p.accent
+                : period == PlannedPeriod.overdue
+                ? p.danger
+                : p.muted,
+            fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+          ),
+          onSelected: (_) => state.setPlannedFilter(period),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            chip('all', tr('Toutes'), null),
+            for (final period in PlannedPeriod.values)
+              chip(period.name, plannedPeriodLabel(period), period),
           ],
         ),
       ),
@@ -703,9 +812,14 @@ class _ModelBanner extends StatelessWidget {
 /// Filtre de la liste : mot-clé (titre et texte) et, pour les tâches,
 /// niveaux d'importance. Les deux se combinent.
 class FilterBar extends StatefulWidget {
-  const FilterBar({super.key, required this.kind});
+  const FilterBar({super.key, required this.kind, this.oneLine = false});
 
   final ItemKind kind;
+
+  /// PC : toujours sur une ligne. Sinon, quand le détail d'une tâche
+  /// s'ouvre, la colonne rétrécit, la barre passe sur deux lignes et les
+  /// tâches descendent (retour d'Alyx, 22/12/2026).
+  final bool oneLine;
 
   @override
   State<FilterBar> createState() => _FilterBarState();
@@ -800,7 +914,7 @@ class _FilterBarState extends State<FilterBar> {
     ];
     return LayoutBuilder(
       builder: (context, c) {
-        final wide = c.maxWidth >= 620;
+        final wide = widget.oneLine || c.maxWidth >= 620;
         if (wide) {
           // PC : grande taille, à l'échelle du reste de la fenêtre. La
           // colonne de contenu est limitée à [maxContentWidth] : la barre
@@ -814,7 +928,9 @@ class _FilterBarState extends State<FilterBar> {
               const SizedBox(width: 10),
               ConstrainedBox(
                 // Le champ garde au moins 220 px.
-                constraints: BoxConstraints(maxWidth: c.maxWidth - 230),
+                constraints: BoxConstraints(
+                  maxWidth: (c.maxWidth - 230).clamp(0.0, double.infinity),
+                ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,

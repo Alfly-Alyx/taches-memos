@@ -80,7 +80,34 @@ void main() {
     final added = state.openTasks.firstWhere((t) => t.title == 'Arroser');
     expect(added.dueDate, toIsoDate(DateTime(n.year, n.month, n.day)));
     expect(find.byKey(const ValueKey('planned-today')), findsOneWidget);
+
+    // Filtre : une seule période à la fois, ou toutes.
+    await pickPeriod(tester, 'overdue');
+    expect(find.text('Payer la cantine'), findsOneWidget);
+    expect(find.text('Arroser'), findsNothing);
+    await pickPeriod(tester, 'today');
+    expect(find.text('Payer la cantine'), findsNothing);
+    expect(find.text('Arroser'), findsOneWidget);
+    await pickPeriod(tester, 'tomorrow');
+    expect(find.text('Arroser'), findsNothing);
+    // Une tâche ajoutée (pour aujourd'hui) reste visible : retour à
+    // « Toutes ».
+    await addVia(tester, ItemKind.task, 'Rappeler');
+    expect(state.plannedFilter, isNull);
+    expect(find.text('Rappeler'), findsOneWidget);
+    await pickPeriod(tester, 'later');
+    await pickPeriod(tester, 'all');
+    expect(find.text('Payer la cantine'), findsOneWidget);
+    expect(find.text('Arroser'), findsOneWidget);
   });
+}
+
+Future<void> pickPeriod(WidgetTester tester, String key) async {
+  final chip = find.byKey(ValueKey('planned-filter-$key'));
+  await tester.ensureVisible(chip);
+  await tester.pumpAndSettle();
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
 }
 
 void pcPlanned() {
