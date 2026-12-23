@@ -8,7 +8,7 @@ void main() {
       ovh,
       '  $ovh  ',
       'https://$ovh',
-      'sftp://alexis@$ovh:22/taches-memos',
+      'sftp://utilisateur@$ovh:22/taches-memos',
       'FTP.Cluster010.Hosting.OVH.net.',
       'https://net2ftp.cluster010.hosting.ovh.net',
       'net2ftp.cluster010.hosting.ovh.net/index.php',
