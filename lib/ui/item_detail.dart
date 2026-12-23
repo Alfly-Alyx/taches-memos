@@ -14,6 +14,7 @@ import 'format.dart';
 import 'item_actions.dart';
 import 'item_tile.dart';
 import 'link_picker.dart';
+import 'multi_select.dart' show isDesktop;
 import 'theme.dart';
 
 /// Ouvre le détail d'un élément : page entière sur téléphone, fenêtre sur PC.
@@ -207,7 +208,9 @@ class _ItemDetailState extends State<ItemDetail> {
     final linked = state.linkedItems(item);
     final isTask = item.isTask;
 
+    final desktop = isDesktop(context);
     final content = ListView(
+      key: const ValueKey('detail-scroll'),
       padding: EdgeInsets.fromLTRB(24, widget.embedded ? 4 : 12, 24, 32),
       children: [
         Row(
@@ -243,50 +246,144 @@ class _ItemDetailState extends State<ItemDetail> {
             ),
           ],
         ),
+        // Réglages en pastilles, à toucher pour les changer (maquette
+        // validée par Alyx, 23/12/2026).
+        const SizedBox(height: 12),
+        Wrap(
+          key: const ValueKey('detail-pills'),
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (isTask) ...[
+              _DuePill(item: item),
+              _ImportancePill(item: item),
+              _DurationPill(item: item),
+            ],
+            _ListPill(item: item),
+          ],
+        ),
         Padding(
-          padding: EdgeInsets.only(left: isTask ? 36 : 0, top: 2),
+          padding: const EdgeInsets.only(top: 6),
           child: Text(
-            tr('Modifié {v}', {'v': _when(item.updatedAt)}),
+            desktop
+                ? tr('Cliquez sur une pastille pour la changer')
+                : tr('Touchez une pastille pour la changer'),
             style: theme.textTheme.bodySmall?.copyWith(color: p.faint),
           ),
         ),
-        const SizedBox(height: 18),
-        if (isTask) ..._taskFields(context),
-        _PropertyRow(
-          icon: Icons.tag_rounded,
-          label: tr('Liste'),
-          child: _ListField(item: item),
-        ),
-        if (isTask) ...[const SizedBox(height: 18), StepsSection(task: item)],
-        const SizedBox(height: 14),
-        Divider(color: p.line),
-        const SizedBox(height: 10),
+        if (isTask) ...[const SizedBox(height: 22), StepsSection(task: item)],
+        const SizedBox(height: 22),
+        if (isTask) _SectionTitle(tr('Note')),
         TextField(
+          key: const ValueKey('detail-note'),
           controller: _body,
           style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
-          decoration: InputDecoration(
-            hintText: isTask ? tr('Ajouter une note…') : tr('Écrivez ici…'),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            contentPadding: const EdgeInsets.symmetric(vertical: 4),
-          ),
-          minLines: isTask ? 3 : 12,
+          decoration: isTask
+              ? InputDecoration(
+                  hintText: tr('Écrire une note…'),
+                  filled: false,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: p.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: p.line),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: p.accent),
+                  ),
+                  contentPadding: const EdgeInsets.all(12),
+                )
+              : InputDecoration(
+                  hintText: tr('Écrivez ici…'),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                ),
+          minLines: isTask ? 2 : 12,
           maxLines: null,
           keyboardType: TextInputType.multiline,
           onChanged: (_) => _scheduleSave(),
         ),
+        const SizedBox(height: 22),
+        _LinksSection(item: item, linked: linked),
         if (isTask && !item.done) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 22),
           _SuggestionSection(task: item),
         ],
-        if (isTask) ...[
-          const SizedBox(height: 24),
-          _DependencySection(task: item),
-        ],
-        const SizedBox(height: 24),
-        _LinkedSection(item: item, linked: linked),
+        const SizedBox(height: 18),
+        Text(
+          tr('Modifié {v}', {'v': _when(item.updatedAt)}),
+          style: theme.textTheme.bodySmall?.copyWith(color: p.faint),
+        ),
+      ],
+    );
+
+    // En bas : « Supprimer » et « Terminer la tâche », bien visibles.
+    final footer = Container(
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border(top: BorderSide(color: p.line)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('detail-delete'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: p.danger,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+              ),
+              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+              label: Text(tr('Supprimer')),
+              onPressed: () async {
+                final gone = await runItemAction(
+                  context,
+                  ItemAction.delete,
+                  item,
+                );
+                if (gone) _close();
+              },
+            ),
+            if (isTask) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const ValueKey('detail-done'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: Icon(
+                    item.done ? Icons.undo_rounded : Icons.check_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    item.done
+                        ? tr('Remettre à faire')
+                        : tr('Terminer la tâche'),
+                  ),
+                  onPressed: () => state.toggleDone(item),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: content),
+        footer,
       ],
     );
 
@@ -320,7 +417,7 @@ class _ItemDetailState extends State<ItemDetail> {
               ],
             ),
           ),
-          Expanded(child: content),
+          Expanded(child: body),
         ],
       );
     }
@@ -332,7 +429,7 @@ class _ItemDetailState extends State<ItemDetail> {
         title: Text(item.kind.label),
         actions: [ItemActionsButton(item: item, onDeleted: _close)],
       ),
-      body: content,
+      body: body,
     );
   }
 
@@ -348,136 +445,82 @@ class _ItemDetailState extends State<ItemDetail> {
       'time': time,
     });
   }
-
-  List<Widget> _taskFields(BuildContext context) {
-    final state = AppScope.of(context);
-    final p = Palette.of(context);
-    final today = DateTime.now();
-    final overdue =
-        item.dueDate != null &&
-        !item.done &&
-        DateTime.parse(item.dueDate!)
-            .isBefore(DateTime(today.year, today.month, today.day));
-    return [
-      _PropertyRow(
-        icon: Icons.calendar_today_outlined,
-        label: tr('Échéance'),
-        child: Row(
-          children: [
-            Flexible(
-              child: _PropButton(
-                text: item.dueDate == null
-                    ? tr('Ajouter une échéance')
-                    : formatDue(item.dueDate!, today),
-                placeholder: item.dueDate == null,
-                color: overdue ? p.danger : null,
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: item.dueDate == null
-                        ? today
-                        : DateTime.parse(item.dueDate!),
-                    firstDate: DateTime(today.year - 5),
-                    lastDate: DateTime(today.year + 10),
-                  );
-                  if (picked != null) {
-                    await state.updateItem(
-                      item,
-                      (i) => i.dueDate = toIsoDate(picked),
-                    );
-                  }
-                },
-              ),
-            ),
-            if (item.dueDate != null)
-              IconButton(
-                tooltip: tr('Retirer l\'échéance'),
-                iconSize: 16,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () =>
-                    state.updateItem(item, (i) => i.dueDate = null),
-              ),
-          ],
-        ),
-      ),
-      _PropertyRow(
-        icon: Icons.flag_outlined,
-        label: tr('Importance'),
-        child: Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          children: [
-            for (final imp in Importance.values)
-              _Pill(
-                text: imp == Importance.none ? tr('Aucune') : imp.label,
-                selected: item.importance == imp,
-                onTap: () => state.updateItem(item, (i) => i.importance = imp),
-              ),
-          ],
-        ),
-      ),
-      _PropertyRow(
-        icon: Icons.schedule_rounded,
-        label: tr('Durée'),
-        child: PopupMenuButton<int?>(
-          tooltip: tr('Durée estimée'),
-          position: PopupMenuPosition.under,
-          onSelected: (v) =>
-              state.updateItem(item, (i) => i.estimateMinutes = v),
-          itemBuilder: (_) => [
-            PopupMenuItem(value: null, height: 36, child: Text(tr('Aucune'))),
-            for (final m in {...durationChoices, ?item.estimateMinutes})
-              CheckedPopupMenuItem(
-                value: m,
-                height: 36,
-                checked: m == item.estimateMinutes,
-                child: Text(formatDuration(m)),
-              ),
-          ],
-          child: _PropButton(
-            text: item.estimateMinutes == null
-                ? tr('Estimer la durée')
-                : formatDuration(item.estimateMinutes!),
-            placeholder: item.estimateMinutes == null,
-          ),
-        ),
-      ),
-    ];
-  }
 }
 
-/// Ligne de propriété du détail : icône, libellé, valeur modifiable.
-class _PropertyRow extends StatelessWidget {
-  const _PropertyRow({
+/// Titre de section du détail (Étapes, Note, Liens).
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: sectionTitleStyle(context)),
+  );
+}
+
+TextStyle? sectionTitleStyle(BuildContext context) => Theme.of(context)
+    .textTheme
+    .labelMedium
+    ?.copyWith(
+      color: Palette.of(context).muted,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.6,
+    );
+
+/// Pastille d'un réglage : remplie quand il a une valeur, discrète
+/// (« + Durée ») quand il est vide.
+class _DetailPill extends StatelessWidget {
+  const _DetailPill({
     required this.icon,
-    required this.label,
-    required this.child,
+    required this.text,
+    required this.empty,
+    this.danger = false,
   });
 
   final IconData icon;
-  final String label;
-  final Widget child;
+  final String text;
+  final bool empty;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+    final fg = empty
+        ? p.muted
+        : danger
+        ? p.danger
+        : p.accent;
+    final bg = empty
+        ? Colors.transparent
+        : danger
+        ? p.danger.withValues(alpha: 0.08)
+        : p.accentSoft;
+    final border = empty
+        ? p.line
+        : (danger ? p.danger : p.accent).withValues(alpha: 0.35);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: ShapeDecoration(
+        color: bg,
+        shape: StadiumBorder(side: BorderSide(color: border)),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: p.faint),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 92,
+          Icon(icon, size: 16, color: fg),
+          const SizedBox(width: 6),
+          Flexible(
             child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: p.muted),
+              empty ? '+ $text' : text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: fg,
+                fontWeight: empty ? FontWeight.w500 : FontWeight.w600,
+              ),
             ),
-          ),
-          Expanded(
-            child: Align(alignment: Alignment.centerLeft, child: child),
           ),
         ],
       ),
@@ -485,124 +528,167 @@ class _PropertyRow extends StatelessWidget {
   }
 }
 
-/// Valeur cliquable d'une propriété (fond au survol).
-class _PropButton extends StatelessWidget {
-  const _PropButton({
-    required this.text,
-    this.onTap,
-    this.placeholder = false,
-    this.color,
+/// Menu déroulant ouvert par une pastille.
+class _PillMenu<T> extends StatelessWidget {
+  const _PillMenu({
+    super.key,
+    required this.tooltip,
+    required this.items,
+    required this.onSelected,
+    required this.child,
   });
 
-  final String text;
-  final VoidCallback? onTap;
-  final bool placeholder;
-  final Color? color;
+  final String tooltip;
+  final List<PopupMenuEntry<T>> items;
+  final void Function(T) onSelected;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final label = Text(
-      text,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: color ?? (placeholder ? p.faint : p.text),
-        fontWeight: placeholder ? null : FontWeight.w500,
-      ),
-    );
-    const padding = EdgeInsets.symmetric(horizontal: 8, vertical: 6);
-    if (onTap == null) return Padding(padding: padding, child: label);
-    return InkWell(
-      borderRadius: BorderRadius.circular(6),
-      onTap: onTap,
-      child: Padding(padding: padding, child: label),
-    );
-  }
+  Widget build(BuildContext context) => PopupMenuButton<T>(
+    tooltip: tooltip,
+    position: PopupMenuPosition.under,
+    onSelected: onSelected,
+    itemBuilder: (_) => items,
+    child: child,
+  );
 }
 
-/// Pastille de choix (importance).
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.text,
-    required this.selected,
-    required this.onTap,
-  });
+class _DuePill extends StatelessWidget {
+  const _DuePill({required this.item});
 
-  final String text;
-  final bool selected;
-  final VoidCallback onTap;
+  final Item item;
 
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Material(
-      color: selected ? p.accentSoft : Colors.transparent,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected ? p.accent.withValues(alpha: 0.35) : p.line,
+    final state = AppScope.of(context);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = item.dueDate;
+    final overdue =
+        due != null && !item.done && DateTime.parse(due).isBefore(today);
+    return _PillMenu<int>(
+      key: const ValueKey('detail-due'),
+      tooltip: tr('Échéance'),
+      onSelected: (c) async {
+        DateTime? date;
+        switch (c) {
+          case 0:
+            date = today;
+          case 1:
+            date = today.add(const Duration(days: 1));
+          case 2:
+            date = today.add(Duration(days: 8 - today.weekday));
+          case 3:
+            date = await showDatePicker(
+              context: context,
+              initialDate: due == null ? today : DateTime.parse(due),
+              firstDate: DateTime(today.year - 5),
+              lastDate: DateTime(today.year + 10),
+            );
+            if (date == null) return;
+          default:
+            date = null;
+        }
+        await state.updateItem(
+          item,
+          (i) => i.dueDate = date == null ? null : toIsoDate(date),
+        );
+      },
+      items: [
+        PopupMenuItem(value: 0, height: 38, child: Text(tr('Aujourd\'hui'))),
+        PopupMenuItem(value: 1, height: 38, child: Text(tr('Demain'))),
+        PopupMenuItem(value: 2, height: 38, child: Text(tr('Lundi prochain'))),
+        PopupMenuItem(
+          value: 3,
+          height: 38,
+          child: Text(tr('Choisir une date…')),
         ),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: selected ? p.accent : p.muted,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Titre de section du détail, avec une action à droite.
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    required this.actionLabel,
-    required this.actionIcon,
-    required this.onAction,
-  });
-
-  final String title;
-  final String actionLabel;
-  final IconData actionIcon;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(color: p.muted),
-          ),
-        ),
-        TextButton.icon(
-          style: TextButton.styleFrom(
-            foregroundColor: p.muted,
-            visualDensity: VisualDensity.compact,
-          ),
-          icon: Icon(actionIcon, size: 16),
-          label: Text(actionLabel),
-          onPressed: onAction,
-        ),
+        if (due != null)
+          PopupMenuItem(value: 4, height: 38, child: Text(tr('Aucune'))),
       ],
+      child: _DetailPill(
+        icon: Icons.calendar_today_outlined,
+        text: due == null ? tr('Échéance') : formatDue(due, now),
+        empty: due == null,
+        danger: overdue,
+      ),
     );
   }
 }
 
-/// Choix de la liste d'un élément.
-class _ListField extends StatelessWidget {
-  const _ListField({required this.item});
+class _ImportancePill extends StatelessWidget {
+  const _ImportancePill({required this.item});
+
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final imp = item.importance;
+    return _PillMenu<Importance>(
+      key: const ValueKey('detail-importance'),
+      tooltip: tr('Importance'),
+      onSelected: (v) => state.updateItem(item, (i) => i.importance = v),
+      items: [
+        for (final v in Importance.values.reversed)
+          CheckedPopupMenuItem(
+            value: v,
+            height: 38,
+            checked: v == imp,
+            child: Text(v == Importance.none ? tr('Aucune') : v.label),
+          ),
+      ],
+      child: _DetailPill(
+        icon: imp == Importance.high
+            ? Icons.flag_rounded
+            : Icons.outlined_flag_rounded,
+        text: imp == Importance.none
+            ? tr('Importance')
+            : tr('Importance {v}', {'v': imp.label.toLowerCase()}),
+        empty: imp == Importance.none,
+        // « Importance haute » en rouge, comme dans la liste.
+        danger: imp == Importance.high,
+      ),
+    );
+  }
+}
+
+class _DurationPill extends StatelessWidget {
+  const _DurationPill({required this.item});
+
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final m = item.estimateMinutes;
+    return _PillMenu<int>(
+      key: const ValueKey('detail-duration'),
+      tooltip: tr('Durée estimée'),
+      onSelected: (v) =>
+          state.updateItem(item, (i) => i.estimateMinutes = v < 0 ? null : v),
+      items: [
+        for (final c in {...durationChoices, ?m})
+          CheckedPopupMenuItem(
+            value: c,
+            height: 36,
+            checked: c == m,
+            child: Text(formatDuration(c)),
+          ),
+        if (m != null)
+          PopupMenuItem(value: -1, height: 36, child: Text(tr('Aucune'))),
+      ],
+      child: _DetailPill(
+        icon: Icons.schedule_rounded,
+        text: m == null ? tr('Durée') : formatDuration(m),
+        empty: m == null,
+      ),
+    );
+  }
+}
+
+class _ListPill extends StatelessWidget {
+  const _ListPill({required this.item});
 
   final Item item;
 
@@ -610,12 +696,12 @@ class _ListField extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final current = state.listById(item.listId);
-    return PopupMenuButton<String>(
+    return _PillMenu<String>(
+      key: const ValueKey('detail-list'),
       tooltip: tr('Changer de liste'),
-      position: PopupMenuPosition.under,
       onSelected: (v) =>
           state.updateItem(item, (i) => i.listId = v.isEmpty ? null : v),
-      itemBuilder: (_) => [
+      items: [
         CheckedPopupMenuItem(
           value: '',
           height: 36,
@@ -630,17 +716,19 @@ class _ListField extends StatelessWidget {
             child: Text(l.name),
           ),
       ],
-      child: _PropButton(
-        text: current?.name ?? tr('Aucune'),
-        placeholder: current == null,
+      child: _DetailPill(
+        icon: Icons.tag_rounded,
+        text: current?.name ?? tr('Liste'),
+        empty: current == null,
       ),
     );
   }
 }
 
-/// Section « Mémos liés » / « Tâches liées ».
-class _LinkedSection extends StatelessWidget {
-  const _LinkedSection({required this.item, required this.linked});
+/// Section « Liens » : mémos (ou tâches) liés et, pour une tâche, les
+/// tâches qu'elle attend (avant : « Dépend de »).
+class _LinksSection extends StatelessWidget {
+  const _LinksSection({required this.item, required this.linked});
 
   final Item item;
   final List<Item> linked;
@@ -649,126 +737,89 @@ class _LinkedSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    final title = item.isTask ? tr('Mémos liés') : tr('Tâches liées');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionHeader(
-          title: '$title (${linked.length})',
-          actionLabel: tr('Lier'),
-          actionIcon: Icons.link_rounded,
-          onAction: () => runItemAction(context, ItemAction.link, item),
-        ),
-        if (linked.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              tr(
-                'Aucun lien. Utilisez « Lier » ou le menu ⋮ pour créer un élément lié.',
-              ),
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-        for (final other in linked)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            minLeadingWidth: 20,
-            leading: Icon(
-              other.isTask
-                  ? (other.done
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded)
-                  : Icons.sticky_note_2_outlined,
-              size: 18,
-            ),
-            title: Text(
-              other.title,
-              style: other.done
-                  ? const TextStyle(decoration: TextDecoration.lineThrough)
-                  : null,
-            ),
-            subtitle: Text(other.kind.label),
-            onTap: () => openItem(context, other),
-            trailing: IconButton(
-              tooltip: tr('Retirer le lien'),
-              iconSize: 18,
-              icon: const Icon(Icons.link_off_rounded),
-              onPressed: () => state.unlink(item, other),
-            ),
-          ),
-      ],
-    );
-  }
-}
+    final p = Palette.of(context);
+    final isTask = item.isTask;
+    final deps = isTask ? state.dependenciesOf(item) : const <Item>[];
+    final dependents = isTask ? state.dependentsOf(item) : const <Item>[];
 
-/// Section « Dépend de » : tâches à terminer avant celle-ci.
-class _DependencySection extends StatelessWidget {
-  const _DependencySection({required this.task});
-
-  final Item task;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final theme = Theme.of(context);
-    final deps = state.dependenciesOf(task);
-    final dependents = state.dependentsOf(task);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionHeader(
-          title: tr('Dépend de ({length})', {'length': deps.length}),
-          actionLabel: tr('Ajouter'),
-          actionIcon: Icons.account_tree_outlined,
-          onAction: () async {
-            final other = await showItemPicker(
-              context,
-              title: tr('Cette tâche dépend de…'),
-              emptyText: tr('Aucune tâche disponible'),
-              candidates: (q) => state.dependencyCandidates(task, q),
-            );
-            if (other != null) await state.addDependency(task, other);
-          },
-        ),
-        if (deps.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              tr(
-                'Aucune. Une tâche qui dépend d\'une autre non terminée passe après les autres dans le tri par priorité.',
-              ),
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-        for (final d in deps)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            minLeadingWidth: 20,
-            leading: Icon(
-              d.done
+    Widget row(Item other, {required bool dep}) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      minLeadingWidth: 20,
+      leading: Icon(
+        dep
+            ? Icons.hourglass_empty_rounded
+            : other.isTask
+            ? (other.done
                   ? Icons.check_circle_rounded
-                  : Icons.radio_button_unchecked_rounded,
-              size: 18,
+                  : Icons.radio_button_unchecked_rounded)
+            : Icons.sticky_note_2_outlined,
+        size: 18,
+        color: p.muted,
+      ),
+      title: Text(
+        other.title,
+        style: other.done
+            ? const TextStyle(decoration: TextDecoration.lineThrough)
+            : null,
+      ),
+      subtitle: Text(dep ? tr('Attend cette tâche') : other.kind.label),
+      onTap: () => openItem(context, other),
+      trailing: IconButton(
+        tooltip: dep ? tr('Ne plus attendre') : tr('Retirer le lien'),
+        iconSize: 18,
+        icon: Icon(dep ? Icons.close_rounded : Icons.link_off_rounded),
+        onPressed: () => dep
+            ? state.removeDependency(item, other)
+            : state.unlink(item, other),
+      ),
+    );
+
+    Widget add(String key, IconData icon, String text, VoidCallback onTap) =>
+        InkWell(
+          key: ValueKey(key),
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: _DetailPill(icon: icon, text: text, empty: true),
+        );
+
+    return Column(
+      key: const ValueKey('detail-links'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionTitle(tr('Liens')),
+        for (final o in linked) row(o, dep: false),
+        for (final d in deps) row(d, dep: true),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            add(
+              'detail-link',
+              Icons.link_rounded,
+              isTask ? tr('Lier un mémo') : tr('Lier une tâche'),
+              () => runItemAction(context, ItemAction.link, item),
             ),
-            title: Text(
-              d.title,
-              style: d.done
-                  ? const TextStyle(decoration: TextDecoration.lineThrough)
-                  : null,
-            ),
-            onTap: () => openItem(context, d),
-            trailing: IconButton(
-              tooltip: tr('Retirer la dépendance'),
-              iconSize: 18,
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () => state.removeDependency(task, d),
-            ),
-          ),
+            if (isTask)
+              add(
+                'detail-wait',
+                Icons.hourglass_empty_rounded,
+                tr('Attend une autre tâche'),
+                () async {
+                  final other = await showItemPicker(
+                    context,
+                    title: tr('Cette tâche attend…'),
+                    emptyText: tr('Aucune tâche disponible'),
+                    candidates: (q) => state.dependencyCandidates(item, q),
+                  );
+                  if (other != null) await state.addDependency(item, other);
+                },
+              ),
+          ],
+        ),
         if (dependents.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 8),
             child: Text(
               tr('Bloque : {v}', {
                 'v': dependents.map((t) => t.title).join(', '),
@@ -987,10 +1038,7 @@ class StepsSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              tr('Étapes'),
-              style: theme.textTheme.titleSmall?.copyWith(color: p.muted),
-            ),
+            Text(tr('Étapes'), style: sectionTitleStyle(context)),
             if (steps.isNotEmpty) ...[
               const SizedBox(width: 8),
               Text(

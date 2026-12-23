@@ -90,7 +90,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   plage), renommer ou changer chaque élément en tâche ou mémo avant
   l'ajout. L'import ne devine ni échéance ni importance : seules celles
   écrites dans le texte sont gardées, l'IA propose le reste ensuite.
-- **Dépendances** entre tâches (« Dépend de ») : une tâche qui attend une
+- **Dépendances** entre tâches (« Attend une autre tâche ») : une tâche qui attend une
   autre tâche non terminée passe après les autres dans le tri par priorité.
   Les cycles sont refusés.
 - **Étapes** (sous-tâches) dans une tâche : ajouter, cocher, renommer,

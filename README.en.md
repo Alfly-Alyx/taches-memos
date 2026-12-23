@@ -58,7 +58,7 @@ The app follows the system language: **French or English**.
   task / memo" (the item changes kind) or "Create a linked task / memo"
   (the original stays, linked to the new one); "Link to…" for existing
   items.
-- **Dependencies** between tasks ("Depends on"): a task waiting for an
+- **Dependencies** between tasks ("Waits for another task"): a task waiting for an
   unfinished one comes after the others when sorting by priority. Cycles
   are refused.
 - **Filter**: keyword (title and text, accents ignored) and importance

@@ -147,13 +147,26 @@ void main() {
 
     await tester.tap(find.text('Déclarer les impôts'));
     await tester.pumpAndSettle();
-    expect(find.text('Dépend de (0)'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Mémos liés (0)'),
-      200,
-      scrollable: find.byType(Scrollable).last,
+    // Pastilles en haut : importance haute (en rouge) et durée.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('detail-pills')),
+        matching: find.text('Importance haute'),
+      ),
+      findsOneWidget,
     );
-    expect(find.text('Mémos liés (0)'), findsOneWidget);
-    expect(find.text('Haute'), findsOneWidget);
+    expect(find.text('+ Échéance'), findsOneWidget);
+    expect(find.text('Terminer la tâche'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('+ Attend une autre tâche'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('detail-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('+ Lier un mémo'), findsOneWidget);
   });
 }

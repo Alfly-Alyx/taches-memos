@@ -7,6 +7,12 @@ encore en développement. Gardez une copie de ce qui est important.
 
 ## Nouveautés de la 0.3.8
 
+- Écran d'une tâche (ouvert d'un clic) revu : les réglages sont des
+  pastilles en haut (Échéance, Importance, Durée, Liste), à toucher pour
+  les changer ; une pastille vide s'affiche « + Durée ». « Importance
+  haute » et une échéance dépassée en rouge. Puis Étapes, Note (champ
+  encadré), Liens (mémos liés et « Attend une autre tâche », ex « Dépend
+  de »), Suggestions. En bas : « Supprimer » et « Terminer la tâche ».
 - Appui long (téléphone) ou clic droit › « Sélectionner » (PC) : la barre
   de sélection s'affiche maintenant PAR-DESSUS la liste, en bas ; les
   tâches ne sont plus décalées vers le bas. Le style ne change pas.
@@ -383,6 +389,12 @@ Keep a copy of anything important.
 
 ## New in 0.3.8
 
+- Task page (opened with a click) redesigned: settings are pills at the top
+  (Due date, Importance, Duration, List), tap one to change it; an empty
+  one shows "+ Duration". "High importance" and an overdue date in red.
+  Then Steps, Note (boxed field), Links (linked memos and "Waits for
+  another task", formerly "Depends on"), Suggestions. At the bottom:
+  "Delete" and "Complete task".
 - Long press (phone) or right click › "Select" (PC): the selection bar is
   now shown ON TOP of the list, at the bottom; tasks are no longer pushed
   down. Its look is unchanged.
