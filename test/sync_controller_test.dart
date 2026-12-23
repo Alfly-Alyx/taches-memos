@@ -184,4 +184,31 @@ void main() {
     expect(c.status, SyncStatus.error);
     expect(c.lastError, isNotNull);
   });
+
+  test('fermeture juste après une coche : envoyée avant de quitter', () async {
+    final dir = await tempDir();
+    final (pc, pcSync) = await newApp();
+    final t = await pc.addItem(ItemKind.task, 'Vaisselle');
+    await pcSync.connect(local(dir.path), const AccountSecrets());
+    final (phone, phoneSync) = await newApp();
+    await phoneSync.connect(local(dir.path), const AccountSecrets());
+    expect(phone.openTasks.single.title, 'Vaisselle');
+
+    // Coche puis fermeture avant la synchro prévue après la modification.
+    await pc.toggleDone(pc.itemById(t.id)!);
+    await pcSync.flushBeforeExit();
+    await phoneSync.syncNow();
+    expect(phone.itemById(t.id)!.done, isTrue);
+    expect(phone.openTasks, isEmpty);
+  });
+
+  test('fermeture sans rien à envoyer : aucune synchro', () async {
+    final dir = await tempDir();
+    final (pc, pcSync) = await newApp();
+    await pc.addItem(ItemKind.task, 'T');
+    await pcSync.connect(local(dir.path), const AccountSecrets());
+    final before = pcSync.lastSync;
+    await pcSync.flushBeforeExit();
+    expect(pcSync.lastSync, before);
+  });
 }
