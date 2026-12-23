@@ -341,55 +341,76 @@ class _ItemTileState extends State<ItemTile>
                   item,
                   position: d.globalPosition,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (item.isTask)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 1),
-                          child: RoundCheck(
-                            value: item.done,
-                            onChanged: () => state.toggleDone(item),
-                          ),
-                        )
-                      else
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2, left: 1),
-                          child: Icon(
-                            Icons.sticky_note_2_outlined,
-                            size: 18,
-                            color: p.faint,
-                          ),
-                        ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            title,
-                            if (second != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 3),
-                                child: second,
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (item.isTask)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: RoundCheck(
+                                value: item.done,
+                                onChanged: () => state.toggleDone(item),
                               ),
-                            // Étapes visibles sous la tâche, cochables sans
-                            // l'ouvrir (demande d'Alyx, 21/12/2026).
-                            if (item.isTask && item.steps.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: _StepsPreview(item: item),
+                            )
+                          else
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2, left: 1),
+                              child: Icon(
+                                Icons.sticky_note_2_outlined,
+                                size: 18,
+                                color: p.faint,
                               ),
-                          ],
+                            ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                title,
+                                if (second != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: second,
+                                  ),
+                                // Étapes visibles sous la tâche, cochables sans
+                                // l'ouvrir (demande d'Alyx, 21/12/2026).
+                                if (item.isTask && item.steps.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: _StepsPreview(item: item),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          // Plus de « … » en bout de ligne (demande d'Alyx,
+                          // 22/12/2026) : ses actions sont dans le menu ⋮ de la
+                          // barre de sélection et dans celui du clic droit.
+                          const SizedBox(width: 6),
+                        ],
+                      ),
+                    ),
+                    // Zone de clic du rond agrandie à toute la marge gauche de
+                    // la ligne, sur toute sa hauteur (demande d'Alyx, 23/12/2026).
+                    if (item.isTask)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: checkHitWidth,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            key: ValueKey('check-zone-${item.id}'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => state.toggleDone(item),
+                          ),
                         ),
                       ),
-                      // Plus de « … » en bout de ligne (demande d'Alyx,
-                      // 22/12/2026) : ses actions sont dans le menu ⋮ de la
-                      // barre de sélection et dans celui du clic droit.
-                      const SizedBox(width: 6),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -609,6 +630,10 @@ class _Meta extends StatelessWidget {
     );
   }
 }
+
+/// Largeur de la zone, à gauche d'une ligne de tâche, où un clic coche la
+/// tâche : marge (12) + rond (22) + une partie de l'espace avant le titre.
+const double checkHitWidth = 42;
 
 /// Case ronde, comme dans Things ou Apple Rappels : contour fin, remplie
 /// d'accent avec une coche quand la tâche est faite.

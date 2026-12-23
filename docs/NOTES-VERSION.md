@@ -19,7 +19,10 @@ encore en développement. Gardez une copie de ce qui est important.
 - Import des exports de Todoist, TickTick, Asana, Google Tasks, Trello,
   Tasks.org et Vikunja. Correction : la priorité 1 de Todoist est bien la
   plus haute (elle était lue comme absente).
-- À installer sur tous vos appareils.
+- Rond à cocher : toute la marge gauche de la tâche, sur toute sa hauteur,
+  permet de la cocher.
+- Un appareil resté en 0.3.8 continue de se synchroniser, sans voir les
+  services connectés.
 
 ## Nouveautés de la 0.3.8
 
@@ -438,7 +441,10 @@ Keep a copy of anything important.
 - Import of exports from Todoist, TickTick, Asana, Google Tasks, Trello,
   Tasks.org and Vikunja. Fix: Todoist priority 1 is now read as the highest
   (it was read as none).
-- Install it on all your devices.
+- Check circle: the whole left margin of a task, over its full height, now
+  checks it.
+- A device still on 0.3.8 keeps syncing, but does not show the connected
+  services.
 
 ## New in 0.3.8
 
