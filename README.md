@@ -9,7 +9,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
 
 > **Préversion.** Il n'y a pas encore de version 1.0 : toutes les versions
 > publiées sont des versions de test (suffixe `-test`, dernière en date
-> [v0.3.7-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
+> [v0.3.8-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
 > L'application fonctionne, mais elle est encore en développement : le
 > format de synchronisation peut changer d'une version à l'autre, et les
 > connecteurs Google Drive et OneDrive sont en statut « test ». Gardez une
@@ -35,22 +35,26 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   l'un à l'autre en touchant l'onglet ou en glissant le doigt.
 - **PC** : trois zones (volet de navigation, liste, détail). La liste montre
   les tâches ou les mémos, jamais les deux côte à côte.
-- Interface **sans couleurs** : la priorité se lit par l'ordre et par du texte.
+- Interface **sans couleurs** : la priorité se lit par l'ordre et par du
+  texte (seule « Importance haute » est écrite en rouge).
 - Tâche : échéance, importance (aucune, basse, normale, haute), durée estimée,
-  note, case à cocher, section « Terminées ».
+  note, case à cocher, étapes (visibles et cochables dans la liste),
+  section « Terminées ».
 - Vue **« Planifié »** (menu des listes) : les tâches qui ont une
   échéance, toutes listes confondues, regroupées en « En retard »,
-  « Aujourd'hui », « Demain », « Cette semaine » et « Plus tard ».
+  « Aujourd'hui », « Demain », « Cette semaine » et « Plus tard », avec un
+  filtre pour n'afficher qu'une période.
 - Tri des tâches par **priorité** (importance et proximité de l'échéance) ou
   par ordre de création.
 - **Sélection multiple** comme dans l'Explorateur Windows : Ctrl+clic,
   Maj+clic (plage), Ctrl+A, Échap, Suppr ; pour commencer sans clavier,
   appui long ou, sur PC, clic droit › « Sélectionner », puis simples clics
-  ou appuis pour ajouter. Actions groupées :
-  terminer, importance, échéance, déplacer, supprimer.
-- **Menu rapide** : clic droit (PC), ou « Modifier » dans la barre de
-  sélection quand un seul élément est choisi, pour changer échéance,
-  importance, durée et liste sans ouvrir la fiche.
+  ou appuis pour ajouter. La barre s'affiche par-dessus la liste :
+  échéance, importance, étapes, mémo lié, liste (appliqués par
+  « Valider »), terminer (plusieurs tâches), supprimer, et menu ⋮ quand un
+  seul élément est choisi.
+- **Menu rapide** : clic droit (PC), pour changer échéance, importance,
+  durée et liste sans ouvrir la fiche.
 - **Suppression annulable** : « Annuler » pendant 8 secondes.
 - **Liens** plusieurs-à-plusieurs entre tâches et mémos.
   - Menu ⋮ : « Transformer en tâche / mémo » (l'élément change de nature) ou
@@ -86,7 +90,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   plage), renommer ou changer chaque élément en tâche ou mémo avant
   l'ajout. L'import ne devine ni échéance ni importance : seules celles
   écrites dans le texte sont gardées, l'IA propose le reste ensuite.
-- **Dépendances** entre tâches (« Dépend de ») : une tâche qui attend une
+- **Dépendances** entre tâches (« Attend une autre tâche ») : une tâche qui attend une
   autre tâche non terminée passe après les autres dans le tri par priorité.
   Les cycles sont refusés.
 - **Étapes** (sous-tâches) dans une tâche : ajouter, cocher, renommer,

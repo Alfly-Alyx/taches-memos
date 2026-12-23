@@ -7,11 +7,13 @@ import '../model/models.dart';
 import 'ai_scope.dart';
 import '../state/app_state.dart';
 import 'app_scope.dart';
+import 'item_detail.dart' show openItem;
 import 'link_picker.dart';
 import 'theme.dart';
 
 /// Actions du menu d'un élément.
 enum ItemAction {
+  open,
   transform,
   createLinked,
   link,
@@ -22,11 +24,73 @@ enum ItemAction {
   delete,
 }
 
-/// Actions proposées pour un élément (« Scinder » : tâches seulement).
+/// Actions proposées pour un élément (« Scinder » : tâches seulement),
+/// sans « Ouvrir ».
 List<ItemAction> actionsFor(Item item) => [
   for (final a in ItemAction.values)
-    if ((a != ItemAction.split && a != ItemAction.splitTasks) || item.isTask) a,
+    if (a != ItemAction.open &&
+        ((a != ItemAction.split && a != ItemAction.splitTasks) || item.isTask))
+      a,
 ];
+
+/// Actions qui transforment l'élément ou font appel à l'IA : présentées à
+/// part des actions courantes (demande d'Alyx, 22/12/2026).
+bool isTransformOrAi(ItemAction a) =>
+    a != ItemAction.open && a != ItemAction.delete;
+
+/// Entrées du menu « ⋮ » d'un élément, en deux groupes titrés :
+/// « Actions courantes » puis « Transformer et IA ». [withOpen] ajoute
+/// « Ouvrir » aux actions courantes.
+List<PopupMenuEntry<ItemAction>> groupedActionEntries(
+  BuildContext context,
+  Item item, {
+  bool withOpen = false,
+}) {
+  final p = Palette.of(context);
+  final all = actionsFor(item);
+  final common = [if (withOpen) ItemAction.open, ItemAction.delete];
+  final other = all.where(isTransformOrAi).toList();
+  PopupMenuEntry<ItemAction> header(String text) => PopupMenuItem(
+    enabled: false,
+    height: 28,
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: p.muted,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.4,
+      ),
+    ),
+  );
+  PopupMenuEntry<ItemAction> entry(ItemAction a) {
+    final danger = a == ItemAction.delete;
+    return PopupMenuItem(
+      key: ValueKey('action-${a.name}'),
+      value: a,
+      height: 38,
+      child: Row(
+        children: [
+          Icon(actionIcon(a), size: 18, color: danger ? p.danger : p.muted),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              actionLabel(a, item),
+              style: danger ? TextStyle(color: p.danger) : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  return [
+    header(tr('Actions courantes')),
+    for (final a in common) entry(a),
+    const PopupMenuDivider(),
+    header(tr('Transformer et IA')),
+    for (final a in other) entry(a),
+  ];
+}
 
 String actionLabel(ItemAction action, Item item) {
   final isMemo = item.kind == ItemKind.memo;
@@ -44,6 +108,7 @@ String actionLabel(ItemAction action, Item item) {
           ? tr('Fusionner avec un mémo… (IA)')
           : tr('Fusionner avec une tâche… (IA)'),
     ItemAction.delete => tr('Supprimer'),
+    ItemAction.open => tr('Ouvrir'),
   };
 }
 
@@ -56,6 +121,7 @@ IconData actionIcon(ItemAction action) => switch (action) {
   ItemAction.splitTasks => Icons.call_split,
   ItemAction.merge => Icons.call_merge,
   ItemAction.delete => Icons.delete_outline,
+  ItemAction.open => Icons.open_in_new_rounded,
 };
 
 /// Exécute une action et affiche un court message de confirmation.
@@ -76,6 +142,9 @@ Future<bool> runItemAction(
   }
 
   switch (action) {
+    case ItemAction.open:
+      await openItem(context, item);
+      return false;
     case ItemAction.transform:
       final target = item.kind.other;
       await state.transform(item);
@@ -307,35 +376,7 @@ class ItemActionsButton extends StatelessWidget {
         final gone = await runItemAction(context, a, item);
         if (gone) onDeleted?.call();
       },
-      itemBuilder: (_) => [
-        for (final a in actionsFor(item)) ...[
-          if (a == ItemAction.delete) const PopupMenuDivider(),
-          PopupMenuItem(
-            value: a,
-            height: 36,
-            child: Row(
-              children: [
-                Icon(
-                  actionIcon(a),
-                  size: 18,
-                  color: a == ItemAction.delete
-                      ? Palette.of(context).danger
-                      : Palette.of(context).muted,
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    actionLabel(a, item),
-                    style: a == ItemAction.delete
-                        ? TextStyle(color: Palette.of(context).danger)
-                        : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
+      itemBuilder: (context) => groupedActionEntries(context, item),
     );
   }
 }

@@ -178,6 +178,18 @@ class _QuickMenuBody extends StatelessWidget {
       );
     }
 
+    Widget groupTitle(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: p.muted,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -294,6 +306,7 @@ class _QuickMenuBody extends StatelessWidget {
             ],
           ),
         const Divider(height: 16),
+        groupTitle(tr('Actions courantes')),
         if (item.isTask)
           action(
             item.done ? Icons.undo_rounded : Icons.check_circle_outline,
@@ -303,13 +316,18 @@ class _QuickMenuBody extends StatelessWidget {
         action(Icons.open_in_new_rounded, tr('Ouvrir'), const _Open()),
         if (canSelect)
           action(Icons.checklist_rounded, tr('Sélectionner'), const _Select()),
-        for (final a in actionsFor(item))
-          action(
-            actionIcon(a),
-            actionLabel(a, item),
-            _Run(a),
-            danger: a == ItemAction.delete,
-          ),
+        action(
+          actionIcon(ItemAction.delete),
+          actionLabel(ItemAction.delete, item),
+          const _Run(ItemAction.delete),
+          danger: true,
+        ),
+        // Transformations et IA à part des actions courantes (demande
+        // d'Alyx, 22/12/2026).
+        const Divider(height: 16),
+        groupTitle(tr('Transformer et IA')),
+        for (final a in actionsFor(item).where(isTransformOrAi))
+          action(actionIcon(a), actionLabel(a, item), _Run(a)),
       ],
     );
   }
