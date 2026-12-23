@@ -3,14 +3,17 @@ import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/task_service.dart';
 import '../storage/oauth.dart';
 import '../storage/storage_backend.dart';
 import '../storage/subfolder_backend.dart';
 import '../storage/tls_trust.dart';
 import '../sync/account.dart';
+import '../sync/supports.dart';
 import '../sync/sync_controller.dart';
 import 'sync_scope.dart';
 import 'sync_status.dart';
+import 'supports_section.dart';
 
 /// Écran « Compte et synchronisation ».
 ///
@@ -28,13 +31,29 @@ class AccountPage extends StatelessWidget {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: c.config == null
+          child: !c.isConfigured && c.config == null
               ? const _ConnectForm()
               : _ConnectedView(controller: c),
         ),
       ),
     );
   }
+}
+
+/// Ajout d'un support (service de tâches ou stockage) à ceux déjà connectés.
+class AddSupportPage extends StatelessWidget {
+  const AddSupportPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(tr('Ajouter un support'))),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: const _ConnectForm(adding: true),
+      ),
+    ),
+  );
 }
 
 class _ConnectedView extends StatelessWidget {
@@ -45,7 +64,7 @@ class _ConnectedView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final config = c.config!;
+    final config = c.config;
     final theme = Theme.of(context);
     final report = c.lastReport;
     return ListView(
@@ -76,7 +95,7 @@ class _ConnectedView extends StatelessWidget {
               ),
             ),
           ),
-        if (report != null)
+        if (config != null && report != null)
           Text(
             tr(
               'Dernière synchronisation : {sent} envoyé(s), {received} reçu(s).',
@@ -91,97 +110,139 @@ class _ConnectedView extends StatelessWidget {
           onPressed: c.status == SyncStatus.syncing ? null : c.syncNow,
         ),
         const SizedBox(height: 24),
-        const Divider(),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.storage_outlined),
-          title: Text(tr('Stockage')),
-          subtitle: Text(config.summary),
+        SupportsSection(
+          controller: c,
+          onReconnect: (s) => showDialog<void>(
+            context: context,
+            builder: (_) => _ChangeSecretDialog(controller: c, support: s),
+          ),
         ),
-        if (config.hostKeyFingerprint != null)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.fingerprint),
-            title: Text(
-              config.type == ConnectorType.sftp
-                  ? tr('Empreinte du serveur (SHA-256)')
-                  : tr('Certificat accepté (empreinte SHA-256)'),
-            ),
-            subtitle: SelectableText(config.hostKeyFingerprint!),
-          ),
-        if (config.spaceId != null)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.tag),
-            title: Text(tr('Identifiant de l\'espace')),
-            subtitle: SelectableText(config.spaceId!),
-          ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.devices_outlined),
-          title: Text(tr('Identifiant de cet appareil')),
-          subtitle: SelectableText(c.state.deviceId),
-        ),
-        const SizedBox(height: 16),
-        if (const [
-          ConnectorType.sftp,
-          ConnectorType.ftps,
-          ConnectorType.nextcloud,
-          ConnectorType.webdav,
-        ].contains(config.type)) ...[
-          OutlinedButton.icon(
-            key: const ValueKey('change-password'),
-            icon: const Icon(Icons.key_outlined),
-            label: Text(
-              config.type == ConnectorType.sftp &&
-                      config.auth == SftpAuth.privateKey
-                  ? tr('Modifier la clé privée')
-                  : tr('Modifier le mot de passe'),
-            ),
-            onPressed: c.status == SyncStatus.syncing
-                ? null
-                : () => showDialog<void>(
-                    context: context,
-                    builder: (_) => _ChangeSecretDialog(controller: c),
-                  ),
-          ),
-          const SizedBox(height: 8),
-        ],
         OutlinedButton.icon(
-          icon: const Icon(Icons.logout),
-          label: Text(tr('Déconnecter cet appareil')),
-          onPressed: () async {
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text(tr('Déconnecter cet appareil ?')),
-                content: Text(
-                  tr(
-                    'Les tâches et mémos restent sur cet appareil et sur le serveur. La synchronisation s\'arrête, et les mots de passe enregistrés sont effacés de cet appareil.',
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: Text(tr('Annuler')),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(tr('Déconnecter')),
-                  ),
-                ],
-              ),
-            );
-            if (ok == true) await c.disconnect();
-          },
+          key: const ValueKey('add-support'),
+          icon: const Icon(Icons.add),
+          label: Text(tr('Ajouter un support')),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: 'ajout-support'),
+              builder: (_) => const AddSupportPage(),
+            ),
+          ),
         ),
+        const SizedBox(height: 4),
+        Text(
+          tr(
+            'Todoist, Vikunja, Microsoft To Do, un serveur CalDAV (Nextcloud, agenda Thunderbird) ou un second stockage.',
+          ),
+          style: theme.textTheme.bodySmall,
+        ),
+        if (config != null) ..._primary(context, c, config),
       ],
     );
   }
+
+  List<Widget> _primary(
+    BuildContext context,
+    SyncController c,
+    AccountConfig config,
+  ) => [
+    const Divider(),
+    ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.storage_outlined),
+      title: Text(
+        c.supports.supports.isEmpty ? tr('Stockage') : tr('Stockage principal'),
+      ),
+      subtitle: Text(config.summary),
+    ),
+    if (config.hostKeyFingerprint != null)
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.fingerprint),
+        title: Text(
+          config.type == ConnectorType.sftp
+              ? tr('Empreinte du serveur (SHA-256)')
+              : tr('Certificat accepté (empreinte SHA-256)'),
+        ),
+        subtitle: SelectableText(config.hostKeyFingerprint!),
+      ),
+    if (config.spaceId != null)
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.tag),
+        title: Text(tr('Identifiant de l\'espace')),
+        subtitle: SelectableText(config.spaceId!),
+      ),
+    ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.devices_outlined),
+      title: Text(tr('Identifiant de cet appareil')),
+      subtitle: SelectableText(c.state.deviceId),
+    ),
+    const SizedBox(height: 16),
+    if (const [
+      ConnectorType.sftp,
+      ConnectorType.ftps,
+      ConnectorType.nextcloud,
+      ConnectorType.webdav,
+    ].contains(config.type)) ...[
+      OutlinedButton.icon(
+        key: const ValueKey('change-password'),
+        icon: const Icon(Icons.key_outlined),
+        label: Text(
+          config.type == ConnectorType.sftp &&
+                  config.auth == SftpAuth.privateKey
+              ? tr('Modifier la clé privée')
+              : tr('Modifier le mot de passe'),
+        ),
+        onPressed: c.status == SyncStatus.syncing
+            ? null
+            : () => showDialog<void>(
+                context: context,
+                builder: (_) => _ChangeSecretDialog(controller: c),
+              ),
+      ),
+      const SizedBox(height: 8),
+    ],
+    OutlinedButton.icon(
+      icon: const Icon(Icons.logout),
+      label: Text(
+        c.supports.supports.isEmpty
+            ? tr('Déconnecter cet appareil')
+            : tr('Déconnecter le stockage principal'),
+      ),
+      onPressed: () async {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(tr('Déconnecter cet appareil ?')),
+            content: Text(
+              tr(
+                'Les tâches et mémos restent sur cet appareil et sur le serveur. La synchronisation s\'arrête, et les mots de passe enregistrés sont effacés de cet appareil.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Annuler')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('Déconnecter')),
+              ),
+            ],
+          ),
+        );
+        if (ok == true) await c.disconnect();
+      },
+    ),
+  ];
 }
 
 class _ConnectForm extends StatefulWidget {
-  const _ConnectForm();
+  const _ConnectForm({this.adding = false});
+
+  /// Dans la page « Ajouter un support », fermée une fois connecté.
+  final bool adding;
 
   @override
   State<_ConnectForm> createState() => _ConnectFormState();
@@ -190,6 +251,9 @@ class _ConnectForm extends StatefulWidget {
 class _ConnectFormState extends State<_ConnectForm> {
   final _form = GlobalKey<FormState>();
   ConnectorType _type = ConnectorType.sftp;
+
+  /// Service de tâches choisi à la place d'un stockage.
+  ServiceType? _service;
   SftpAuth _auth = SftpAuth.password;
   final _host = TextEditingController();
   final _port = TextEditingController(text: '22');
@@ -200,6 +264,8 @@ class _ConnectFormState extends State<_ConnectForm> {
   final _localDir = TextEditingController();
   final _serverUrl = TextEditingController();
   final _pseudo = TextEditingController();
+  final _appId = TextEditingController();
+  final _appSecret = TextEditingController();
   bool _busy = false;
   bool _showSecrets = false;
   String? _error;
@@ -212,7 +278,21 @@ class _ConnectFormState extends State<_ConnectForm> {
 
   /// Jeton durable obtenu après « Se connecter » (Google Drive, OneDrive).
   String? _refreshToken;
-  ConnectorType? _tokenFor;
+  Object? _tokenFor;
+
+  Object get _choice => _service ?? _type;
+
+  bool get _usesOAuth => _service == null
+      ? _type.usesOAuth
+      : _service == ServiceType.microsoftTodo;
+
+  bool get _microsoft => _choice != ConnectorType.googleDrive;
+
+  OAuthProvider get _provider => switch (_choice) {
+    ServiceType.microsoftTodo => OAuthProviders.microsoftTodo,
+    ConnectorType.oneDrive => OAuthProviders.oneDrive,
+    _ => OAuthProviders.googleDrive,
+  };
 
   @override
   void dispose() {
@@ -226,6 +306,8 @@ class _ConnectFormState extends State<_ConnectForm> {
       _localDir,
       _serverUrl,
       _pseudo,
+      _appId,
+      _appSecret,
     ]) {
       c.dispose();
     }
@@ -236,44 +318,54 @@ class _ConnectFormState extends State<_ConnectForm> {
       (v == null || v.trim().isEmpty) ? tr('Champ obligatoire') : null;
 
   Future<void> _signIn() async {
-    final provider = _type == ConnectorType.oneDrive
-        ? OAuthProviders.oneDrive
-        : OAuthProviders.googleDrive;
+    final choice = _choice;
+    final controller = SyncScope.of(context);
+    if (!_provider.isConfigured && _appId.text.trim().isEmpty) {
+      setState(
+        () => _error = tr('Indiquez d\'abord l\'identifiant d\'application.'),
+      );
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      if (_appId.text.trim().isNotEmpty) {
+        await controller.setAppId(
+          microsoft: _microsoft,
+          id: _appId.text,
+          secret: _appSecret.text,
+        );
+      }
       final tokens = await authorizeInBrowser(
-        provider,
-        openBrowser: (url) async {
-          final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-          if (!ok) {
-            throw StorageException(tr('Impossible d\'ouvrir le navigateur.'));
-          }
-        },
+        _provider,
+        openBrowser: _openBrowser,
       );
+      if (!mounted) return;
       setState(() {
         _refreshToken = tokens.refreshToken;
-        _tokenFor = _type;
+        _tokenFor = choice;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = e is StorageException ? e.message : '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  bool get _signedIn => _refreshToken != null && _tokenFor == _type;
+  bool get _signedIn => _refreshToken != null && _tokenFor == _choice;
 
   Future<void> _submit() async {
     // Adresse collée avec « https:// », un port ou un chemin : nettoyée.
-    if (_type == ConnectorType.sftp || _type == ConnectorType.ftps) {
+    if (_service == null &&
+        (_type == ConnectorType.sftp || _type == ConnectorType.ftps)) {
       final clean = cleanServerHost(_host.text);
       if (clean != _host.text.trim()) _host.text = clean;
     }
     if (!_form.currentState!.validate()) return;
-    if (_type.usesOAuth && !_signedIn) {
+    if (_usesOAuth && !_signedIn) {
       setState(
         () => _error = tr('Connectez d\'abord le compte (« Se connecter »).'),
       );
@@ -281,12 +373,32 @@ class _ConnectFormState extends State<_ConnectForm> {
     }
     final controller = SyncScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final service = _service;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final created = await controller.connect(
+      if (service != null) {
+        await controller.addService(
+          service,
+          _usesOAuth ? _refreshToken! : _password.text.trim(),
+          serverUrl: _serverUrl.text.trim(),
+          username: _user.text.trim(),
+          trustedCertificate: _trustedCert,
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              tr('{label} est connecté.', {'label': service.label}),
+            ),
+          ),
+        );
+        if (widget.adding) navigator.pop();
+        return;
+      }
+      final created = await controller.addStorage(
         AccountConfig(
           type: _type,
           host: _host.text.trim(),
@@ -328,15 +440,17 @@ class _ConnectFormState extends State<_ConnectForm> {
           ),
         ),
       );
+      if (widget.adding) navigator.pop();
     } on UntrustedCertificateException catch (e) {
       if (mounted) setState(() => _busy = false);
-      if (!mounted || !await _confirmCertificate(e)) {
+      if (!mounted || !await _confirmCertificate(context, e)) {
         if (mounted) setState(() => _error = e.message);
         return;
       }
       _trustedCert = e.fingerprint;
       return _submit();
     } catch (e) {
+      if (!mounted) return;
       setState(
         () =>
             _error = e.toString().replaceFirst(RegExp(r'^\w+Exception: '), ''),
@@ -344,50 +458,6 @@ class _ConnectFormState extends State<_ConnectForm> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  /// Certificat non reconnu (auto-signé, par exemple sur un NAS) : montre
-  /// son empreinte et demande s'il faut lui faire confiance.
-  Future<bool> _confirmCertificate(UntrustedCertificateException e) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Certificat non reconnu')),
-        content: SizedBox(
-          width: 440,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr(
-                  'Le certificat de {host} n\'est pas signé par une autorité reconnue. C\'est normal pour un serveur personnel (NAS, certificat auto-signé). Vérifiez que l\'empreinte ci-dessous est bien celle de votre serveur avant de continuer.',
-                  {'host': e.host},
-                ),
-              ),
-              const SizedBox(height: 12),
-              SelectableText(
-                e.fingerprint,
-                key: const ValueKey('cert-fingerprint'),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('Annuler')),
-          ),
-          FilledButton(
-            key: const ValueKey('cert-trust'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Faire confiance')),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
   }
 
   /// Port par défaut du type de stockage choisi, si l'utilisateur ne l'a
@@ -409,81 +479,63 @@ class _ConnectFormState extends State<_ConnectForm> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _supportField(),
+          const SizedBox(height: 16),
           Text(
-            tr(
-              'Les tâches et mémos sont chiffrés automatiquement sur cet appareil avant l\'envoi. Utilisez le même pseudo et les mêmes réglages sur chacun de vos appareils.',
-            ),
+            key: const ValueKey('support-privacy'),
+            _service != null
+                ? _serviceNote()
+                : tr(
+                    'Les tâches et mémos sont chiffrés automatiquement sur cet appareil avant l\'envoi. Utilisez le même pseudo et les mêmes réglages sur chacun de vos appareils.',
+                  ),
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
-          TextFormField(
-            key: const ValueKey('pseudo'),
-            controller: _pseudo,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: tr('Pseudo'),
-              helperText: tr(
-                'Plusieurs personnes (une famille) peuvent partager le même serveur : chacune a ses propres tâches et mémos, rangés sous son pseudo. Majuscules et accents ne comptent pas : « Alyx » et « alyx » sont le même pseudo.',
+          if (_service == null) ...[
+            TextFormField(
+              key: const ValueKey('pseudo'),
+              controller: _pseudo,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: tr('Pseudo'),
+                helperText: tr(
+                  'Plusieurs personnes (une famille) peuvent partager le même serveur : chacune a ses propres tâches et mémos, rangés sous son pseudo. Majuscules et accents ne comptent pas : « Alyx » et « alyx » sont le même pseudo.',
+                ),
+                helperMaxLines: 3,
+                border: OutlineInputBorder(),
               ),
-              helperMaxLines: 3,
-              border: OutlineInputBorder(),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return tr('Champ obligatoire');
+                }
+                if (pseudoFolderName(v).isEmpty) {
+                  return tr('Au moins une lettre ou un chiffre');
+                }
+                return null;
+              },
             ),
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return tr('Champ obligatoire');
-              if (pseudoFolderName(v).isEmpty) {
-                return tr('Au moins une lettre ou un chiffre');
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<ConnectorType>(
-            initialValue: _type,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: tr('Stockage'),
-              border: OutlineInputBorder(),
-            ),
-            items: [
-              for (final t in ConnectorType.values)
-                if (t.offered)
-                  DropdownMenuItem(
-                    value: t,
-                    enabled: t.available,
-                    child: Text(
-                      overflow: TextOverflow.ellipsis,
-                      !t.available
-                          ? tr('{label} (non disponible)', {'label': t.label})
-                          : t.experimental
-                          ? '${t.label} (test)'
-                          : t.label,
-                    ),
-                  ),
-            ],
-            onChanged: (t) => setState(() {
-              _type = t!;
-              _trustedCert = null;
-              _setDefaultPort();
-            }),
-          ),
-          const SizedBox(height: 16),
-          ...switch (_type) {
+            const SizedBox(height: 16),
+          ],
+          ...switch (_choice) {
+            ServiceType.caldav => _caldavFields(),
+            ServiceType.vikunja => _vikunjaFields(),
+            ServiceType.todoist => _todoistFields(),
             ConnectorType.sftp => _sftpFields(),
             ConnectorType.ftps => _ftpsFields(),
             ConnectorType.localFolder => _localFields(),
             ConnectorType.nextcloud => _nextcloudFields(),
             ConnectorType.webdav => _webdavFields(),
-            ConnectorType.googleDrive ||
-            ConnectorType.oneDrive => _oauthFields(theme),
+            _ => _oauthFields(theme),
           },
           const SizedBox(height: 8),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: _showSecrets,
-            title: Text(tr('Afficher les mots de passe')),
-            onChanged: (v) => setState(() => _showSecrets = v ?? false),
-          ),
+          if (!_usesOAuth)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _showSecrets,
+              title: Text(tr('Afficher les mots de passe')),
+              onChanged: (v) => setState(() => _showSecrets = v ?? false),
+            ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -519,6 +571,120 @@ class _ConnectFormState extends State<_ConnectForm> {
       ),
     );
   }
+
+  Widget _supportField() => DropdownButtonFormField<Object>(
+    key: const ValueKey('support-type'),
+    initialValue: _choice,
+    isExpanded: true,
+    decoration: InputDecoration(
+      labelText: tr('Stockage ou service'),
+      border: const OutlineInputBorder(),
+    ),
+    items: [
+      for (final t in ConnectorType.values)
+        if (t.offered) _choiceItem(t, t.label, t.experimental),
+      for (final t in ServiceType.values)
+        _choiceItem(t, t.label, t.experimental),
+    ],
+    onChanged: (t) => setState(() {
+      _service = t is ServiceType ? t : null;
+      if (t is ConnectorType) _type = t;
+      _trustedCert = null;
+      _error = null;
+      _appId.clear();
+      _appSecret.clear();
+      _setDefaultPort();
+    }),
+  );
+
+  DropdownMenuItem<Object> _choiceItem(
+    Object value,
+    String label,
+    bool experimental,
+  ) => DropdownMenuItem(
+    value: value,
+    child: Text(
+      experimental ? '$label (test)' : label,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+
+  /// Ce que le service reçoit et peut lire.
+  String _serviceNote() {
+    final m = SyncScope.of(context).supports;
+    final several = m.supports.isNotEmpty || m.hasPrimary();
+    return [
+      several
+          ? m.supports.isNotEmpty && m.mirrorAll
+                ? tr(
+                    'Toutes les tâches en cours seront copiées dans ce service, et les siennes dans vos autres supports.',
+                  )
+                : tr(
+                    'Les tâches de ce service s\'ajoutent à la liste. Vous choisissez ensuite celles que vous y inscrivez.',
+                  )
+          : tr(
+              'Toutes les tâches en cours seront copiées dans ce service, et les siennes sur cet appareil.',
+            ),
+      tr(
+        'Le service peut lire les tâches qu\'il reçoit : elles n\'y sont pas chiffrées. Les mémos n\'y sont pas envoyés.',
+      ),
+    ].join(' ');
+  }
+
+  Widget _urlField(String label, String hint, {String? helper}) =>
+      TextFormField(
+        key: const ValueKey('serverUrl'),
+        controller: _serverUrl,
+        keyboardType: TextInputType.url,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          helperText: helper,
+          helperMaxLines: 4,
+          border: const OutlineInputBorder(),
+        ),
+        validator: _required,
+      );
+
+  Widget _secretField(String label, {String? helper}) => TextFormField(
+    key: const ValueKey('password'),
+    controller: _password,
+    obscureText: !_showSecrets,
+    decoration: InputDecoration(
+      labelText: label,
+      helperText: helper,
+      helperMaxLines: 6,
+      border: const OutlineInputBorder(),
+    ),
+    validator: _required,
+  );
+
+  List<Widget> _caldavFields() => [
+    _urlField(
+      tr('Adresse CalDAV'),
+      'https://cloud.exemple.fr',
+      helper: tr(
+        'Pour Nextcloud, l\'adresse du serveur suffit. Un agenda Thunderbird convient s\'il est sur un serveur CalDAV : son adresse est dans les propriétés de l\'agenda.',
+      ),
+    ),
+    const SizedBox(height: 12),
+    _userField(),
+    const SizedBox(height: 12),
+    _secretField(
+      tr('Mot de passe'),
+      helper: tr('Avec Nextcloud, utilisez un mot de passe d\'application.'),
+    ),
+  ];
+
+  List<Widget> _vikunjaFields() => [
+    _urlField(tr('Adresse du serveur'), 'https://vikunja.exemple.fr'),
+    const SizedBox(height: 12),
+    _secretField(tr('Jeton d\'API'), helper: vikunjaTokenHelp()),
+  ];
+
+  List<Widget> _todoistFields() => [
+    _secretField(tr('Jeton d\'API'), helper: todoistTokenHelp()),
+  ];
 
   List<Widget> _sftpFields() => [
     _hostPortRow(
@@ -793,10 +959,14 @@ class _ConnectFormState extends State<_ConnectForm> {
   ];
 
   List<Widget> _oauthFields(ThemeData theme) {
-    final isMs = _type == ConnectorType.oneDrive;
+    final isMs = _microsoft;
     return [
       Text(
-        isMs
+        _service == ServiceType.microsoftTodo
+            ? tr(
+                'Connecteur en test. L\'application lit et modifie les listes de Microsoft To Do.',
+              )
+            : isMs
             ? tr(
                 'Connecteur en test. L\'application n\'a accès qu\'à son propre dossier dans OneDrive (« Applications »).',
               )
@@ -806,9 +976,14 @@ class _ConnectFormState extends State<_ConnectForm> {
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
+      if (!_provider.isConfigured || _appId.text.isNotEmpty) ...[
+        AppIdFields(microsoft: isMs, id: _appId, secret: _appSecret),
+        const SizedBox(height: 12),
+      ],
       Row(
         children: [
           OutlinedButton.icon(
+            key: const ValueKey('oauth-sign-in'),
             icon: Icon(_signedIn ? Icons.check : Icons.login),
             label: Text(
               _signedIn
@@ -830,8 +1005,7 @@ class _ConnectFormState extends State<_ConnectForm> {
         ),
         style: theme.textTheme.bodySmall,
       ),
-      const SizedBox(height: 12),
-      _serverDirField(),
+      if (_service == null) ...[const SizedBox(height: 12), _serverDirField()],
     ];
   }
 }
@@ -840,9 +1014,12 @@ class _ConnectFormState extends State<_ConnectForm> {
 /// un changement chez l'hébergeur. La clé de chiffrement est reverrouillée
 /// avec le nouvel accès.
 class _ChangeSecretDialog extends StatefulWidget {
-  const _ChangeSecretDialog({required this.controller});
+  const _ChangeSecretDialog({required this.controller, this.support});
 
   final SyncController controller;
+
+  /// Support concerné ; `null` : le stockage principal.
+  final Support? support;
 
   @override
   State<_ChangeSecretDialog> createState() => _ChangeSecretDialogState();
@@ -854,9 +1031,23 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
   bool _busy = false;
   String? _error;
 
+  AccountConfig? get _account => widget.support == null
+      ? widget.controller.config
+      : widget.support!.config.account;
+
+  ServiceType? get _service => widget.support?.config.service;
+
   bool get _isKey =>
-      widget.controller.config!.type == ConnectorType.sftp &&
-      widget.controller.config!.auth == SftpAuth.privateKey;
+      _account?.type == ConnectorType.sftp &&
+      _account?.auth == SftpAuth.privateKey;
+
+  /// Reconnexion par le navigateur au lieu d'un mot de passe.
+  OAuthProvider? get _provider => switch (_service ?? _account?.type) {
+    ServiceType.microsoftTodo => OAuthProviders.microsoftTodo,
+    ConnectorType.oneDrive => OAuthProviders.oneDrive,
+    ConnectorType.googleDrive => OAuthProviders.googleDrive,
+    _ => null,
+  };
 
   @override
   void dispose() {
@@ -866,7 +1057,8 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
   }
 
   Future<void> _save() async {
-    if (_secret.text.trim().isEmpty) {
+    final provider = _provider;
+    if (provider == null && _secret.text.trim().isEmpty) {
       setState(() => _error = tr('Champ obligatoire'));
       return;
     }
@@ -877,19 +1069,33 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await widget.controller.updateSecrets(
-        _isKey
-            ? AccountSecrets(
-                privateKey: _secret.text,
-                keyPassphrase: _keyPassphrase.text.isEmpty
-                    ? null
-                    : _keyPassphrase.text,
-              )
-            : AccountSecrets(password: _secret.text),
-      );
+      final support = widget.support;
+      final access = provider != null
+          ? AccountSecrets(
+              refreshToken: (await authorizeInBrowser(
+                provider,
+                openBrowser: _openBrowser,
+              )).refreshToken,
+            )
+          : _isKey
+          ? AccountSecrets(
+              privateKey: _secret.text,
+              keyPassphrase: _keyPassphrase.text.isEmpty
+                  ? null
+                  : _keyPassphrase.text,
+            )
+          : AccountSecrets(
+              password: _service == null ? _secret.text : _secret.text.trim(),
+            );
+      if (support == null) {
+        await widget.controller.updateSecrets(access);
+      } else {
+        await widget.controller.updateSupportSecrets(support, access);
+      }
       navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(tr('Accès mis à jour.'))));
     } catch (e) {
+      if (!mounted) return;
       setState(
         () =>
             _error = e.toString().replaceFirst(RegExp(r'^\w+Exception: '), ''),
@@ -904,7 +1110,11 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
     final theme = Theme.of(context);
     return AlertDialog(
       title: Text(
-        _isKey ? tr('Modifier la clé privée') : tr('Modifier le mot de passe'),
+        _isKey
+            ? tr('Modifier la clé privée')
+            : widget.support == null
+            ? tr('Modifier le mot de passe')
+            : tr('Accès à {label}', {'label': widget.support!.config.label}),
       ),
       content: SizedBox(
         width: 420,
@@ -913,25 +1123,38 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr(
-                'À faire après un changement chez l\'hébergeur, sur chaque appareil. Les données ne sont pas modifiées.',
-              ),
+              _provider != null
+                  ? tr(
+                      'La page de connexion s\'ouvre dans le navigateur ; revenez ensuite ici.',
+                    )
+                  : switch (_service) {
+                      ServiceType.todoist => todoistTokenHelp(),
+                      ServiceType.vikunja => vikunjaTokenHelp(),
+                      _ => tr(
+                        'À faire après un changement chez l\'hébergeur, sur chaque appareil. Les données ne sont pas modifiées.',
+                      ),
+                    },
               style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('new-secret'),
-              controller: _secret,
-              obscureText: !_isKey,
-              minLines: _isKey ? 3 : 1,
-              maxLines: _isKey ? 6 : 1,
-              decoration: InputDecoration(
-                labelText: _isKey
-                    ? tr('Nouvelle clé privée (format OpenSSH)')
-                    : tr('Nouveau mot de passe'),
-                border: const OutlineInputBorder(),
+            if (_provider == null) ...[
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('new-secret'),
+                controller: _secret,
+                obscureText: !_isKey,
+                minLines: _isKey ? 3 : 1,
+                maxLines: _isKey ? 6 : 1,
+                decoration: InputDecoration(
+                  labelText: _isKey
+                      ? tr('Nouvelle clé privée (format OpenSSH)')
+                      : _service == ServiceType.todoist ||
+                            _service == ServiceType.vikunja
+                      ? tr('Jeton d\'API')
+                      : tr('Nouveau mot de passe'),
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            ),
+            ],
             if (_isKey) ...[
               const SizedBox(height: 12),
               TextField(
@@ -964,9 +1187,137 @@ class _ChangeSecretDialogState extends State<_ChangeSecretDialog> {
         FilledButton(
           key: const ValueKey('change-save'),
           onPressed: _busy ? null : _save,
-          child: Text(_busy ? tr('Vérification…') : tr('Enregistrer')),
+          child: Text(
+            _busy
+                ? tr('Vérification…')
+                : _provider == null
+                ? tr('Enregistrer')
+                : tr('Se connecter'),
+          ),
         ),
       ],
     );
   }
+}
+
+Future<void> _openBrowser(Uri url) async {
+  final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+  if (!ok) {
+    throw StorageException(tr('Impossible d\'ouvrir le navigateur.'));
+  }
+}
+
+/// Où trouver le jeton d'un service.
+String todoistTokenHelp() => tr(
+  'Dans Todoist : Paramètres › Intégrations › Développeur › « Copier le jeton d\'API ». Ce jeton donne accès à tout le compte Todoist ; il est gardé dans le coffre de cet appareil.',
+);
+String vikunjaTokenHelp() => tr(
+  'Dans Vikunja : Paramètres › Jetons d\'API. Droits à cocher : tasks (create, delete, read_all, read_one, update), projects (create, read_all, read_one, update), tasks_relations (create) et other (user).',
+);
+
+/// Identifiant de l'application Microsoft ou Google, quand cette version de
+/// l'appli n'en contient pas.
+class AppIdFields extends StatelessWidget {
+  const AppIdFields({
+    super.key,
+    required this.microsoft,
+    required this.id,
+    required this.secret,
+  });
+
+  static const helpUrl =
+      'https://github.com/Alfly-Alyx/taches-memos/blob/main/docs/IDENTIFIANTS-APPLICATION.md';
+
+  final bool microsoft;
+  final TextEditingController id;
+  final TextEditingController secret;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        microsoft
+            ? tr(
+                'Microsoft exige un identifiant d\'application, et cette version de l\'appli n\'en contient pas. Vous pouvez en créer un et l\'indiquer ici ; le même sert sur tous vos appareils.',
+              )
+            : tr(
+                'Google exige un identifiant d\'application, et cette version de l\'appli n\'en contient pas. Vous pouvez en créer un et l\'indiquer ici ; le même sert sur tous vos appareils.',
+              ),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: () => _openBrowser(Uri.parse(helpUrl)),
+          child: Text(tr('Comment créer cet identifiant')),
+        ),
+      ),
+      TextField(
+        key: const ValueKey('app-id'),
+        controller: id,
+        decoration: InputDecoration(
+          labelText: tr('Identifiant d\'application (client)'),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      if (!microsoft) ...[
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('app-secret'),
+          controller: secret,
+          decoration: InputDecoration(
+            labelText: tr('Code secret du client'),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Certificat non reconnu (auto-signé, par exemple sur un NAS) : montre
+/// son empreinte et demande s'il faut lui faire confiance.
+Future<bool> _confirmCertificate(
+  BuildContext context,
+  UntrustedCertificateException e,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('Certificat non reconnu')),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(
+                'Le certificat de {host} n\'est pas signé par une autorité reconnue. C\'est normal pour un serveur personnel (NAS, certificat auto-signé). Vérifiez que l\'empreinte ci-dessous est bien celle de votre serveur avant de continuer.',
+                {'host': e.host},
+              ),
+            ),
+            const SizedBox(height: 12),
+            SelectableText(
+              e.fingerprint,
+              key: const ValueKey('cert-fingerprint'),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(tr('Annuler')),
+        ),
+        FilledButton(
+          key: const ValueKey('cert-trust'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(tr('Faire confiance')),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
 }

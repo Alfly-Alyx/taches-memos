@@ -10,6 +10,8 @@ import '../state/app_state.dart';
 import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'selection.dart';
+import 'supports_section.dart' show supportChoices;
+import 'sync_scope.dart';
 import 'format.dart';
 import 'item_actions.dart';
 import 'item_tile.dart';
@@ -196,6 +198,22 @@ class _ItemDetailState extends State<ItemDetail> {
     });
   }
 
+  /// Change le support de la tâche. Elle peut changer d'identifiant : sa
+  /// fiche est alors rouverte.
+  Future<void> _moveTo(String? target) async {
+    _flushText();
+    final navigator = Navigator.of(context);
+    final host = DetailHost.maybeOf(context);
+    final moved = await SyncScope.read(context).supports.move(item, target);
+    if (moved.id == item.id || !mounted) return;
+    if (host != null) {
+      host.value = moved.id;
+      return;
+    }
+    navigator.pop();
+    await openItem(navigator.context, moved);
+  }
+
   void _close() => widget.onClose != null
       ? widget.onClose!()
       : Navigator.of(context).maybePop();
@@ -260,6 +278,8 @@ class _ItemDetailState extends State<ItemDetail> {
               _DurationPill(item: item),
             ],
             _ListPill(item: item),
+            if (isTask && SyncScope.of(context).supports.choosable)
+              _SupportPill(item: item, onMove: _moveTo),
           ],
         ),
         Padding(
@@ -720,6 +740,46 @@ class _ListPill extends StatelessWidget {
         icon: Icons.tag_rounded,
         text: current?.name ?? tr('Liste'),
         empty: current == null,
+      ),
+    );
+  }
+}
+
+/// Support où est la tâche (mode combiné).
+class _SupportPill extends StatelessWidget {
+  const _SupportPill({required this.item, required this.onMove});
+
+  final Item item;
+  final Future<void> Function(String? target) onMove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SyncScope.of(context);
+    final on = AppScope.of(context).supportsOf(item.id);
+    bool here(String? key) => key == null ? on.isEmpty : on.contains(key);
+    return _PillMenu<String>(
+      key: const ValueKey('detail-support'),
+      tooltip: tr('Changer de support'),
+      onSelected: (v) {
+        final target = v.isEmpty ? null : v;
+        if (here(target) && on.length < 2) return;
+        onMove(target);
+      },
+      items: [
+        for (final (key, name) in supportChoices(c))
+          CheckedPopupMenuItem(
+            value: key ?? '',
+            height: 36,
+            checked: here(key),
+            child: Text(name),
+          ),
+      ],
+      child: _DetailPill(
+        icon: Icons.cloud_outlined,
+        text: on.isEmpty
+            ? c.mainStorageLabel
+            : on.map(c.supports.nameOf).join(', '),
+        empty: false,
       ),
     );
   }

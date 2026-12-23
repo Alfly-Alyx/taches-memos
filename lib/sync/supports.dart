@@ -197,6 +197,11 @@ class SupportManager {
   static const _listKey = 'supports';
   static const _modeKey = 'support_mode';
   static const _defaultKey = 'support_default';
+  static const _aloneKey = 'support_alone_chosen';
+
+  /// Un seul support, sans stockage principal : seules les tâches choisies
+  /// y vont. Sinon toutes celles de l'appareil.
+  bool aloneChosen = false;
 
   static String _secretKey(String support, String name) =>
       'support:$support:$name';
@@ -205,15 +210,16 @@ class SupportManager {
   bool get several => supports.length + (hasPrimary() ? 1 : 0) > 1;
 
   /// Toutes les tâches vont dans tous les supports.
-  bool get mirrorAll => !several || mode == SyncMode.cloned;
+  bool get mirrorAll => several ? mode == SyncMode.cloned : !aloneChosen;
 
-  /// Mode combiné : le support d'une nouvelle tâche se choisit.
-  bool get choosable => several && mode == SyncMode.combined;
+  /// Le support d'une nouvelle tâche se choisit.
+  bool get choosable => supports.isNotEmpty && !mirrorAll;
 
   Support? byKey(String key) => supports.where((s) => s.key == key).firstOrNull;
 
   Future<void> init() async {
     supports.clear();
+    aloneChosen = await db.getMeta(_aloneKey) != null;
     mode = SyncMode.values.byName(
       await db.getMeta(_modeKey) ?? SyncMode.combined.name,
     );
@@ -306,7 +312,30 @@ class SupportManager {
   }
 
   /// À rappeler quand le stockage principal est connecté ou déconnecté.
-  Future<void> primaryChanged() => _applyDefault();
+  Future<void> primaryChanged() async {
+    if (!hasPrimary()) await _leftAlone();
+    await _applyDefault();
+  }
+
+  /// Un support reste seul après une déconnexion. En mode combiné, il ne
+  /// reçoit pas pour autant toutes les tâches : elles n'étaient pas toutes
+  /// pour lui.
+  Future<void> _leftAlone() async {
+    if (supports.length == 1 && !hasPrimary() && mode == SyncMode.combined) {
+      await setAloneChosen(true);
+    }
+  }
+
+  Future<void> setAloneChosen(bool value) async {
+    if (value && !aloneChosen && !several) {
+      for (final s in supports.where((s) => s.config.account != null)) {
+        await _keepStored(s.key);
+      }
+    }
+    aloneChosen = value;
+    await db.setMeta(_aloneKey, value ? '1' : null);
+    await _applyDefault();
+  }
 
   Future<void> setMode(SyncMode m) async {
     if (m == mode) return;
@@ -372,8 +401,82 @@ class SupportManager {
     await _open(s);
     supports.add(s);
     await _save();
+    // Premier support : mode « un seul support ».
+    if (!several) await setAloneChosen(false);
     await _applyDefault();
     return s;
+  }
+
+  /// Nouvel accès à un support déjà connecté (mot de passe changé, jeton
+  /// renouvelé, accès perdu).
+  Future<void> updateSecrets(Support s, AccountSecrets access) async {
+    final c = s.config;
+    if (c.service != null) {
+      var current = access.refreshToken ?? access.password ?? '';
+      final probe = serviceBuilder(c, current, (v) async => current = v);
+      try {
+        if (supportKey(c.service!.name, await probe.identify()) != s.key) {
+          throw StorageException(tr('Cet accès correspond à un autre compte.'));
+        }
+      } finally {
+        probe.close();
+      }
+      await _saveCache(s);
+      await secrets.write(_secretKey(s.key, 'secret'), current);
+    } else {
+      final account = c.account!;
+      var token = access.refreshToken;
+      final backend = await buildBackend(
+        account,
+        access,
+        saveRefreshToken: (t) async => token = t,
+      );
+      final OpenedSpace space;
+      try {
+        await backend.checkConnection();
+        final known = await secrets.read(_secretKey(s.key, 'space'));
+        space = await openOrCreateSpace(
+          backend,
+          accessSecret(account, access),
+          newParams: newKdfParams,
+          knownKey: known == null ? null : base64Decode(known),
+          knownSpaceId: account.spaceId,
+        );
+      } finally {
+        await closeBackend(backend);
+      }
+      if (space.descriptor.spaceId != account.spaceId) {
+        throw StorageException(tr('Cet accès correspond à un autre compte.'));
+      }
+      final values = {
+        'password': access.password,
+        'private_key': access.privateKey,
+        'passphrase': access.keyPassphrase,
+        'refresh_token': token,
+        'space': base64Encode(await space.cipher.keyBytes()),
+      };
+      for (final e in values.entries) {
+        await secrets.write(_secretKey(s.key, e.key), e.value);
+      }
+    }
+    s.service?.close();
+    await closeBackend(s.backend);
+    s
+      ..service = null
+      ..backend = null
+      ..lastError = null;
+    await _open(s);
+  }
+
+  /// Nom d'un support à l'écran ; précisé par le compte quand deux supports
+  /// sont du même type.
+  String nameOf(String key) {
+    final s = byKey(key);
+    if (s == null) return supportLabel(key);
+    final same = supports.where((o) => o.config.label == s.config.label);
+    return same.length > 1
+        ? '${s.config.label} (${s.config.summary})'
+        : s.config.label;
   }
 
   /// Connecte un stockage de fichiers en plus du principal : un espace
@@ -478,6 +581,7 @@ class SupportManager {
     if (await db.getMeta(_defaultKey) == s.key) {
       await db.setMeta(_defaultKey, null);
     }
+    await _leftAlone();
     await _applyDefault();
   }
 

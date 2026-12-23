@@ -12,4 +12,8 @@ class SyncScope extends InheritedNotifier<SyncController> {
 
   static SyncController of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SyncScope>()!.notifier!;
+
+  /// Sans être rappelé à chaque changement.
+  static SyncController read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SyncScope>()!.notifier!;
 }

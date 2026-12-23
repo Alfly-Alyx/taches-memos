@@ -179,7 +179,7 @@ class _ImportPageState extends State<ImportPage> {
     });
     try {
       final tokens = await authorizeInBrowser(
-        OAuthProviders.microsoftTodo,
+        OAuthProviders.microsoftTodoImport,
         openBrowser: (url) async {
           final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
           if (!ok) {

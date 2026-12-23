@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import '../state/app_state.dart';
+import '../sync/supports.dart';
 import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'format.dart';
@@ -12,6 +13,7 @@ import 'item_detail.dart';
 import 'item_quick_menu.dart';
 import 'multi_select.dart';
 import 'selection.dart';
+import 'sync_scope.dart';
 import 'theme.dart';
 
 /// Une tâche ou un mémo dans une liste.
@@ -238,6 +240,7 @@ class _ItemTileState extends State<ItemTile>
     final meta = _metadata(
       item,
       state,
+      supports: SyncScope.of(context).supports,
       hasSuggestion: AiScope.of(context).suggestionFor(item.id) != null,
     );
     final preview = item.body.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -412,6 +415,7 @@ class _ItemTileState extends State<ItemTile>
   static List<_MetaData> _metadata(
     Item item,
     AppState state, {
+    required SupportManager supports,
     bool hasSuggestion = false,
   }) {
     final parts = <_MetaData>[];
@@ -475,6 +479,15 @@ class _ItemTileState extends State<ItemTile>
     if (state.selectedListId == null && item.listId != null) {
       final list = state.listById(item.listId);
       if (list != null) parts.add(_MetaData(Icons.tag_rounded, list.name));
+    }
+    // Mode combiné : support de la tâche, sauf le stockage principal.
+    if (item.isTask && supports.choosable) {
+      final on = state.supportsOf(item.id);
+      if (on.isNotEmpty) {
+        parts.add(
+          _MetaData(Icons.cloud_outlined, on.map(supports.nameOf).join(', ')),
+        );
+      }
     }
     final links = state.linkCount(item);
     if (links > 0) {

@@ -14,6 +14,8 @@ import 'format.dart';
 import 'item_tile.dart';
 import 'list_proposals.dart';
 import 'multi_select.dart';
+import 'supports_section.dart' show supportChoices;
+import 'sync_scope.dart';
 import 'theme.dart';
 import 'update_ui.dart';
 
@@ -663,7 +665,9 @@ class _AddFieldState extends State<_AddField> {
                 ),
               ),
             ),
-            if (focused && widget.desktop)
+            if (isTask && SyncScope.of(context).supports.choosable)
+              const _SupportChoice()
+            else if (focused && widget.desktop)
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: Text(
@@ -673,6 +677,53 @@ class _AddFieldState extends State<_AddField> {
               )
             else
               const SizedBox(width: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Support où vont les nouvelles tâches (mode combiné), au bout du champ.
+class _SupportChoice extends StatelessWidget {
+  const _SupportChoice();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SyncScope.of(context);
+    final p = Palette.of(context);
+    final current = c.supports.defaultSupport;
+    final choices = supportChoices(c);
+    final label = choices.firstWhere((e) => e.$1 == current).$2;
+    return PopupMenuButton<String>(
+      key: const ValueKey('add-support-choice'),
+      tooltip: tr('Où inscrire la tâche'),
+      onSelected: (v) => c.setDefaultSupport(v.isEmpty ? null : v),
+      itemBuilder: (_) => [
+        for (final (key, name) in choices)
+          CheckedPopupMenuItem(
+            value: key ?? '',
+            height: 40,
+            checked: key == current,
+            child: Text(name),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: p.muted, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Icon(Icons.expand_more_rounded, size: 18, color: p.muted),
           ],
         ),
       ),

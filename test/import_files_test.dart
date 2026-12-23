@@ -292,8 +292,8 @@ void main() {
       final r = parseCsvTasks(
         'TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE\n'
         'section,Jardin,,,,,,,,\n'
-        'task,Tailler la haie,avant l\'hiver,4,1,,,12/12/2026,fr,\n'
-        'task,Ramasser les feuilles,,1,1,,,,fr,\n',
+        'task,Tailler la haie,avant l\'hiver,1,1,,,12/12/2026,fr,\n'
+        'task,Ramasser les feuilles,,4,1,,,,fr,\n',
         today,
       );
       expect(r.map((c) => c.title), [

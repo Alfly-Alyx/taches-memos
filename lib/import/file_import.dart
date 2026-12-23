@@ -9,6 +9,7 @@ import '../l10n/tr.dart';
 import '../model/models.dart';
 import '../ui/format.dart' show toIsoDate;
 import 'french_dates.dart';
+import 'other_apps.dart';
 import 'pdf_text.dart';
 import 'text_import.dart';
 
@@ -26,6 +27,8 @@ const importExtensions = [
   'html',
   'htm',
   'ics',
+  'json',
+  'zip',
 ];
 
 /// Contenu lu dans un fichier : soit du texte à analyser, soit des
@@ -81,6 +84,16 @@ Future<ImportFileContent> readImportFile(String path, DateTime today) async {
           decodeText(await File(path).readAsBytes()),
           today,
         ),
+      );
+    case 'json':
+      return ImportFileContent(
+        name: name,
+        candidates: parseAppJson(decodeText(await File(path).readAsBytes())),
+      );
+    case 'zip':
+      return ImportFileContent(
+        name: name,
+        candidates: parseAppZip(await File(path).readAsBytes()),
       );
     case 'ics':
       return ImportFileContent(
@@ -431,11 +444,12 @@ const _namedEntities = {
 /// importance, liste, terminée, durée) ; sans en-tête reconnu, la 1re
 /// colonne non vide est le titre.
 ///
-/// Les exports de Todoist (TYPE, CONTENT, PRIORITY…) sont reconnus : une
-/// ligne « section » devient le nom de liste des suivantes.
+/// Les exports de Todoist, TickTick et Asana sont lus par [parseKnownCsv].
 List<ImportCandidate> parseCsvTasks(String text, DateTime today) {
   final rows = parseCsv(text);
   if (rows.isEmpty) return [];
+  final known = parseKnownCsv(rows, today);
+  if (known != null) return known;
   final header = rows.first.map(_norm).toList();
   int? col(List<String> names) {
     for (final n in names) {
@@ -506,11 +520,9 @@ List<ImportCandidate> parseCsvTasks(String text, DateTime today) {
     'etat',
   ]);
   final duration = col(['duree', 'duration', 'estimation', 'estimate']);
-  final type = col(['type']);
   final hasHeader = title != null;
   final body = hasHeader ? rows.skip(1) : rows;
   final result = <ImportCandidate>[];
-  String? section;
   for (final r in body) {
     String? cell(int? i) =>
         i == null || i >= r.length || r[i].trim().isEmpty ? null : r[i].trim();
@@ -518,13 +530,7 @@ List<ImportCandidate> parseCsvTasks(String text, DateTime today) {
         ? cell(title)
         : r.firstWhere((c) => c.trim().isNotEmpty, orElse: () => '').trim();
     if (t == null || t.isEmpty) continue;
-    final kind = cell(type)?.toLowerCase();
-    if (kind == 'section') {
-      section = t;
-      continue;
-    }
-    if (kind == 'note' || kind == 'meta') continue;
-    final c = parseTaskHints(t, today)..listName = cell(list) ?? section;
+    final c = parseTaskHints(t, today)..listName = cell(list);
     final n = cell(notes);
     if (n != null) c.body = n;
     final d = cell(due);
@@ -533,7 +539,7 @@ List<ImportCandidate> parseCsvTasks(String text, DateTime today) {
       if (m != null) c.dueDate = toIsoDate(m.date);
     }
     final imp = cell(importance)?.toLowerCase();
-    if (imp != null) c.importance = _importanceFrom(imp, todoist: type != null);
+    if (imp != null) c.importance = _importanceFrom(imp);
     final dn = cell(done)?.toLowerCase();
     if (dn != null) {
       c.done = RegExp(
@@ -563,7 +569,7 @@ DateMatch? _findIsoDateTime(String s) {
   );
 }
 
-Importance _importanceFrom(String v, {bool todoist = false}) {
+Importance _importanceFrom(String v) {
   if (RegExp(
     r'^(?:haute?|élevée?|elevee?|high|urgent|importante?|important|oui|yes|true|!!+|★|⭐|p1)$',
   ).hasMatch(v)) {
@@ -575,12 +581,6 @@ Importance _importanceFrom(String v, {bool todoist = false}) {
   if (RegExp(r'^(?:basse?|faible|low|p4)$').hasMatch(v)) return Importance.low;
   final n = int.tryParse(v);
   if (n != null) {
-    // Todoist (export) : 4 = priorité 1 (la plus haute).
-    if (todoist) {
-      return n >= 4
-          ? Importance.high
-          : (n == 1 ? Importance.none : Importance.normal);
-    }
     // Échelle de 1 (haute) à 9 (basse), comme les calendriers.
     if (n >= 1 && n <= 3) return Importance.high;
     if (n >= 4 && n <= 6) return Importance.normal;

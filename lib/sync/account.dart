@@ -25,7 +25,7 @@ enum ConnectorType {
   final bool experimental;
 
   /// Google Drive et OneDrive demandent un identifiant d'application,
-  /// fourni à la compilation (voir README) : sans lui, ils sont grisés.
+  /// fourni à la compilation ou saisi dans l'appli.
   bool get available => switch (this) {
     googleDrive => OAuthProviders.googleDrive.isConfigured,
     oneDrive => OAuthProviders.oneDrive.isConfigured,

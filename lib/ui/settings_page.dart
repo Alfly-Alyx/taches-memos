@@ -48,9 +48,14 @@ class SettingsPage extends StatelessWidget {
                     leading: _Badge(syncStatusIcon(sync)),
                     title: Text(tr('Compte et synchronisation')),
                     subtitle: Text(
-                      sync.config == null
-                          ? syncStatusText(sync)
-                          : '${sync.config!.summary}\n${syncStatusText(sync)}',
+                      [
+                        if (sync.config != null) sync.config!.summary,
+                        if (sync.supports.supports.isNotEmpty)
+                          sync.supports.supports
+                              .map((s) => sync.supports.nameOf(s.key))
+                              .join(', '),
+                        syncStatusText(sync),
+                      ].join('\n'),
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                     onTap: () => openAccountPage(context),

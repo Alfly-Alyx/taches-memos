@@ -104,7 +104,7 @@ class OAuthProviders {
     extraAuthParams: const {'prompt': 'select_account'},
   );
 
-  /// Microsoft To Do (synchronisation et import) : même application
+  /// Microsoft To Do (synchronisation) : même application
   /// Microsoft que OneDrive.
   static OAuthProvider get microsoftTodo => OAuthProvider(
     name: tr('Microsoft'),
@@ -117,6 +117,16 @@ class OAuthProviders {
     clientId: _msId,
     scopes: const ['Tasks.ReadWrite', 'offline_access'],
     extraAuthParams: const {'prompt': 'select_account'},
+  );
+
+  /// Import depuis To Do : lecture seule.
+  static OAuthProvider get microsoftTodoImport => OAuthProvider(
+    name: microsoftTodo.name,
+    authorizationEndpoint: microsoftTodo.authorizationEndpoint,
+    tokenEndpoint: microsoftTodo.tokenEndpoint,
+    clientId: _msId,
+    scopes: const ['Tasks.Read', 'offline_access'],
+    extraAuthParams: microsoftTodo.extraAuthParams,
   );
 
   static OAuthProvider get googleDrive => OAuthProvider(

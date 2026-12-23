@@ -487,6 +487,31 @@ class SyncController extends ChangeNotifier {
     await supportsChanged();
   }
 
+  /// Enregistre l'identifiant d'application saisi (Microsoft ou Google).
+  Future<void> setAppId({
+    required bool microsoft,
+    required String id,
+    String secret = '',
+  }) => microsoft
+      ? OAuthProviders.setMicrosoft(id, db.setMeta)
+      : OAuthProviders.setGoogle(id, secret, db.setMeta, secrets.write);
+
+  Future<void> setAloneChosen(bool value) async {
+    await _idle();
+    await supports.setAloneChosen(value);
+    await supportsChanged();
+  }
+
+  Future<void> updateSupportSecrets(Support s, AccountSecrets access) async {
+    await _idle();
+    await supports.updateSecrets(s, access);
+    await supportsChanged();
+  }
+
+  /// Support où restent les tâches qui ne vont dans aucun autre.
+  String get mainStorageLabel =>
+      config?.type.label ?? tr('Cet appareil seulement');
+
   Future<void> setDefaultSupport(String? key) async {
     await supports.setDefault(key);
     notifyListeners();
