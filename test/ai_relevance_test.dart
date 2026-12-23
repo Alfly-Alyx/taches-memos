@@ -111,6 +111,18 @@ void main() {
       expect(r.reason, isNot(contains('croquette')));
     });
 
+    test('appel ramené à 15 min ; préparatifs avant l\'événement', () async {
+      final a = await Assistant(
+        FakeEngine([rep('visite', '2026-12-17', min: 150)]),
+      ).suggest(memoire('a', 'appeler maman'), [], lundi);
+      expect(a.estimateMinutes, 15);
+      expect(a.dueDate, '2026-12-09');
+      final e = await Assistant(
+        FakeEngine([rep('evenement', '2026-12-19', min: 60)]),
+      ).suggest(memoire('b', 'preparer anniversaire lucas le 19'), [], lundi);
+      expect(e.dueDate, '2026-12-17');
+    });
+
     test('repères de date : pas dans « 3d »', () {
       for (final t in ['le 15', '14h30', 'à 9 h', '12/03', '1er mars', '3j']) {
         expect(Assistant.hasDateCue(t), isTrue, reason: t);

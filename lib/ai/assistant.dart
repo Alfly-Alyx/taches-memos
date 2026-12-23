@@ -474,6 +474,11 @@ class Assistant {
     'achat_objet',
   };
 
+  static final _appel = RegExp(r'^(r?appeler|telephoner|call|phone)\b');
+  static final _preparatif = RegExp(
+    r'^(prepar|organis|cadeau|achat|achet|trouver|prepare|organi[sz]e|gift|buy)',
+  );
+
   /// Tâche d'un quart d'heure au plus : à faire dans les deux jours, quel
   /// que soit son genre. Journaux d'usage du 21 au 23/12/2026 : les six
   /// échéances posées par l'IA ont toutes été changées, quatre avancées au
@@ -626,6 +631,11 @@ ${list.isEmpty ? '(aucune)' : list}''';
     }
     var minutes = j['duree_minutes'] is int ? j['duree_minutes'] as int : null;
     if (minutes != null && (minutes < 5 || minutes > 480)) minutes = null;
+    // Un appel, même à un proche, n'est pas une visite (« appeler maman » :
+    // 150 min, bancs du 13 et du 23/12/2026).
+    if (minutes != null && minutes > 45 && _appel.hasMatch(_plie(task.title))) {
+      minutes = 15;
+    }
     // Une dépendance n'est gardée que si elle porte sur la même chose que
     // la tâche : un mot porteur de sens commun avec son titre, sa note ou
     // l'analyse du modèle. Bancs 134 et 138 : l'ampoule puis le joint de
@@ -737,6 +747,19 @@ ${list.isEmpty ? '(aucune)' : list}''';
           due = d;
         }
       }
+    }
+    // Préparer un événement : au moins deux jours avant, quand le modèle
+    // rend le jour même (« preparer anniversaire lucas le 19 », banc du
+    // 23/12/2026).
+    if (genre == 'evenement' &&
+        due != null &&
+        rules.dueDate == null &&
+        pour == null &&
+        _preparatif.hasMatch(_plie(task.title)) &&
+        RegExp('\\b0?${DateTime.parse(due).day}\\b').hasMatch(task.title)) {
+      final d = DateTime.parse(due);
+      final avant = DateTime(d.year, d.month, d.day - 2);
+      due = toIsoDate(avant.isBefore(t0) ? t0 : avant);
     }
     return TaskSuggestion(
       dueDate: task.dueDate == null ? due : null,
