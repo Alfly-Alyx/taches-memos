@@ -519,16 +519,29 @@ class ServiceSync {
         r.steps,
         remoteWins: remoteAt > (times['steps'] ?? item.updatedAt),
         newId: (s) => _derivedId('step', s.remote ?? s.title),
+        hidesDone: service.hidesDoneSteps,
       ),
     );
     await _applyLocally(item, l, merged);
     var result = merged;
     var id = t.id;
-    if (!sameTask(merged, r)) {
-      final sent = await service.update(t.id, r, merged);
+    final visible = merged.copyWith(
+      steps: [
+        for (final s in merged.steps)
+          if (s.remote != hiddenStep) s,
+      ],
+    );
+    if (!sameTask(visible, r)) {
+      final sent = await service.update(t.id, r, visible);
       _report.sent++;
       id = sent.id;
-      result = sent.data;
+      final byLocal = {for (final s in sent.data.steps) s.local: s};
+      result = sent.data.copyWith(
+        steps: [
+          for (final s in merged.steps)
+            s.remote == hiddenStep ? s : byLocal[s.local] ?? s,
+        ],
+      );
       // Réponse du service différente de la demande : tâche récurrente
       // passée à la fois suivante, texte raccourci…
       await _applyLocally(item, merged, result);
@@ -630,6 +643,9 @@ bool sameTask(TaskData a, TaskData b) {
   });
 }
 
+/// Identifiant distant d'une étape terminée que le service n'a pas donnée.
+const hiddenStep = '';
+
 /// Fusionne les étapes, une par une : ajoutées, retirées, renommées ou
 /// cochées de chaque côté depuis [base]. L'ordre de l'appli est gardé, les
 /// nouvelles étapes du service viennent à la fin.
@@ -639,6 +655,7 @@ List<StepData> mergeSteps(
   List<StepData> remote, {
   required bool remoteWins,
   required String Function(StepData) newId,
+  bool hidesDone = false,
 }) {
   final baseByLocal = {for (final s in base ?? const <StepData>[]) s.local: s};
   final baseRemote = {for (final s in base ?? const <StepData>[]) ?s.remote};
@@ -647,8 +664,8 @@ List<StepData> mergeSteps(
   for (final s in local) {
     final b = baseByLocal[s.local];
     StepData? r;
-    if (b?.remote != null) {
-      r = left.remove(b!.remote);
+    if (b?.remote != null && b!.remote != hiddenStep) {
+      r = left.remove(b.remote);
       // Retirée sur le service.
       if (r == null) continue;
     } else {
@@ -663,7 +680,18 @@ List<StepData> mergeSteps(
               )
               .firstOrNull;
       if (r == null) {
-        result.add(StepData(local: s.local, title: s.title, done: s.done));
+        result.add(
+          StepData(
+            local: s.local,
+            // Peut-être déjà sur le service, qui ne le dit pas : pas créée
+            // une seconde fois.
+            remote: hidesDone && s.done && (base == null || b != null)
+                ? hiddenStep
+                : null,
+            title: s.title,
+            done: s.done,
+          ),
+        );
         continue;
       }
       left.remove(r.remote);

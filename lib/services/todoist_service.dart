@@ -248,6 +248,9 @@ class TodoistService extends TaskService {
       // Terminée avant la première lecture : Todoist ne la donne pas.
       : const Absence.unknown();
 
+  @override
+  bool get hidesDoneSteps => true;
+
   // ---------------------------------------------------------- Écriture
 
   /// Envoie des commandes (100 au plus par requête) et renvoie les

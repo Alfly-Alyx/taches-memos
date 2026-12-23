@@ -208,6 +208,10 @@ abstract class TaskService {
   /// Vérifie une tâche connue mais absente de [pull].
   Future<Absence> checkAbsent(String remoteId);
 
+  /// Le service ne donne pas les sous-tâches déjà terminées à un appareil
+  /// qui se connecte.
+  bool get hidesDoneSteps => false;
+
   /// Importance que le service sait garder.
   Importance keepImportance(Importance i) => i;
 
