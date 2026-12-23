@@ -467,6 +467,18 @@ class AppState extends ChangeNotifier {
     void Function(Item) change, {
     String origine = 'utilisateur',
   }) async {
+    await _changeAndLog(item, change, origine: origine);
+    notifyListeners();
+  }
+
+  /// Applique [change], enregistre l'élément et note au journal les champs
+  /// changés (événement « modif »).
+  Future<void> _changeAndLog(
+    Item item,
+    void Function(Item) change, {
+    required String origine,
+    bool groupe = false,
+  }) async {
     final before = _journalFields(item);
     final row = item.toMap();
     change(item);
@@ -480,12 +492,12 @@ class AppState extends ChangeNotifier {
       UsageJournal.log('modif', {
         'id': item.id,
         'origine': origine,
+        if (groupe) 'selection': true,
         'titre': item.title,
         'ia_analysee': analyzedByAi(item.id),
         'champs': changed,
       });
     }
-    notifyListeners();
   }
 
   /// Champs suivis par le journal d'utilisation (corrections de l'IA).
@@ -619,10 +631,17 @@ class AppState extends ChangeNotifier {
     Iterable<Item> items,
     void Function(Item) change,
   ) async {
+    // Journal : chaque élément modifié est noté, comme une modification
+    // une à une (21-22/12/2026 : les échéances changées par la barre de
+    // sélection n'apparaissaient pas, la pertinence de l'IA était
+    // surestimée).
     for (final item in items.toList()) {
-      final row = item.toMap();
-      change(item);
-      await _saveItem(item, row);
+      await _changeAndLog(
+        item,
+        change,
+        origine: 'utilisateur',
+        groupe: true,
+      );
     }
     notifyListeners();
   }
