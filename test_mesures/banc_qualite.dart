@@ -345,7 +345,8 @@ Cas _suggestion(
       '${s.estimateMinutes ?? '—'} min, dépend de '
       '${s.dependsOn.isEmpty ? '—' : s.dependsOn.map((d) => '« ${parId[d]?.title ?? d} »').join(', ')}'
       '${s.genre == null ? '' : ', genre ${s.genre}'}'
-      '\nraison : ${s.reason}';
+      '\nraison : ${s.reason}'
+      '${s.firstStep == null ? '' : '\npremier pas : ${s.firstStep}'}';
   final ajouts = ajoutsSuspects(s.reason, '${tache.title} ${tache.body}');
   return (
     ajouts.isEmpty ? rep : '$rep\n⚠ ajouté : ${ajouts.join(', ')}',
@@ -1547,6 +1548,53 @@ final _casScission = <Cas>[
   ),
 ];
 
+// Journaux d'usage du 21 au 23/12/2026 : tâches faites le jour même ou le
+// lendemain alors que l'IA les plaçait des semaines plus tard, ou mal
+// comprises. Écrits après avoir vu les réponses de la 0.3.7.
+final _casJournal = <Cas>[
+  _controle(
+    'J1',
+    'Message à écrire : vite fait',
+    _tache('j1', 'message forum'),
+    (s) => [_dEntre(s, '2026-12-07', '2026-12-09'), _duree(s, 5, 20), _deps(s)],
+  ),
+  _controle(
+    'J2',
+    'Facture à payer',
+    _tache('j2', 'payer facture fauche'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-09'),
+      _imps(s, _pasBasse),
+      _duree(s, 5, 20),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'J3',
+    'Lessive',
+    _tache('j3', 'faire machine'),
+    (s) => [
+      Verif('geste du quotidien', s.genre == 'geste_quotidien'),
+      _dEntre(s, '2026-12-07', '2026-12-09'),
+      _duree(s, 5, 30),
+      _deps(s),
+    ],
+  ),
+  _controle(
+    'J4',
+    'Sans date écrite',
+    _tache('j4', 'impression 3d'),
+    (s) => [
+      _dEntre(s, '2026-12-07', '2026-12-28'),
+      Verif(
+        'ne prétend pas que le texte donne une date',
+        !s.reason.contains('après le texte'),
+      ),
+      _deps(s),
+    ],
+  ),
+];
+
 // --------------------------------------------------------------- Listes
 //
 // Ajoutés le 23/12/2026, avant toute réponse du modèle.
@@ -1683,6 +1731,7 @@ final casDuBanc = <Cas>[
   ..._casSuggestion,
   ..._casReel,
   ..._casControle,
+  ..._casJournal,
   ..._casReformulation,
   ..._casScission,
   ..._casListes,

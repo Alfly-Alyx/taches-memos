@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -77,6 +78,36 @@ void main() {
       },
     );
 
+    test('tâche courte : dans les deux jours, sauf date écrite', () async {
+      Future<TaskSuggestion> s(String genre, String titre) =>
+          Assistant(FakeEngine([rep(genre, '2026-12-20', min: 10)]))
+              .suggest(memoire('a', titre), [], lundi);
+      final f = await s('demarche', 'payer facture');
+      expect(f.dueDate, '2026-12-09');
+      expect(f.reason, endsWith('Vite fait : dans les deux jours.'));
+      expect(
+        (await s('rangement_loisir', 'message forum')).dueDate,
+        '2026-12-09',
+      );
+      expect((await s('date_donnee', 'payer le 20')).dueDate, '2026-12-20');
+    });
+
+    test('repères de date : pas dans « 3d »', () {
+      for (final t in ['le 15', '14h30', 'à 9 h', '12/03', '1er mars', '3j']) {
+        expect(Assistant.hasDateCue(t), isTrue, reason: t);
+      }
+      for (final t in ['impression 3d', 'feuilles a4', 'écran 4K']) {
+        expect(Assistant.hasDateCue(t), isFalse, reason: t);
+      }
+    });
+
+    test('« date donnée » sans date dans le texte : dans la semaine', () async {
+      final r = await Assistant(FakeEngine([rep('date_donnee', '2026-12-28')]))
+          .suggest(memoire('a', 'impression 3d'), [], lundi);
+      expect(r.dueDate, '2026-12-14');
+      expect(r.reason, endsWith('Sans date écrite : dans la semaine.'));
+    });
+
     test('jour plein : la date va au jour le moins chargé', () async {
       final autres = [
         for (var i = 0; i < 3; i++) memoire('o$i', 'x $i', due: '2026-12-11'),
@@ -108,6 +139,22 @@ void main() {
       },
     );
   });
+
+  test('titre modifié pendant le calcul : analysé à nouveau', () async {
+    final (state, _, e) = await appli([
+      rep('entretien', '2026-12-13', min: 60),
+      rep('geste_quotidien', '2026-12-08'),
+    ], clock: () => lundi);
+    e.gate = Completer<void>();
+    final t = await state.addItem(ItemKind.task, 'faire');
+    await Future<void>.delayed(const Duration(seconds: 6));
+    await state.updateItem(t, (i) => i.title = 'faire une machine');
+    e.gate!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(e.prompts, hasLength(2));
+    expect(e.prompts.last, contains('faire une machine'));
+    expect(t.dueDate, '2026-12-08');
+  }, timeout: const Timeout(Duration(seconds: 20)));
 
   group('relance', () {
     test(

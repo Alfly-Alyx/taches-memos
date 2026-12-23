@@ -477,6 +477,7 @@ class AiController extends ChangeNotifier {
           _notify();
           continue;
         }
+        final titre = task.title, note = task.body;
         final cpu0 = UsageJournal.cpuMs();
         final sw = Stopwatch()..start();
         await UsageJournal.logDevice('ia_tache_debut', {
@@ -485,6 +486,9 @@ class AiController extends ChangeNotifier {
         });
         try {
           final s = await assistant.suggest(task, state.allOpenTasks, _clock());
+          // Titre ou note changés pendant le calcul : la réponse porte sur
+          // l'ancien texte, on recommence avec le nouveau.
+          if (task.title != titre || task.body != note) continue;
           await autoApply(id, s);
           _queue.remove(id);
           _runDone++;

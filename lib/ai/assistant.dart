@@ -474,6 +474,17 @@ class Assistant {
     'achat_objet',
   };
 
+  /// Tâche d'un quart d'heure au plus : à faire dans les deux jours, quel
+  /// que soit son genre. Journaux d'usage du 21 au 23/12/2026 : les six
+  /// échéances posées par l'IA ont toutes été changées, quatre avancées au
+  /// jour même ou au lendemain (facture à payer, message à écrire).
+  static const _minutesCourte = 15;
+  static const _joursCourte = 2;
+
+  /// Délai quand le modèle dit « date donnée » alors que ni le titre ni la
+  /// note n'en donnent.
+  static const _sansDateEcrite = (1, 7);
+
   static const genres = [
     'urgence',
     'geste_quotidien',
@@ -577,7 +588,7 @@ Lis le titre comme une note écrite vite. Seulement s'il contient « rdv » ou �
 N'invente rien : aucun fait, aucune date, aucun événement ni aucune personne que le titre ou la note ne donne pas.
 Réponds dans cet ordre :
 - analyse : une ou deux phrases courtes sur CETTE tâche seulement, tirées uniquement du titre et de la note : ce que la tâche demande vraiment. Sans date ni délai, sans citer les autres tâches, sauf celle dont elle dépend, ni ces consignes ;
-- genre : urgence (fuite, panne, sécurité, date limite très proche) ; geste_quotidien (petite tâche ménagère qui revient souvent : vider le lave-vaisselle, lancer une lessive, sortir les poubelles, arroser les plantes) ; courses (acheter ce qui s'use et se rachète : nourriture, carburant, animal, produits ménagers ou d'hygiène) ; prendre_rdv (appeler ou réserver un rendez-vous, une table, une place) ; demarche (papiers, facture, abonnement, banque, cadeau sans date) ; visite (rendre visite ou téléphoner à un proche) ; achat_objet (acheter ou choisir un objet qui dure : outil, meuble, appareil, vêtement, sac, équipement) ; entretien (ménage de fond, jardin, voiture, mises à jour, petites réparations ; un achat n'est jamais de l'entretien) ; aller_rdv (aller à un rendez-vous qu'une autre tâche doit d'abord prendre) ; rangement_loisir (rangement, tri, loisir, sortie, projet personnel, voyage sans date, « un jour ») ; evenement (préparer une fête, Noël, un échange de cadeaux, un anniversaire) ; date_donnee (le titre ou la note donne une date ou un jour) ;
+- genre : urgence (fuite, panne, sécurité, date limite très proche) ; geste_quotidien (petite tâche ménagère qui revient souvent : vider le lave-vaisselle, lancer une lessive (« faire une machine »), sortir les poubelles, arroser les plantes) ; courses (acheter ce qui s'use et se rachète : nourriture, carburant, animal, produits ménagers ou d'hygiène) ; prendre_rdv (appeler ou réserver un rendez-vous, une table, une place) ; demarche (papiers, facture, abonnement, banque, cadeau sans date) ; visite (rendre visite ou téléphoner à un proche) ; achat_objet (acheter ou choisir un objet qui dure : outil, meuble, appareil, vêtement, sac, équipement) ; entretien (ménage de fond, jardin, voiture, mises à jour, petites réparations ; un achat n'est jamais de l'entretien) ; aller_rdv (aller à un rendez-vous qu'une autre tâche doit d'abord prendre) ; rangement_loisir (rangement, tri, loisir, sortie, projet personnel, voyage sans date, « un jour ») ; evenement (préparer une fête, Noël, un échange de cadeaux, un anniversaire) ; date_donnee (le titre ou la note donne une date ou un jour) ;
 - echeance : AAAA-MM-JJ, toujours. Si le titre ou la note donne une date ou un jour, convertis-le avec les dates ci-dessus (« avant jeudi » = ce jeudi ; un message ou une préparation « pour samedi » = au plus tard la veille). Pour préparer un événement (cadeau, fête, Noël le 25 décembre, anniversaire), l'échéance est 3 à 7 jours AVANT l'événement. Sinon, une date dans la fourchette du genre : urgence ${d(0)} ou ${d(1)} ; geste_quotidien du ${d(0)} au ${d(2)} ; courses du ${d(1)} au ${d(5)} ; prendre_rdv du ${d(1)} au ${d(3)} ; demarche du ${d(2)} au ${d(6)} ; visite du ${d(3)} au ${d(10)} ; achat_objet du ${d(4)} au ${d(14)} ; entretien du ${d(4)} au ${d(12)} ; aller_rdv du ${d(7)} au ${d(21)} ; rangement_loisir du ${d(10)} au ${d(21)}. Jamais une date passée ; pas de jour férié pour un achat ou une démarche ;
 - importance : haute si un retard a des conséquences sérieuses (fuite, panne, pénalité, obligation avec date proche) ; basse si attendre plusieurs semaines ne change rien (rangement, tri, ranger le garage, la cave ou une pièce, « un jour », sortie ou loisir sans date comme aller au parc ou au cinéma, achat d'un objet non urgent comme un outil ou de la décoration) ; sinon normale. Un achat courant (nourriture, animal, produits) est normal, sauf si le texte dit que ça manque déjà. Prendre un rendez-vous de routine (dentiste, médecin, coiffeur, garage) est normal, sauf si le titre ou la note signale une urgence. Préparer un voyage ou un projet sans date est normal. Juge les conséquences si ce n'est jamais fait, pas la facilité ni l'envie : une démarche, une facture, un soin ou une promesse faite à quelqu'un est au moins normal, même sans date ;
 - duree_minutes : temps total estimé pour CETTE tâche, trajet aller-retour compris quand il faut se déplacer, entre 5 et 480. Repères : envoyer un court e-mail ou un SMS 5 ; supprimer des messages, payer une facture en ligne, prendre un rendez-vous par téléphone ou en ligne 10 ; passer un coup de fil, même à un proche, ou commander un article déjà choisi 15 ; acheter un ou deux articles dans un commerce proche 20 à 30 ; comparer et acheter un objet en ligne 30 à 45 ; acheter un objet dans un magasin spécialisé (bricolage, jardinerie) 45 à 60 ; faire toutes les courses de la semaine 60 ; aller à un rendez-vous (médecin, dentiste) 90 ; une sortie ou une promenade (parc, balade) 60 à 120 ; rendre visite à un proche 120 à 180 ; préparer une réunion 60 à 120 ; ranger une pièce 120 ; repeindre une pièce, bricolage 240 ou plus. Ne mets pas 30 par défaut : choisis la valeur la plus proche de la tâche ;
@@ -634,16 +645,25 @@ ${list.isEmpty ? '(aucune)' : list}''';
     // Date ramenée dans la fourchette du genre, quand rien dans le texte
     // ni dans les indices ne la fixe.
     final genre = j['genre'] is String ? j['genre'] as String : null;
-    final f = fourchettes[genre];
-    if (_repousses.contains(genre) && imp == Importance.low) {
-      imp = Importance.normal;
-    }
-    final parGenre =
-        f != null &&
-        due != null &&
+    final sansRepere =
         rules.dueDate == null &&
         hints.isEmpty &&
         !hasDateCue('${task.title} ${task.body}');
+    var f = fourchettes[genre];
+    if (genre == 'date_donnee' && sansRepere) f = _sansDateEcrite;
+    final duree = task.estimateMinutes ?? rules.estimateMinutes ?? minutes;
+    // Un rendez-vous où aller dépend d'une autre tâche : pas de raccourci.
+    final courte =
+        f != null &&
+        genre != 'aller_rdv' &&
+        duree != null &&
+        duree <= _minutesCourte &&
+        f.$2 > _joursCourte;
+    if (courte) f = (f.$1.clamp(0, _joursCourte), _joursCourte);
+    if (_repousses.contains(genre) && imp == Importance.low) {
+      imp = Importance.normal;
+    }
+    final parGenre = f != null && due != null && sansRepere;
     if (parGenre) {
       due = _dansFourchette(
         due,
@@ -667,7 +687,17 @@ ${list.isEmpty ? '(aucune)' : list}''';
       candidates,
       avecDependance: deps.isNotEmpty,
     );
-    final phrase = parGenre || genre == 'aller_rdv'
+    final phrase = parGenre && courte
+        ? (AppLanguage.isEnglish
+              ? 'Quick to do: within two days.'
+              : 'Vite fait : dans les deux jours.')
+        : genre == 'date_donnee' && sansRepere
+        ? (AppLanguage.isEnglish
+              ? 'No date given: within a week.'
+              : 'Sans date écrite : dans la semaine.')
+        : genre == 'evenement' && sansRepere
+        ? ''
+        : parGenre || genre == 'aller_rdv'
         ? quand(genre!)
         : due != null && genre != null
         ? (AppLanguage.isEnglish
@@ -701,7 +731,6 @@ ${list.isEmpty ? '(aucune)' : list}''';
         }
       }
     }
-    final duree = task.estimateMinutes ?? rules.estimateMinutes ?? minutes;
     return TaskSuggestion(
       dueDate: task.dueDate == null ? due : null,
       importance: task.importance == Importance.none ? imp : null,
@@ -712,7 +741,11 @@ ${list.isEmpty ? '(aucune)' : list}''';
       reason: [analyse, phrase].where((x) => x.isNotEmpty).join(' '),
       byAi: true,
       genre: genre,
-      firstStep: _unSeulGeste.contains(genre) || (duree != null && duree < 20)
+      firstStep:
+          // Pas de premier pas pour une tâche qui en attend une autre.
+          _unSeulGeste.contains(genre) ||
+              deps.isNotEmpty ||
+              (duree != null && duree < 20)
           ? null
           : _premierPas(j['premier_pas'], task),
     );
@@ -722,7 +755,11 @@ ${list.isEmpty ? '(aucune)' : list}''';
   static String? _premierPas(Object? v, Item task) {
     if (v is! String) return null;
     final s = v.trim();
-    if (s.length < 5 || _plie(s) == _plie(task.title)) return null;
+    if (s.length < 5 ||
+        _plie(s) == _plie(task.title) ||
+        RegExp(r't[âa]che n?°? ?\d', caseSensitive: false).hasMatch(s)) {
+      return null;
+    }
     return s[0].toUpperCase() + s.substring(1);
   }
 
@@ -1134,7 +1171,8 @@ $text
 
   /// Date AAAA-MM-JJ plausible (pas plus de 2 ans avant/après), sinon null.
   static final _dateCue = RegExp(
-    r"\d|demain|aujourd|ce soir|cette semaine|semaine|mois|week|lundi|mardi|"
+    // « 3d », « 4k » ou « a4 » ne sont pas des dates (journaux du 23/12/2026).
+    r"(?<![a-z\d])\d+(?![a-z\d])|\d ?(?:h|j|er|am|pm)(?![a-z])|\d[hj]\d|demain|aujourd|ce soir|cette semaine|semaine|mois|week|lundi|mardi|"
     r"mercredi|jeudi|vendredi|samedi|dimanche|janvier|f[eé]vrier|mars|avril|"
     r"mai\b|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre|"
     r"no[eë]l|r[eé]veillon|urgent|vite|d[eè]s que|avant|apr[eè]s|fin |"
