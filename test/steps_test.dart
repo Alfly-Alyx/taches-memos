@@ -85,6 +85,9 @@ void main() {
     final raw = await databaseFactoryFfiNoIsolate.openDatabase(path);
     await raw.execute('ALTER TABLE items DROP COLUMN steps');
     await raw.execute('ALTER TABLE items DROP COLUMN field_times');
+    for (final t in ['refs', 'remote_state', 'sent_rows']) {
+      await raw.execute('DROP TABLE $t');
+    }
     await raw.setVersion(4);
     await raw.close();
 
