@@ -297,6 +297,10 @@ class ItemColumn extends StatelessWidget {
                         padding: const EdgeInsets.only(left: 44),
                         child: Text(
                           info,
+                          // Une ligne : la colonne rétrécit quand le détail
+                          // s'ouvre, la liste ne doit pas descendre.
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: p.muted,
                           ),
@@ -320,7 +324,7 @@ class ItemColumn extends StatelessWidget {
         SliverToBoxAdapter(
           child: centered(
             padding: const EdgeInsets.fromLTRB(48, 18, 40, 0),
-            FilterBar(kind: kind),
+            FilterBar(kind: kind, oneLine: true),
           ),
         ),
         SliverToBoxAdapter(
@@ -808,9 +812,14 @@ class _ModelBanner extends StatelessWidget {
 /// Filtre de la liste : mot-clé (titre et texte) et, pour les tâches,
 /// niveaux d'importance. Les deux se combinent.
 class FilterBar extends StatefulWidget {
-  const FilterBar({super.key, required this.kind});
+  const FilterBar({super.key, required this.kind, this.oneLine = false});
 
   final ItemKind kind;
+
+  /// PC : toujours sur une ligne. Sinon, quand le détail d'une tâche
+  /// s'ouvre, la colonne rétrécit, la barre passe sur deux lignes et les
+  /// tâches descendent (retour d'Alyx, 22/12/2026).
+  final bool oneLine;
 
   @override
   State<FilterBar> createState() => _FilterBarState();
@@ -905,7 +914,7 @@ class _FilterBarState extends State<FilterBar> {
     ];
     return LayoutBuilder(
       builder: (context, c) {
-        final wide = c.maxWidth >= 620;
+        final wide = widget.oneLine || c.maxWidth >= 620;
         if (wide) {
           // PC : grande taille, à l'échelle du reste de la fenêtre. La
           // colonne de contenu est limitée à [maxContentWidth] : la barre
@@ -919,7 +928,9 @@ class _FilterBarState extends State<FilterBar> {
               const SizedBox(width: 10),
               ConstrainedBox(
                 // Le champ garde au moins 220 px.
-                constraints: BoxConstraints(maxWidth: c.maxWidth - 230),
+                constraints: BoxConstraints(
+                  maxWidth: (c.maxWidth - 230).clamp(0.0, double.infinity),
+                ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
