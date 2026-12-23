@@ -7,6 +7,9 @@ encore en développement. Gardez une copie de ce qui est important.
 
 ## Nouveautés de la 0.3.8
 
+- Synchro : la connexion SFTP fermée par le serveur est rouverte sans
+  erreur affichée ; les modifications faites juste avant de fermer l'appli
+  sur PC sont envoyées avant de quitter.
 - Écran d'une tâche (ouvert d'un clic) revu : les réglages sont des
   pastilles en haut (Échéance, Importance, Durée, Liste), à toucher pour
   les changer ; une pastille vide s'affiche « + Durée ». « Importance
@@ -389,6 +392,9 @@ Keep a copy of anything important.
 
 ## New in 0.3.8
 
+- Sync: an SFTP connection closed by the server is reopened without an
+  error; changes made just before closing the app on PC are sent before it
+  quits.
 - Task page (opened with a click) redesigned: settings are pills at the top
   (Due date, Importance, Duration, List), tap one to change it; an empty
   one shows "+ Duration". "High importance" and an overdue date in red.
