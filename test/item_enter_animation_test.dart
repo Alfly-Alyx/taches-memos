@@ -6,6 +6,45 @@ import 'package:taches_memos/ui/item_tile.dart';
 import 'widget_test.dart' show pumpApp;
 
 void main() {
+  for (final size in [const Size(400, 800), const Size(1400, 900)]) {
+    testWidgets('valider ($size) : le texte part du champ et vole jusqu\'à '
+        'sa ligne', (tester) async {
+      await pumpApp(tester, size);
+      final field = find.byKey(const ValueKey('add-task'));
+      await tester.enterText(field, 'Arroser les plantes');
+      final start = tester.getTopLeft(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final flying = find.byKey(const ValueKey('flying-text'));
+      expect(flying, findsOneWidget, reason: 'le texte quitte le champ');
+      // Au départ, le texte est là où il était écrit.
+      expect((tester.getTopLeft(flying) - start).distance, lessThan(4));
+      final title = find.descendant(
+        of: find.byType(ItemTile),
+        matching: find.text('Arroser les plantes'),
+      );
+      final opacity = find.ancestor(of: title, matching: find.byType(Opacity));
+      expect(tester.widget<Opacity>(opacity.first).opacity, 0);
+
+      // À mi-chemin, il est entre le champ et la ligne.
+      await tester.pump(const Duration(milliseconds: 650));
+      final mid = tester.getTopLeft(flying);
+      final end = tester.getTopLeft(title);
+      expect((mid - start).distance, greaterThan(20));
+      expect((mid - end).distance, greaterThan(4));
+
+      // Arrivé : le texte volant disparaît, la ligne montre son titre.
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(flying, findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('Arroser les plantes'), findsOneWidget);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+  }
+
   testWidgets('valider une tâche : la ligne arrive avec une courte animation, '
       'puis plus rien ne tourne', (tester) async {
     await pumpApp(tester, const Size(400, 800));

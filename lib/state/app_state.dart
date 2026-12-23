@@ -51,6 +51,16 @@ class AppState extends ChangeNotifier {
   /// 19/12/2026) : les tâches qui ont une échéance, toutes listes
   /// confondues, regroupées par période (voir [plannedPeriod]).
   bool planned = false;
+
+  /// Vue « Planifié » : une seule période affichée, ou toutes (`null`)
+  /// (demande d'Alyx, 22/12/2026).
+  PlannedPeriod? plannedFilter;
+
+  void setPlannedFilter(PlannedPeriod? period) {
+    plannedFilter = period;
+    notifyListeners();
+  }
+
   TaskSort taskSort = TaskSort.priority;
   bool showCompleted = false;
 
@@ -239,7 +249,11 @@ class AppState extends ChangeNotifier {
         !i.deleted &&
         (planned
             // Planifié : tâches datées ; les mémos de toutes les listes.
-            ? (!i.isTask || i.dueDate != null)
+            ? (!i.isTask ||
+                  (i.dueDate != null &&
+                      (plannedFilter == null ||
+                          plannedPeriod(i.dueDate!, _clock()) ==
+                              plannedFilter)))
             : (selectedListId == null || i.listId == selectedListId)),
   );
 

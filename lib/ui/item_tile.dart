@@ -7,7 +7,7 @@ import '../state/app_state.dart';
 import 'ai_scope.dart';
 import 'app_scope.dart';
 import 'format.dart';
-import 'item_actions.dart';
+import 'fly_in.dart';
 import 'item_detail.dart';
 import 'item_quick_menu.dart';
 import 'multi_select.dart';
@@ -27,12 +27,13 @@ class ItemTile extends StatefulWidget {
   final Item item;
   final bool hoverActions;
 
-  /// Éléments que l'on vient de créer par le champ du bas : leur ligne
-  /// apparaît avec une courte animation (demande d'Alyx, 19/12/2026).
-  static final Set<String> _justAdded = {};
+  /// Éléments que l'on vient de créer par le champ d'ajout, avec la
+  /// position de leur texte dans le champ (vol du texte vers la ligne).
+  static final Map<String, AddFlight?> _justAdded = {};
 
   /// Annonce qu'un élément vient d'être créé par l'utilisateur.
-  static void markJustAdded(String id) => _justAdded.add(id);
+  static void markJustAdded(String id, {AddFlight? flight}) =>
+      _justAdded[id] = flight;
 
   @override
   State<ItemTile> createState() => _ItemTileState();
@@ -43,19 +44,35 @@ class _ItemTileState extends State<ItemTile>
   bool _hover = false;
 
   /// Animation d'arrivée : créée seulement pour un élément tout juste
-  /// ajouté, puis libérée (rien ne tourne ensuite). 0,9 s en tout : la
-  /// ligne glisse en place pendant 0,4 s, puis sa teinte d'accent
-  /// s'efface. La 0.3.2 (0,28 s, sans teinte) passait inaperçue sur le
-  /// Pixel 8.
+  /// ajouté, puis libérée (rien ne tourne ensuite).
+  ///
+  /// Depuis la 0.3.8 (demande d'Alyx, 21/12/2026) : la ligne s'ouvre, la
+  /// liste défile jusqu'à elle, puis le texte saisi quitte le champ d'ajout
+  /// et vole jusqu'à sa place ; la ligne garde ensuite une teinte verte qui
+  /// s'efface. Avant, seule une teinte presque blanche signalait l'arrivée
+  /// et passait inaperçue (0.3.2 à 0.3.7).
   AnimationController? _enter;
+  AddFlight? _flight;
+  FlyingText? _flying;
+  final _titleKey = GlobalKey();
 
-  /// Mouvement coupé (animations désactivées dans Android) : seule la
-  /// teinte s'efface, sans déplacement.
+  /// Mouvement coupé (animations désactivées dans le système) : pas de
+  /// vol ni de glissement, seule la teinte s'efface.
   bool _noMotion = false;
 
-  static const _enterDuration = Duration(milliseconds: 1600);
-  static const _motion = Interval(0, 0.25, curve: Curves.easeOutCubic);
-  static const _fade = Interval(0.45, 1, curve: Curves.easeIn);
+  static const _plainDuration = Duration(milliseconds: 1400);
+  static const _flightDuration = Duration(milliseconds: 1700);
+
+  /// La ligne s'ouvre (0,2 s environ).
+  static const _motion = Interval(0, 0.14, curve: Curves.easeOutCubic);
+
+  /// Vol du texte : attente puis trajet, jusqu'à 70 % de l'animation.
+  static const _flightPart = Interval(0, 0.7);
+
+  /// La teinte s'efface ensuite.
+  Interval get _fade => _flying != null || _flight != null
+      ? const Interval(0.7, 1, curve: Curves.easeIn)
+      : const Interval(0.35, 1, curve: Curves.easeIn);
 
   /// La ligne a été amenée à la vue (une seule fois).
   bool _revealed = false;
@@ -63,29 +80,53 @@ class _ItemTileState extends State<ItemTile>
   @override
   void initState() {
     super.initState();
-    if (ItemTile._justAdded.remove(widget.item.id)) {
-      _enter = AnimationController(vsync: this, duration: _enterDuration)
-        ..addListener(_revealWhenGrown)
-        ..addStatusListener((s) {
-          if (s == AnimationStatus.completed && mounted) {
-            setState(() {
-              _enter?.dispose();
-              _enter = null;
+    if (ItemTile._justAdded.containsKey(widget.item.id)) {
+      _flight = ItemTile._justAdded.remove(widget.item.id);
+      _enter =
+          AnimationController(
+              vsync: this,
+              duration: _flight != null ? _flightDuration : _plainDuration,
+            )
+            ..addListener(_revealWhenGrown)
+            ..addListener(_landWhenArrived)
+            ..addStatusListener((s) {
+              if (s == AnimationStatus.completed && mounted) {
+                _flying?.remove();
+                setState(() {
+                  _flying = null;
+                  _flight = null;
+                  _enter?.dispose();
+                  _enter = null;
+                });
+              }
             });
-          }
-        });
     }
   }
 
+  /// Le texte volant est arrivé : il laisse la place au titre de la ligne.
+  void _landWhenArrived() {
+    final enter = _enter;
+    if (_flying == null || enter == null || !mounted) return;
+    if (enter.value < _flightPart.end) return;
+    _flying!.remove();
+    setState(() => _flying = null);
+  }
+
   /// Une tâche ajoutée se range souvent en bas de la liste, hors de
-  /// l'écran : sans défilement, son arrivée ne se voyait pas (0.3.2 à
-  /// 0.3.4). Une fois la ligne à sa taille, la liste défile juste assez
-  /// pour la montrer, pendant que sa teinte est encore visible.
+  /// l'écran : la liste défile juste assez pour la montrer.
   void _revealWhenGrown() {
     final enter = _enter;
     if (_revealed || enter == null || !mounted) return;
     if (!_noMotion && enter.value < _motion.end) return;
     _revealed = true;
+    // Après la mise en page de cette image : la ligne a alors sa taille
+    // finale (sinon il manquait quelques pixels en bas).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reveal();
+    });
+  }
+
+  void _reveal() {
     Scrollable.ensureVisible(
       context,
       duration: _noMotion ? Duration.zero : const Duration(milliseconds: 300),
@@ -106,11 +147,33 @@ class _ItemTileState extends State<ItemTile>
     final enter = _enter;
     if (enter == null || enter.isAnimating || enter.value > 0) return;
     _noMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final flight = _flight;
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (flight != null && !_noMotion && overlay != null) {
+      _flying = FlyingText(
+        overlay: overlay,
+        text: flight.text,
+        style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(color: Palette.of(context).text),
+        from: flight.from,
+        target: _titleKey,
+        background: Palette.of(context).card,
+        animation: CurvedAnimation(parent: enter, curve: _flightPart),
+      );
+      // L'overlay ne peut pas changer pendant la construction.
+      final flying = _flying!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(_flying, flying)) flying.show();
+      });
+    } else {
+      _flight = null;
+    }
     enter.forward();
   }
 
   @override
   void dispose() {
+    _flying?.remove();
     _enter?.dispose();
     super.dispose();
   }
@@ -121,6 +184,14 @@ class _ItemTileState extends State<ItemTile>
     final enter = _enter;
     if (enter == null || _noMotion) return child;
     final curve = CurvedAnimation(parent: enter, curve: _motion);
+    if (_flight != null) {
+      // Le texte arrive en volant : la ligne s'ouvre simplement.
+      return SizeTransition(
+        sizeFactor: curve,
+        alignment: Alignment.topCenter,
+        child: child,
+      );
+    }
     return SizeTransition(
       sizeFactor: curve,
       alignment: Alignment.topCenter,
@@ -137,6 +208,11 @@ class _ItemTileState extends State<ItemTile>
     );
   }
 
+  /// Teinte d'arrivée : vert franc, bien visible (l'ancien vert très pâle
+  /// ne se distinguait pas du blanc).
+  static Color _arrivalTint(Palette p) =>
+      Color.lerp(p.accentSoft, p.accent, 0.3) ?? p.accentSoft;
+
   /// Teinte d'accent qui s'efface sur la ligne qui vient d'arriver.
   Widget _tinted(Color base, Widget Function(Color) build) {
     final enter = _enter;
@@ -146,7 +222,7 @@ class _ItemTileState extends State<ItemTile>
     return AnimatedBuilder(
       animation: fade,
       builder: (context, _) =>
-          build(Color.lerp(p.accentSoft, base, fade.value) ?? base),
+          build(Color.lerp(_arrivalTint(p), base, fade.value) ?? base),
     );
   }
 
@@ -164,11 +240,11 @@ class _ItemTileState extends State<ItemTile>
       state,
       hasSuggestion: AiScope.of(context).suggestionFor(item.id) != null,
     );
-    final showActions = !widget.hoverActions || _hover || open;
     final preview = item.body.trim().replaceAll(RegExp(r'\s+'), ' ');
 
-    final title = Text(
+    final titleText = Text(
       item.title,
+      key: _titleKey,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodyLarge?.copyWith(
@@ -178,6 +254,18 @@ class _ItemTileState extends State<ItemTile>
         color: item.done ? p.faint : p.text,
       ),
     );
+    // Pendant le vol, le titre de la ligne attend le texte qui arrive.
+    final enter = _enter;
+    final Widget title = _flying == null || enter == null
+        ? titleText
+        : AnimatedBuilder(
+            animation: enter,
+            builder: (context, child) => Opacity(
+              opacity: enter.value < _flightPart.end ? 0 : 1,
+              child: child,
+            ),
+            child: titleText,
+          );
 
     final Widget? second = item.isTask
         ? (meta.isEmpty
@@ -283,17 +371,20 @@ class _ItemTileState extends State<ItemTile>
                                 padding: const EdgeInsets.only(top: 3),
                                 child: second,
                               ),
+                            // Étapes visibles sous la tâche, cochables sans
+                            // l'ouvrir (demande d'Alyx, 21/12/2026).
+                            if (item.isTask && item.steps.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: _StepsPreview(item: item),
+                              ),
                           ],
                         ),
                       ),
-                      SizedBox(
-                        height: 24,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 120),
-                          opacity: showActions ? 1 : 0,
-                          child: ItemActionsButton(item: item, compact: true),
-                        ),
-                      ),
+                      // Plus de « … » en bout de ligne (demande d'Alyx,
+                      // 22/12/2026) : ses actions sont dans le menu ⋮ de la
+                      // barre de sélection et dans celui du clic droit.
+                      const SizedBox(width: 6),
                     ],
                   ),
                 ),
@@ -354,6 +445,8 @@ class _ItemTileState extends State<ItemTile>
                 : Icons.outlined_flag_rounded,
             tr('Importance {v}', {'v': item.importance.label.toLowerCase()}),
             strong: item.importance == Importance.high,
+            // « Importance haute » en rouge (demande d'Alyx, 19/12/2026).
+            alert: item.importance == Importance.high,
           ),
         );
       }
@@ -402,6 +495,58 @@ class _ItemTileState extends State<ItemTile>
   }
 }
 
+/// Étapes d'une tâche dans la liste : en retrait, plus petites, cochables
+/// sur place ; les étapes faites sont barrées.
+class _StepsPreview extends StatelessWidget {
+  const _StepsPreview({required this.item});
+
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final p = Palette.of(context);
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Column(
+      key: ValueKey('steps-${item.id}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final s in item.steps)
+          Padding(
+            padding: const EdgeInsets.only(left: 2, top: 1, bottom: 1),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RoundCheck(
+                  key: ValueKey('step-check-${s.id}'),
+                  size: 14,
+                  value: s.done,
+                  onChanged: () => state.toggleStep(item, s.id),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Text(
+                      s.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: style?.copyWith(
+                        color: s.done ? p.faint : p.muted,
+                        decoration: s.done ? TextDecoration.lineThrough : null,
+                        decorationColor: p.faint,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _MetaData {
   const _MetaData(
     this.icon,
@@ -415,7 +560,7 @@ class _MetaData {
   final String text;
   final bool strong;
 
-  /// Échéance dépassée : rouge et gras.
+  /// Échéance dépassée ou importance haute : rouge et gras.
   final bool alert;
   final bool accent;
 }
