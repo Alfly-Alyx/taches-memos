@@ -39,6 +39,23 @@ encore en développement. Gardez une copie de ce qui est important.
   ligne dans la liste, qui défile si besoin ; la ligne reste ensuite
   teintée de vert un court instant. Coupé si les animations du système
   sont désactivées.
+- IA, pour aider à ne pas repousser : échéances plus proches (une tâche
+  d'un quart d'heure au plus est proposée dans les deux jours, une
+  démarche dans les six jours, rien au-delà de trois semaines sans date
+  écrite), réparties sur les jours les moins chargés. Pour une tâche plus
+  longue, l'IA propose un premier pas, à ajouter comme étape.
+- Une échéance choisie par l'IA et dépassée fait monter l'importance
+  d'un niveau, puis d'un autre au bout d'une semaine. Ce que vous avez
+  choisi vous-même n'est jamais modifié.
+- L'IA propose des listes quand plusieurs tâches sans liste se
+  ressemblent, ou de ranger une tâche dans une liste existante. Rien
+  n'est créé sans votre accord ; un nom refusé n'est plus proposé. Aussi
+  à la demande : « Proposer des listes (IA) » dans le volet.
+- Nouveau réglage, décoché par défaut (Paramètres › IA intégrée) :
+  autoriser l'IA à chercher sur internet (Wikipédia). Un avertissement
+  dit ce qui est envoyé et consommé.
+- L'IA analyse les tâches de toutes les listes, pas seulement de celle
+  affichée ; un titre modifié pendant le calcul est relu.
 
 ## Nouveautés de la 0.3.7
 
@@ -422,6 +439,22 @@ Keep a copy of anything important.
 - New task: the typed text leaves the field and glides to its row in the
   list, which scrolls if needed; the row then stays tinted green for a
   moment. Turned off when system animations are disabled.
+- AI, to help you stop putting things off: closer due dates (a task of
+  15 minutes or less is suggested within two days, paperwork within six
+  days, nothing beyond three weeks unless a date is written), spread over
+  the least busy days. For longer tasks, the AI suggests a first small
+  action, which can be added as a step.
+- When a due date chosen by the AI has passed, the importance goes up one
+  level, then another after a week. What you chose yourself is never
+  changed.
+- The AI suggests lists when several tasks without a list are alike, or
+  filing a task in an existing list. Nothing is created without your
+  consent; a declined name is not suggested again. Also on request:
+  "Suggest lists (AI)" in the side panel.
+- New setting, off by default (Settings › Built-in AI): allow the AI to
+  search the internet (Wikipedia). A warning says what is sent and used.
+- The AI analyses the tasks of every list, not only the one shown; a title
+  changed during the analysis is read again.
 
 ## New in 0.3.7
 
