@@ -156,6 +156,28 @@ void main() {
     });
   }, timeout: const Timeout(Duration(seconds: 20)));
 
+  test('modifications par la barre de sélection : notées au journal', () async {
+    final j = await UsageJournal.open(dir, version: '1');
+    final pc = await Device.create(MemoryBackend());
+    final a = await pc.state.addItem(ItemKind.task, 'impression 3d');
+    final b = await pc.state.addItem(ItemKind.task, 'colis amazon');
+    await pc.state.updateItems([a, b], (i) => i.dueDate = '2026-12-22');
+    await pc.state.setDone([a], true);
+    await j.flush();
+    final m = lines(j).where((l) => l['e'] == 'modif').toList();
+    expect(m, hasLength(3));
+    expect(m.every((l) => l['origine'] == 'utilisateur'), isTrue);
+    expect(m.every((l) => l['selection'] == true), isTrue);
+    expect(m[0]['titre'], 'impression 3d');
+    expect(m[0]['champs'], {
+      'echeance': [null, '2026-12-22'],
+    });
+    expect(m[1]['titre'], 'colis amazon');
+    expect(m[2]['champs'], {
+      'terminee': [false, true],
+    });
+  });
+
   test('création, suppression, filtre et écrans ouverts', () async {
     final j = await UsageJournal.open(dir, version: '1');
     final pc = await Device.create(MemoryBackend());
