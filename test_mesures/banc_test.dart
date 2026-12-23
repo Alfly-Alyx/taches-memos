@@ -28,9 +28,13 @@ void main() {
       );
       await engine.check();
       final cats = env['BANC_CATEGORIES'];
+      // Quelques cas seulement : BANC_CAS=C3,J2
+      final ids = env['BANC_CAS']?.split(',');
       final res = await jouerBanc(
         Assistant(engine),
-        cas: cats == null || cats.isEmpty
+        cas: ids != null
+            ? casDuBanc.where((c) => ids.contains(c.id)).toList()
+            : cats == null || cats.isEmpty
             ? null
             : casDuBanc
                   .where((c) => cats.split(',').contains(c.categorie))

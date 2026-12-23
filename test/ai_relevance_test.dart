@@ -82,6 +82,10 @@ void main() {
       Future<TaskSuggestion> s(String genre, String titre) =>
           Assistant(FakeEngine([rep(genre, '2026-12-20', min: 10)]))
               .suggest(memoire('a', titre), [], lundi);
+      final p = await Assistant(
+        FakeEngine([rep('demarche', '2026-12-13', min: 20)]),
+      ).suggest(memoire('p', 'payer facture'), [], lundi);
+      expect(p.dueDate, '2026-12-09');
       final f = await s('demarche', 'payer facture');
       expect(f.dueDate, '2026-12-09');
       expect(f.reason, endsWith('Vite fait : dans les deux jours.'));

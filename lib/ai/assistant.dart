@@ -475,6 +475,7 @@ class Assistant {
   };
 
   static final _appel = RegExp(r'^(r?appeler|telephoner|call|phone)\b');
+  static final _paiement = RegExp(r'^(payer|regler|pay)\b');
   static final _preparatif = RegExp(
     r'^(prepar|organis|cadeau|achat|achet|trouver|prepare|organi[sz]e|gift|buy)',
   );
@@ -673,8 +674,8 @@ ${list.isEmpty ? '(aucune)' : list}''';
     final courte =
         f != null &&
         genre != 'aller_rdv' &&
-        duree != null &&
-        duree <= _minutesCourte &&
+        ((duree != null && duree <= _minutesCourte) ||
+            _paiement.hasMatch(_plie(task.title))) &&
         f.$2 > _joursCourte;
     if (courte) f = (f.$1.clamp(0, _joursCourte), _joursCourte);
     if (_repousses.contains(genre) && imp == Importance.low) {
