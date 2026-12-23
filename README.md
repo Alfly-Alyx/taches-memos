@@ -64,6 +64,9 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   distant : SFTP (par exemple un hébergement OVH), Nextcloud, Google Drive
   ou OneDrive.
   Voir [Synchroniser](#synchroniser).
+- **Services de tâches** : CalDAV (Nextcloud), Vikunja, Todoist et Microsoft
+  To Do, seuls, combinés dans une seule liste ou clonés. Voir
+  [Plusieurs supports](#plusieurs-supports).
 - **Interface** : inspirée des applis de tâches et de notes les plus
   soignées (Things, Linear, Apple Notes). Sur PC, trois zones : volet de
   navigation (Tâches, Mémos, listes avec anneau d'avancement, état de la
@@ -76,11 +79,13 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
   - **« Importer depuis Microsoft To Do »** : dans To Do, « Imprimer la
     liste » vers une imprimante PDF, puis ouvrir ce PDF dans l'appli
     (plusieurs listes à la fois possibles). La connexion directe au compte
-    Microsoft n'existe que dans une version compilée avec un identifiant
+    Microsoft n'existe que dans une version munie d'un identifiant
     d'application (voir [Autres stockages](#autres-stockages)), ce qui
     n'est pas le cas des versions publiées ;
   - texte collé (notes, e-mail, copie de la fenêtre To Do) ou fichiers
-    (PDF, Word, LibreOffice, texte, page web, tableau CSV, calendrier). Une copie
+    (PDF, Word, LibreOffice, texte, page web, tableau CSV, calendrier), ou
+    l'export d'un autre logiciel : Todoist, TickTick et Asana (CSV), Google
+    Tasks, Trello et Tasks.org (JSON), Vikunja (ZIP). Une copie
     de To Do est reconnue (noms de vues ignorés, case à cocher copiée comme
     « K » retirée, listes gardées). Sinon, l'analyse se fait par règles :
   puces et cases à cocher, titres de sections devenus listes, dates en
@@ -286,14 +291,46 @@ Dans tous les cas, les données sont chiffrées sur l'appareil avant l'envoi.
 - **OneDrive** : accès limité au dossier de l'application
   (« Applications » dans OneDrive).
 - Google Drive, OneDrive et l'import Microsoft To Do demandent un
-  **identifiant d'application**, créé une fois par le mainteneur (pas à pas :
+  **identifiant d'application** (pas à pas :
   [docs/IDENTIFIANTS-APPLICATION.md](docs/IDENTIFIANTS-APPLICATION.md)). Il
-  est fourni à la compilation et n'est pas dans le dépôt :
+  se saisit dans l'appli, ou se donne à la compilation, et n'est pas dans le
+  dépôt :
   `flutter build windows --dart-define=ONEDRIVE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_ID=… --dart-define=GOOGLE_CLIENT_SECRET=…`.
-  Sans identifiant, ces choix sont grisés. Les versions publiées pour
-  l'instant n'en ont pas. En statut « test » chez Google,
+  Les versions publiées pour l'instant n'en ont pas : l'appli le demande. En statut « test » chez Google,
   seuls les comptes ajoutés comme testeurs peuvent se connecter, et la
   connexion est à refaire tous les 7 jours.
+
+### Plusieurs supports
+
+« Ajouter un support » (Compte et synchronisation) connecte, en plus ou à la
+place du stockage, un **service de tâches** ou un second stockage :
+
+| Service | Réglages | Essais |
+|---|---|---|
+| CalDAV (Nextcloud Tasks, agenda Thunderbird placé sur un serveur) | adresse, utilisateur, mot de passe | serveur réel Radicale 3.9 ; Nextcloud pas encore essayé |
+| Vikunja | adresse, jeton d'API | serveur réel Vikunja 1.1 |
+| Todoist | jeton d'API | simulateur seulement (« test ») |
+| Microsoft To Do | compte Microsoft et identifiant d'application | simulateur seulement (« test ») |
+
+Avec plusieurs supports, deux modes :
+
+- **Combiné** (par défaut) : les tâches de tous les supports sont dans une
+  seule liste. Le support d'une nouvelle tâche se choisit au bout du champ
+  « Nouvelle tâche » ; celui d'une tâche existante, par sa pastille.
+- **Cloné** : toutes les tâches sont dans tous les supports. Une création,
+  une modification ou une suppression est faite partout.
+
+À savoir :
+
+- Un service de tâches **peut lire** les tâches qu'il reçoit : elles n'y sont
+  pas chiffrées. Les mémos n'y sont jamais envoyés.
+- S'il y a un stockage principal, il garde une copie chiffrée de toutes les
+  tâches, pour que tous les appareils les aient.
+- Sont échangés : titre, note, échéance (le jour), importance, état, liste et
+  étapes. La durée, les liens et les dépendances restent dans l'appli.
+- Les tâches déjà terminées ne sont pas copiées à la connexion.
+- Si plus de 10 tâches, et plus de la moitié, disparaissent d'un service d'un
+  coup, elles sont gardées jusqu'à confirmation.
 
 ## Installer une version de test
 
@@ -404,7 +441,9 @@ lib/
   state/      État de l'application et règles de priorité
   storage/    Interface de stockage commune et connecteurs (dossier, SFTP,
               FTPS, WebDAV/Nextcloud, OneDrive, Google Drive, connexion OAuth)
-  sync/       Chiffrement, espace, moteur de synchronisation, compte
+  services/   Services de tâches (CalDAV, Todoist, Vikunja, Microsoft To Do)
+  sync/       Chiffrement, espace, moteur de synchronisation, compte,
+              supports et modes combiné ou cloné
   import/     Analyse de texte, copie et API Microsoft To Do, dates en
               français, extraction PDF
   l10n/       Langue de l'interface : tr('texte français') et traduction

@@ -1,10 +1,14 @@
 # Identifiants d'application Microsoft et Google
 
-Google Drive, OneDrive et l'import Microsoft To Do demandent un **identifiant
-d'application**, créé une seule fois par le mainteneur. Il ne donne accès à
-aucune donnée : chaque utilisateur se connecte ensuite avec son propre compte.
-Ces identifiants ne sont jamais écrits dans le dépôt ; ils sont fournis à la
-compilation par des secrets GitHub.
+Google Drive, OneDrive et Microsoft To Do demandent un **identifiant
+d'application**, à créer une seule fois. Il ne donne accès à aucune donnée :
+chaque utilisateur se connecte ensuite avec son propre compte. Ces
+identifiants ne sont jamais écrits dans le dépôt. Deux façons de les fournir :
+
+- **dans l'appli** : Compte et synchronisation › Google Drive, OneDrive ou
+  Microsoft To Do, champ « Identifiant d'application (client) » ; à refaire
+  sur chaque appareil ;
+- **à la compilation** (partie 3) : l'appli compilée le contient déjà.
 
 ## 1. Microsoft (OneDrive et Microsoft To Do)
 
@@ -24,7 +28,8 @@ compilation par des secrets GitHub.
    `InstalledClient`. Enregistrer.
 4. **Authentification** : « Autoriser les flux clients publics » = **Oui**.
 5. **Autorisations d'API › Ajouter › Microsoft Graph › Autorisations
-   déléguées** : `Files.ReadWrite.AppFolder`, `Tasks.Read`, `offline_access`.
+   déléguées** : `Files.ReadWrite.AppFolder`, `Tasks.ReadWrite`,
+   `Tasks.Read`, `offline_access`.
 6. Copier l'**ID d'application (client)** (page Vue d'ensemble).
 
 ## 2. Google (Google Drive)
@@ -42,7 +47,7 @@ compilation par des secrets GitHub.
 5. Copier l'**ID client** et le **code secret du client** (Google le
    demande pour les applications de bureau sans le considérer comme secret).
 
-## 3. Secrets GitHub
+## 3. À la compilation (facultatif)
 
 Dans <https://github.com/Alfly-Alyx/taches-memos/settings/secrets/actions>,
 **New repository secret** pour chacun :
@@ -54,28 +59,28 @@ Dans <https://github.com/Alfly-Alyx/taches-memos/settings/secrets/actions>,
 | `GOOGLE_CLIENT_SECRET` | code secret du client Google |
 
 La compilation des versions (`.github/workflows/build.yml`) les transmet à
-l'appli. Sans eux, les boutons Google Drive, OneDrive et « Importer depuis
-Microsoft To Do » restent grisés avec une explication.
+l'appli. Sans eux, l'appli demande l'identifiant à la connexion.
 
 ---
 
 # Microsoft and Google app IDs (English)
 
-Google Drive, OneDrive and the Microsoft To Do import need an **app ID**,
-created once by the maintainer. It gives no access to any data: each user
-then signs in with their own account. The IDs are never stored in the
-repository; they are passed at build time through GitHub secrets.
+Google Drive, OneDrive and Microsoft To Do need an **app ID**, created once.
+It gives no access to any data: each user then signs in with their own
+account. The IDs are never stored in the repository. Enter them in the app
+(Account and sync, on each device), or pass them at build time through GitHub
+secrets.
 
 1. **Microsoft** (<https://entra.microsoft.com>): new app registration,
    accounts in any organizational directory and personal Microsoft accounts,
    public client redirect URI `http://localhost`, add `http://127.0.0.1`
    (type `InstalledClient`) in the manifest, allow public client flows,
    delegated Microsoft Graph permissions `Files.ReadWrite.AppFolder`,
-   `Tasks.Read`, `offline_access`. Copy the Application (client) ID.
+   `Tasks.ReadWrite`, `Tasks.Read`, `offline_access`. Copy the Application (client) ID.
    A personal account may first need a free Azure account to get a directory.
 2. **Google** (<https://console.cloud.google.com>): new project, enable the
    Google Drive API, external OAuth consent screen with the `drive.file`
    scope, publish it, create an OAuth client ID of type *Desktop app*. Copy
    the client ID and client secret.
-3. **GitHub secrets**: `ONEDRIVE_CLIENT_ID`, `GOOGLE_CLIENT_ID`,
+3. **GitHub secrets** (optional, build time): `ONEDRIVE_CLIENT_ID`, `GOOGLE_CLIENT_ID`,
    `GOOGLE_CLIENT_SECRET`.

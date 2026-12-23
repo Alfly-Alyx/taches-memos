@@ -68,7 +68,9 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     leading: _Badge(Icons.download_outlined),
                     title: Text(tr('Importer')),
-                    subtitle: Text(tr('Texte collé, PDF ou Microsoft To Do')),
+                    subtitle: Text(
+                      tr('Texte, fichiers, export d\'un autre logiciel'),
+                    ),
                     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                     onTap: () => openImportPage(context),
                   ),
@@ -108,7 +110,7 @@ class SettingsPage extends StatelessWidget {
                     title: Text(tr('Tâches et mémos')),
                     subtitle: Text(
                       tr(
-                        'Logiciel libre sous licence GPL-3.0. Les données restent sur vos appareils et sur l\'espace de stockage choisi, chiffrées avant l\'envoi.',
+                        'Logiciel libre sous licence GPL-3.0. Les données restent sur vos appareils et sur les supports choisis. Elles sont chiffrées avant l\'envoi vers un stockage, mais lisibles par un service de tâches.',
                       ),
                     ),
                   ),

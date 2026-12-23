@@ -167,6 +167,41 @@ Limites connues :
 - Sur Android, la sauvegarde automatique de l'application est désactivée,
   pour que les secrets ne quittent pas le téléphone.
 
+### Plusieurs supports (fait)
+
+Le stockage principal ne change pas : ses journaux chiffrés portent toutes les
+données vers tous les appareils. `SupportManager` (`lib/sync/supports.dart`)
+ajoute d'autres supports :
+
+- un **service de tâches** (`TaskService`, `lib/services/`), qui échange les
+  tâches elles-mêmes. `ServiceSync` fusionne champ par champ à partir du
+  dernier état commun (table locale `remote_state`) ;
+- un **second stockage de fichiers** : un autre `SyncEngine`, avec son propre
+  espace et sa propre mémoire de ce qui est envoyé (`sent_rows`).
+
+Cycle : réservation des tâches à créer, stockage principal, chaque support
+(l'échec de l'un n'arrête pas les autres), puis de nouveau le stockage
+principal s'il reste quelque chose à envoyer.
+
+La table synchronisée `refs` dit où est chaque tâche (`claim`, `live`,
+`gone`). Un appareil **réserve** la création (`claim`) avant de la faire :
+deux appareils ne créent pas deux fois la même tâche. La réservation la plus
+ancienne gagne et expire après 24 h.
+
+- **Combiné** : une tâche reste dans les supports où elle a une référence.
+- **Cloné**, ou un seul support : chaque tâche en cours va partout.
+- Un support resté seul après une déconnexion en mode combiné ne reçoit pas
+  les tâches des autres sans accord.
+- Suppressions en nombre (plus de 10, et plus qu'il n'en reste) : gardées
+  jusqu'à confirmation.
+
+Essais : `test/service_contract.dart` est passé par chaque connecteur ;
+`test/services_real_test.dart` l'exécute contre un vrai serveur CalDAV et un
+vrai Vikunja si `CALDAV_TEST_*` et `VIKUNJA_TEST_*` sont définis. Todoist et
+Microsoft To Do ne sont essayés que sur simulateur. Limites : l'API v1 de
+Vikunja est appelée à disparaître dans sa version 4 ; Todoist ne donne pas les
+étapes terminées à un appareil qui se connecte.
+
 Sur l'hébergement OVH, le dossier doit être **hors du dossier web public**
 (`www`), afin que les fichiers ne soient pas accessibles depuis Internet.
 
@@ -233,6 +268,9 @@ Exigence : l'IA fait partie de l'application, sans logiciel externe
   sans action deviennent des mémos. L'IA (étape 4) pourra affiner.
 - **PDF** : extraction du texte sur l'appareil avec PDFium (`pdfrx`), puis
   même analyse. Les PDF scannés (sans texte) ne sont pas encore lus.
+- **Exports d'autres logiciels** (`lib/import/other_apps.dart`) : Todoist,
+  TickTick, Asana, Google Tasks, Trello, Tasks.org, Vikunja. Écrits d'après
+  la documentation ou le code public de chacun, pas d'après de vrais exports.
 - Aperçu modifiable avant l'ajout ; listes existantes réutilisées (même
   nom, sans tenir compte des majuscules).
 
@@ -274,6 +312,9 @@ synchronisation qui s'adapte à l'activité réelle.
    suggestions d'un autre appareil reçues par la synchronisation.
 6. **Connecteurs supplémentaires** (fait) : Nextcloud, Google Drive et
    OneDrive (« test »).
+
+7. **Services de tâches et modes combiné ou cloné** (fait) : CalDAV et
+   Vikunja, Todoist et Microsoft To Do (« test »).
 
 À venir : mesures sur le PC et les téléphones pour affiner les réglages,
 installateur Windows, QR code d'ajout d'appareil, instantanés, dépôt

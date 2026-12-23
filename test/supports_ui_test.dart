@@ -93,7 +93,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('support-type')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Todoist').last, warnIfMissed: false);
+      await tester.tap(find.text('Todoist (test)').last, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('pseudo')), findsNothing);
       expect(find.textContaining('Le service peut lire'), findsOneWidget);

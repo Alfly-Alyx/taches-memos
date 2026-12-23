@@ -65,6 +65,9 @@ The app follows the system language: **French or English**.
   levels.
 - **Encrypted sync** between PC and phone through remote storage: SFTP
   (for example an OVH hosting), Nextcloud, Google Drive or OneDrive.
+- **Task services**: CalDAV (Nextcloud), Vikunja, Todoist and Microsoft To
+  Do, alone, combined in one list or cloned. See
+  [Several services and storages](#several-services-and-storages).
 - **Import** (Settings › Import):
   - **"Import from Microsoft To Do"**: in To Do, "Print list" to a PDF
     printer, then open that PDF in the app (several lists at once if you
@@ -72,7 +75,9 @@ The app follows the system language: **French or English**.
     build made with an app ID (see [Sync](#sync)), which published
     versions do not have;
   - pasted text (notes, email, copy of the To Do window) or files (PDF,
-    Word, LibreOffice, text, web page, CSV table, calendar). A copy of
+    Word, LibreOffice, text, web page, CSV table, calendar), or the export of
+    another app: Todoist, TickTick and Asana (CSV), Google Tasks, Trello and
+    Tasks.org (JSON), Vikunja (ZIP). A copy of
     the To Do window is recognized (view names ignored, checkbox copied as
     "K" removed, lists kept). Otherwise the text is analyzed by rules
     (bullets, checkboxes, section titles, French dates, "urgent", "30 min")
@@ -193,12 +198,38 @@ server (NAS, host, Apache, nginx…) using its full WebDAV address; prefer
 shows its SHA-256 fingerprint and asks whether to trust it; a different
 certificate is refused afterwards.
 
-Google Drive, OneDrive and the Microsoft To Do import need an **app ID**,
-created once by the maintainer (step by step:
-[docs/IDENTIFIANTS-APPLICATION.md](docs/IDENTIFIANTS-APPLICATION.md)) and
-passed at build time (`--dart-define=ONEDRIVE_CLIENT_ID=…`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). Without it, these buttons are
-grayed out. Published versions do not have one for now.
+Google Drive, OneDrive and the Microsoft To Do import need an **app ID**
+(step by step:
+[docs/IDENTIFIANTS-APPLICATION.md](docs/IDENTIFIANTS-APPLICATION.md)),
+entered in the app or passed at build time (`--dart-define=ONEDRIVE_CLIENT_ID=…`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). Published versions do
+not include one for now: the app asks for it.
+
+### Several services and storages
+
+"Add a service or storage" (Account and sync) connects a **task service** or
+a second storage, in addition to the main storage or instead of it:
+
+| Service | Settings | Tested with |
+|---|---|---|
+| CalDAV (Nextcloud Tasks, Thunderbird calendar on a server) | address, user, password | real Radicale 3.9 server; Nextcloud not tried yet |
+| Vikunja | address, API token | real Vikunja 1.1 server |
+| Todoist | API token | simulator only ("test") |
+| Microsoft To Do | Microsoft account and application ID | simulator only ("test") |
+
+- **Combined** (default): tasks from everywhere are in a single list. Choose
+  where a new task goes at the end of the "New task" field, and move an
+  existing task with its pill.
+- **Cloned**: every task is everywhere. Anything created, changed or deleted
+  is created, changed or deleted everywhere.
+
+A task service **can read** the tasks it receives: they are not encrypted
+there. Memos are never sent to it. The main storage, if any, keeps an
+encrypted copy of all tasks. Title, note, due day, importance, status, list
+and steps are exchanged; duration, links and dependencies stay in the app.
+Tasks already completed are not copied when connecting. If more than 10
+tasks, and more than half, disappear from a service at once, they are kept
+until you confirm.
 
 ## Usage log
 

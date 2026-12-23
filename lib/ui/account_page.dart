@@ -615,7 +615,7 @@ class _ConnectFormState extends State<_ConnectForm> {
     final several = m.supports.isNotEmpty || m.hasPrimary();
     return [
       several
-          ? m.supports.isNotEmpty && m.mirrorAll
+          ? m.mode == SyncMode.cloned
                 ? tr(
                     'Toutes les tâches en cours seront copiées dans ce service, et les siennes dans vos autres supports.',
                   )

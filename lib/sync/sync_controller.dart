@@ -509,8 +509,7 @@ class SyncController extends ChangeNotifier {
   }
 
   /// Support où restent les tâches qui ne vont dans aucun autre.
-  String get mainStorageLabel =>
-      config?.type.label ?? tr('Cet appareil seulement');
+  String get mainStorageLabel => config?.type.label ?? tr('Cet appareil');
 
   Future<void> setDefaultSupport(String? key) async {
     await supports.setDefault(key);

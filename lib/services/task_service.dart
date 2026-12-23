@@ -8,7 +8,7 @@ import '../model/models.dart';
 /// (et non des fichiers chiffrés, comme avec les stockages).
 enum ServiceType {
   caldav('CalDAV'),
-  todoist('Todoist'),
+  todoist('Todoist', experimental: true),
   vikunja('Vikunja'),
   microsoftTodo('Microsoft To Do', experimental: true);
 

@@ -442,7 +442,7 @@ const Map<String, String> enStrings = {
   'Modèle en préparation : règles simples en attendant':
       'Model being prepared: simple rules meanwhile',
   'À propos': 'About',
-  'Logiciel libre sous licence GPL-3.0. Les données restent sur vos appareils et sur l\'espace de stockage choisi, chiffrées avant l\'envoi.': 'Free software under the GPL-3.0 license. Data stays on your devices and on the chosen storage, encrypted before sending.',
+  'Logiciel libre sous licence GPL-3.0. Les données restent sur vos appareils et sur les supports choisis. Elles sont chiffrées avant l\'envoi vers un stockage, mais lisibles par un service de tâches.': 'Free software under the GPL-3.0 license. Data stays on your devices and where you choose to sync it. It is encrypted before being sent to a storage, but readable by a task service.',
   'Couleur': 'Color',
   'Non synchronisé': 'Not synced',
   'Synchronisation…': 'Syncing…',
@@ -508,7 +508,8 @@ const Map<String, String> enStrings = {
   'Connexion à votre compte Microsoft (lecture seule) : listes, échéances, étapes et notes sont repris.': 'Signs in to your Microsoft account (read only): lists, due dates, steps and notes are imported.',
   'Dans To Do, ouvrez une liste, choisissez « Imprimer la liste » puis une imprimante PDF (« Microsoft Print to PDF » sur Windows), et ouvrez ce PDF ici. Une liste à la fois.': 'In To Do, open a list, choose “Print list”, then a PDF printer (“Microsoft Print to PDF” on Windows), and open that PDF here. One list at a time.',
   'Ouvrir le PDF': 'Open the PDF',
-  'Texte collé, PDF ou Microsoft To Do': 'Pasted text, PDF or Microsoft To Do',
+  'Texte, fichiers, export d\'un autre logiciel':
+      'Text, files, export from another app',
   'Scinder en plusieurs tâches (IA)': 'Split into several tasks (AI)',
   'Tâches proposées': 'Proposed tasks',
   '« {title} » est remplacée par ces tâches séparées, dans la même liste.':
@@ -721,7 +722,7 @@ const Map<String, String> enStrings = {
       'This access belongs to another account.',
   '{n} tâches ont disparu de {label} d\'un coup. Elles sont gardées ici en attendant votre confirmation.': '{n} tasks disappeared from {label} at once. They are kept here until you confirm.',
   '« {title} » non synchronisée : {error}': '“{title}” not synced: {error}',
-  'Cet appareil seulement': 'This device only',
+  'Cet appareil': 'This device',
   '{label} : {error}': '{label}: {error}',
   'Fichier JSON illisible.': 'Unreadable JSON file.',
   'Ce fichier JSON n\'est pas un export reconnu (Google Tasks, Trello, Tasks.org ou Vikunja).': 'This JSON file is not a recognised export (Google Tasks, Trello, Tasks.org or Vikunja).',

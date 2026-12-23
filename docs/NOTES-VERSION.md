@@ -5,6 +5,22 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la prochaine version
+
+- **Plusieurs supports** (Compte et synchronisation › « Ajouter un
+  support ») : CalDAV (Nextcloud, agenda Thunderbird placé sur un serveur),
+  Vikunja, Todoist, Microsoft To Do, ou un second stockage. Deux modes :
+  « Combiné » (une seule liste, support choisi pour chaque tâche) et
+  « Cloné » (toutes les tâches partout).
+- Ces services peuvent lire les tâches qu'ils reçoivent. Le stockage
+  principal reste chiffré. Les mémos ne partent pas vers ces services.
+- Google Drive, OneDrive et Microsoft To Do : l'identifiant d'application se
+  saisit dans l'appli ; ils ne sont plus grisés.
+- Import des exports de Todoist, TickTick, Asana, Google Tasks, Trello,
+  Tasks.org et Vikunja. Correction : la priorité 1 de Todoist est bien la
+  plus haute (elle était lue comme absente).
+- À installer sur tous vos appareils.
+
 ## Nouveautés de la 0.3.8
 
 - Synchro : la connexion SFTP fermée par le serveur est rouverte sans
@@ -394,9 +410,10 @@ tout fonctionne hors ligne : les textes ne quittent jamais l'appareil.
 
 ## Encore en test
 
-- Google Drive, OneDrive et l'import Microsoft To Do : disponibles quand
-  les identifiants d'application sont fournis à la compilation (sinon
-  grisés, avec une explication).
+- Google Drive, OneDrive et Microsoft To Do : demandent un identifiant
+  d'application, à saisir dans l'appli. Jamais essayés avec les vrais
+  services.
+- Todoist : jamais essayé avec le vrai service.
 
 Signaler un problème : onglet « Issues » du dépôt.
 
@@ -406,6 +423,22 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in the next version
+
+- **Several services and storages** (Account and sync › "Add a service or
+  storage"): CalDAV (Nextcloud, Thunderbird calendar on a server), Vikunja,
+  Todoist, Microsoft To Do, or a second storage. Two modes: "Combined" (one
+  list, you choose where each task goes) and "Cloned" (every task
+  everywhere).
+- These services can read the tasks they receive. The main storage stays
+  encrypted. Memos are not sent to these services.
+- Google Drive, OneDrive and Microsoft To Do: the application ID is entered
+  in the app; they are no longer grayed out.
+- Import of exports from Todoist, TickTick, Asana, Google Tasks, Trello,
+  Tasks.org and Vikunja. Fix: Todoist priority 1 is now read as the highest
+  (it was read as none).
+- Install it on all your devices.
 
 ## New in 0.3.8
 
@@ -773,8 +806,8 @@ texts never leave the device.
 
 ## Still in testing
 
-- Google Drive, OneDrive and the Microsoft To Do import: available when the
-  app IDs are provided at build time (otherwise grayed out, with an
-  explanation).
+- Google Drive, OneDrive and Microsoft To Do: need an application ID, entered
+  in the app. Never tried with the real services.
+- Todoist: never tried with the real service.
 
 Report a problem: the repository's "Issues" tab.
