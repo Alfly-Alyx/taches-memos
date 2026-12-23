@@ -6,6 +6,7 @@
 //   SFTP_TEST_ROOT (dossier inscriptible où créer les dossiers de test).
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taches_memos/model/models.dart';
@@ -117,6 +118,18 @@ void main() {
       await a.sync();
       await b.sync();
       expect(b.state.itemById(t.id)?.title, 'Via SFTP');
+    });
+
+    test('connexion fermée par le serveur : reconnexion sans erreur', () async {
+      final b = SftpBackend(settings(uniqueDir()));
+      addTearDown(b.close);
+      await b.write('a/1.bin', Uint8List.fromList([1, 2, 3]));
+      // Canal fermé pendant l'inactivité (« SFTP channel closed »).
+      b.simulateServerClosedChannel();
+      expect((await b.list('a')).map((f) => f.path), ['a/1.bin']);
+      b.simulateServerClosedChannel();
+      await b.write('a/2.bin', Uint8List.fromList([4]));
+      expect(await b.read('a/2.bin'), [4]);
     });
   });
 }

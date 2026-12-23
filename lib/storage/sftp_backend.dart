@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'storage_backend.dart';
 
@@ -65,6 +66,9 @@ class SftpBackend extends StorageBackend {
   String? get seenFingerprint => _seenFingerprint;
 
   Future<SftpClient> _connect() async {
+    // Connexion fermée par le serveur pendant l'inactivité (appli en
+    // arrière-plan, PC en veille) : on en ouvre une nouvelle.
+    if (_client?.isClosed ?? false) await close();
     if (_sftp != null) return _sftp!;
     final s = settings;
     final SSHSocket socket;
@@ -145,6 +149,11 @@ class SftpBackend extends StorageBackend {
     }
   }
 
+  /// Essais : ferme le canal SFTP comme le fait un serveur après une
+  /// période d'inactivité, sans que l'appli en soit prévenue.
+  @visibleForTesting
+  void simulateServerClosedChannel() => _sftp?.close();
+
   /// Ferme la connexion. Elle sera rouverte à la prochaine opération.
   Future<void> close() async {
     _sftp?.close();
@@ -166,23 +175,36 @@ class SftpBackend extends StorageBackend {
   }) async {
     // Chemin vérifié avant toute connexion.
     if (check != null) normalizeRemotePath(check);
-    final sftp = await _connect();
-    try {
-      return await op(sftp);
-    } on StorageException {
-      rethrow;
-    } on SftpStatusError catch (e) {
-      throw StorageException(
-        tr('Erreur SFTP : {message}', {'message': e.message}),
-        e,
-      );
-    } catch (e) {
-      // Connexion probablement perdue : on la rouvrira la prochaine fois.
-      await close();
-      throw StorageException(
-        tr('Erreur pendant l\'échange SFTP : {e}', {'e': e}),
-        e,
-      );
+    // Une connexion gardée d'une synchro précédente peut avoir été fermée
+    // par le serveur sans que l'appli le sache encore (« SFTP channel
+    // closed », 21-23/12/2026 : 16 synchros sur 100). Dans ce cas, on se
+    // reconnecte et on refait l'opération une fois, sans erreur affichée.
+    // Les opérations peuvent être refaites sans risque : l'écriture passe
+    // par un fichier temporaire tronqué puis renommé.
+    var reused = _sftp != null;
+    while (true) {
+      final sftp = await _connect();
+      try {
+        return await op(sftp);
+      } on StorageException {
+        rethrow;
+      } on SftpStatusError catch (e) {
+        throw StorageException(
+          tr('Erreur SFTP : {message}', {'message': e.message}),
+          e,
+        );
+      } catch (e) {
+        // Connexion probablement perdue : on la rouvrira.
+        await close();
+        if (reused) {
+          reused = false;
+          continue;
+        }
+        throw StorageException(
+          tr('Erreur pendant l\'échange SFTP : {e}', {'e': e}),
+          e,
+        );
+      }
     }
   }
 

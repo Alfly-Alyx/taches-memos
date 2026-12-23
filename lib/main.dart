@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show PlatformDispatcher;
+import 'dart:ui' show AppExitResponse, PlatformDispatcher;
 
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -129,6 +129,14 @@ Future<void> main() async {
   AppLifecycleListener(onResume: () => unawaited(modelAuto.check()));
   // La première synchronisation se fait en arrière-plan.
   unawaited(sync.init());
+  // Fermeture de la fenêtre (Windows) : ce qui n'est pas encore parti est
+  // envoyé avant de quitter (quelques secondes au plus).
+  AppLifecycleListener(
+    onExitRequested: () async {
+      await sync.flushBeforeExit();
+      return AppExitResponse.exit;
+    },
+  );
 
   // Mises à jour : publications du dépôt GitHub (Windows et Android).
   final updates = UpdateController(
