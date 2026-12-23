@@ -5,7 +5,7 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
-## Nouveautés de la prochaine version
+## Nouveautés de la 0.3.9
 
 - **Plusieurs supports** (Compte et synchronisation › « Ajouter un
   support ») : CalDAV (Nextcloud, agenda Thunderbird placé sur un serveur),
@@ -424,7 +424,7 @@ Signaler un problème : onglet « Issues » du dépôt.
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
 
-## New in the next version
+## New in 0.3.9
 
 - **Several services and storages** (Account and sync › "Add a service or
   storage"): CalDAV (Nextcloud, Thunderbird calendar on a server), Vikunja,

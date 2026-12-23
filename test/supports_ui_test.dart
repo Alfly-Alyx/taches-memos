@@ -198,6 +198,30 @@ void main() {
     expect(s.service, isNotNull);
   });
 
+  test('retour à la 0.3.8 puis remise à niveau : la base se rouvre', () async {
+    sqfliteFfiInit();
+    final dir = Directory.systemTemp.createTempSync('base');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/a.db';
+    var db = await AppDatabase.open(databaseFactoryFfiNoIsolate, path);
+    var state = AppState(db);
+    await state.load();
+    final item = await state.addItem(ItemKind.task, 'Gardée');
+    await state.setRef('todoist:x', item.id, RefState.live, remoteId: '1');
+    await db.close();
+    // La 0.3.8 rouvre la base : elle remet son numéro de schéma et laisse
+    // les tables qu'elle ne connaît pas.
+    final raw = await databaseFactoryFfiNoIsolate.openDatabase(path);
+    await raw.setVersion(6);
+    await raw.close();
+
+    db = await AppDatabase.open(databaseFactoryFfiNoIsolate, path);
+    state = AppState(db);
+    await state.load();
+    expect(state.supportsOf(item.id), ['todoist:x']);
+    await db.close();
+  });
+
   test('base de la 0.3.8 (schéma 6) : ouverte et complétée', () async {
     sqfliteFfiInit();
     final dir = Directory.systemTemp.createTempSync('base');

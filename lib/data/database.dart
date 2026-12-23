@@ -112,7 +112,7 @@ class AppDatabase {
   /// déjà reçu) sont propres à cet appareil.
   static Future<void> _createSupports(Database db) async {
     await db.execute('''
-      CREATE TABLE refs (
+      CREATE TABLE IF NOT EXISTS refs (
         id TEXT PRIMARY KEY,
         support TEXT NOT NULL,
         item_id TEXT NOT NULL,
@@ -125,7 +125,7 @@ class AppDatabase {
         dirty INTEGER NOT NULL DEFAULT 1
       )''');
     await db.execute('''
-      CREATE TABLE remote_state (
+      CREATE TABLE IF NOT EXISTS remote_state (
         support TEXT NOT NULL,
         kind TEXT NOT NULL,
         local_id TEXT NOT NULL,
@@ -134,7 +134,7 @@ class AppDatabase {
         PRIMARY KEY (support, kind, local_id)
       )''');
     await db.execute('''
-      CREATE TABLE sent_rows (
+      CREATE TABLE IF NOT EXISTS sent_rows (
         support TEXT NOT NULL,
         tbl TEXT NOT NULL,
         id TEXT NOT NULL,
