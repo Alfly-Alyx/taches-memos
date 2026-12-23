@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:taches_memos/l10n/tr.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +8,7 @@ import '../model/models.dart';
 import 'app_scope.dart';
 import 'format.dart';
 import 'item_actions.dart';
-import 'item_quick_menu.dart';
+import 'link_picker.dart';
 import 'theme.dart';
 
 /// Sélection de plusieurs tâches ou mémos dans une liste, comme dans
@@ -53,9 +55,21 @@ class MultiSelection extends ChangeNotifier {
   }
 
   void clear() {
-    if (_ids.isEmpty) return;
+    if (_ids.isEmpty && pending.isEmpty) return;
     _ids.clear();
     _anchor = null;
+    pending = PendingEdits();
+    notifyListeners();
+  }
+
+  /// Modifications choisies dans la barre de sélection, appliquées
+  /// seulement par « Valider » (demande d'Alyx, 22/12/2026). Retour, Échap
+  /// ou un appui hors de la barre referment sans rien changer.
+  PendingEdits pending = PendingEdits();
+
+  /// Change une modification en attente.
+  void edit(void Function(PendingEdits) change) {
+    change(pending);
     notifyListeners();
   }
 
@@ -66,6 +80,32 @@ class MultiSelection extends ChangeNotifier {
     _ids.removeWhere((id) => !visible.contains(id));
     if (_ids.length != before) notifyListeners();
   }
+}
+
+/// Modifications en attente dans la barre de sélection.
+class PendingEdits {
+  Importance? importance;
+
+  /// Échéance choisie (`dueSet`) : une date ISO, ou `null` pour « Aucune ».
+  bool dueSet = false;
+  String? due;
+
+  /// Liste choisie (`listSet`) : un identifiant, ou `null` pour « Aucune ».
+  bool listSet = false;
+  String? listId;
+
+  /// Étapes à ajouter à chaque tâche choisie.
+  List<String> steps = [];
+
+  /// Éléments à lier à chaque élément choisi.
+  List<Item> links = [];
+
+  bool get isEmpty =>
+      importance == null &&
+      !dueSet &&
+      !listSet &&
+      steps.isEmpty &&
+      links.isEmpty;
 }
 
 class MultiSelectScope extends InheritedNotifier<MultiSelection> {
@@ -213,8 +253,42 @@ Future<void> deleteSelection(
   );
 }
 
-/// Barre affichée au-dessus de la liste quand des éléments sont
-/// sélectionnés : nombre, tout sélectionner, actions groupées.
+/// Applique les modifications en attente à la sélection, puis la ferme.
+Future<void> validateSelection(
+  BuildContext context,
+  MultiSelection selection,
+) async {
+  final state = AppScope.read(context);
+  final items = [for (final id in selection.ids) ?state.itemById(id)];
+  final e = selection.pending;
+  selection.clear();
+  if (items.isEmpty || e.isEmpty) return;
+  final tasks = items.where((i) => i.isTask).toList();
+  if (e.importance != null || e.dueSet) {
+    await state.updateItems(tasks, (i) {
+      if (e.importance != null) i.importance = e.importance!;
+      if (e.dueSet) i.dueDate = e.due;
+    });
+  }
+  if (e.listSet) {
+    await state.updateItems(items, (i) => i.listId = e.listId);
+  }
+  if (e.steps.isNotEmpty) {
+    for (final t in tasks) {
+      final current = state.itemById(t.id);
+      if (current != null) await state.addSteps(current, e.steps);
+    }
+  }
+  for (final other in e.links) {
+    for (final i in items) {
+      if (i.kind != other.kind) await state.link(i, other);
+    }
+  }
+}
+
+/// Barre affichée PAR-DESSUS la liste quand des éléments sont
+/// sélectionnés (elle ne décale plus les lignes, demande d'Alyx du
+/// 22/12/2026) : nombre, modifications à valider, actions.
 class SelectionBar extends StatelessWidget {
   const SelectionBar({super.key, required this.kind});
 
@@ -230,167 +304,353 @@ class SelectionBar extends StatelessWidget {
     final isTask = kind == ItemKind.task;
     final allDone = isTask && items.every((i) => i.done);
     final n = sel.length;
-    return Container(
-      key: const ValueKey('selection-bar'),
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
-      decoration: BoxDecoration(
+    final e = sel.pending;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    String chosen(String label, String? value) =>
+        value == null ? label : '$label : $value';
+
+    return PopScope(
+      // Retour (Android) : ferme la sélection sans rien changer.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) sel.clear();
+      },
+      child: Material(
+        key: const ValueKey('selection-bar'),
         color: p.accentSoft,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 2,
-        children: [
-          IconButton(
-            tooltip: tr('Annuler la sélection (Échap)'),
-            icon: const Icon(Icons.close_rounded, size: 20),
-            onPressed: sel.clear,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Text(
-              n == 1 ? tr('1 sélectionné') : tr('{n} sélectionnés', {'n': n}),
-              style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
-            ),
-          ),
-          if (n == 1)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                tr('Cliquez sur d\'autres éléments pour les ajouter'),
-                style: TextStyle(color: p.muted),
+        elevation: 6,
+        shadowColor: Colors.black38,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 2,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, right: 8),
+                child: Text(
+                  n == 1
+                      ? tr('1 sélectionné')
+                      : tr('{n} sélectionnés', {'n': n}),
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-          TextButton(
-            onPressed: n == sel.order.length ? null : sel.selectAll,
-            child: Text(tr('Tout sélectionner')),
-          ),
-          if (n == 1 && items.length == 1)
-            TextButton.icon(
-              key: const ValueKey('selection-edit'),
-              icon: const Icon(Icons.tune_rounded, size: 18),
-              label: Text(tr('Modifier')),
-              onPressed: () {
-                final item = items.single;
-                sel.clear();
-                showItemQuickMenu(context, item);
-              },
-            ),
-          if (isTask)
-            TextButton.icon(
-              icon: Icon(
-                allDone ? Icons.undo_rounded : Icons.check_circle_outline,
-                size: 18,
-              ),
-              label: Text(allDone ? tr('À faire') : tr('Terminer')),
-              onPressed: () async {
-                await state.setDone(items, !allDone);
-                sel.clear();
-              },
-            ),
-          if (isTask)
-            PopupMenuButton<Importance>(
-              tooltip: tr('Importance'),
-              onSelected: (imp) async {
-                await state.updateItems(items, (i) => i.importance = imp);
-              },
-              itemBuilder: (_) => [
-                for (final imp in Importance.values.reversed)
-                  PopupMenuItem(
-                    value: imp,
-                    child: Text(
-                      imp == Importance.none ? tr('Sans') : imp.label,
-                    ),
+              if (n == 1)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    tr('Cliquez sur d\'autres éléments pour les ajouter'),
+                    style: TextStyle(color: p.muted),
                   ),
-              ],
-              child: _BarLabel(Icons.flag_outlined, tr('Importance')),
-            ),
-          if (isTask)
-            PopupMenuButton<int>(
-              key: const ValueKey('selection-due'),
-              tooltip: tr('Échéance'),
-              onSelected: (choice) async {
-                final now = DateTime.now();
-                final today = DateTime(now.year, now.month, now.day);
-                DateTime? date;
-                switch (choice) {
-                  case 0:
-                    date = today;
-                  case 1:
-                    date = today.add(const Duration(days: 1));
-                  case 2:
-                    date = today.add(Duration(days: 8 - today.weekday));
-                  case 3:
-                    date = await showDatePicker(
-                      context: context,
-                      initialDate: today,
-                      firstDate: DateTime(today.year - 5),
-                      lastDate: DateTime(today.year + 10),
-                    );
-                    if (date == null) return;
-                  default:
-                    date = null;
-                }
-                await state.updateItems(
-                  items,
-                  (i) => i.dueDate = date == null ? null : toIsoDate(date),
-                );
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 0, child: Text(tr('Aujourd\'hui'))),
-                PopupMenuItem(value: 1, child: Text(tr('Demain'))),
-                PopupMenuItem(value: 2, child: Text(tr('Lundi prochain'))),
-                PopupMenuItem(value: 3, child: Text(tr('Choisir une date…'))),
-                PopupMenuItem(value: 4, child: Text(tr('Aucune'))),
-              ],
-              child: _BarLabel(Icons.event_outlined, tr('Échéance')),
-            ),
-          PopupMenuButton<String>(
-            tooltip: tr('Déplacer'),
-            onSelected: (id) async {
-              await state.updateItems(
-                items,
-                (i) => i.listId = id.isEmpty ? null : id,
-              );
-              sel.clear();
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: '', child: Text(tr('Aucune liste'))),
-              for (final l in state.lists)
-                PopupMenuItem(value: l.id, child: Text(l.name)),
+                ),
+              if (isTask)
+                PopupMenuButton<int>(
+                  key: const ValueKey('selection-due'),
+                  tooltip: tr('Échéance'),
+                  onSelected: (choice) async {
+                    DateTime? date;
+                    switch (choice) {
+                      case 0:
+                        date = today;
+                      case 1:
+                        date = today.add(const Duration(days: 1));
+                      case 2:
+                        date = today.add(Duration(days: 8 - today.weekday));
+                      case 3:
+                        date = await showDatePicker(
+                          context: context,
+                          initialDate: today,
+                          firstDate: DateTime(today.year - 5),
+                          lastDate: DateTime(today.year + 10),
+                        );
+                        if (date == null) return;
+                      default:
+                        date = null;
+                    }
+                    sel.edit((e) {
+                      e.dueSet = true;
+                      e.due = date == null ? null : toIsoDate(date);
+                    });
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 0, child: Text(tr('Aujourd\'hui'))),
+                    PopupMenuItem(value: 1, child: Text(tr('Demain'))),
+                    PopupMenuItem(value: 2, child: Text(tr('Lundi prochain'))),
+                    PopupMenuItem(
+                      value: 3,
+                      child: Text(tr('Choisir une date…')),
+                    ),
+                    PopupMenuItem(value: 4, child: Text(tr('Aucune'))),
+                  ],
+                  child: _BarLabel(
+                    Icons.event_outlined,
+                    chosen(
+                      tr('Échéance'),
+                      !e.dueSet
+                          ? null
+                          : e.due == null
+                          ? tr('Aucune')
+                          : formatDue(e.due!, now),
+                    ),
+                    pending: e.dueSet,
+                  ),
+                ),
+              if (isTask)
+                PopupMenuButton<Importance>(
+                  key: const ValueKey('selection-importance'),
+                  tooltip: tr('Importance'),
+                  onSelected: (imp) => sel.edit((e) => e.importance = imp),
+                  itemBuilder: (_) => [
+                    for (final imp in Importance.values.reversed)
+                      PopupMenuItem(
+                        value: imp,
+                        child: Text(
+                          imp == Importance.none ? tr('Sans') : imp.label,
+                        ),
+                      ),
+                  ],
+                  child: _BarLabel(
+                    Icons.flag_outlined,
+                    chosen(
+                      tr('Importance'),
+                      e.importance == null
+                          ? null
+                          : e.importance == Importance.none
+                          ? tr('Sans')
+                          : e.importance!.label,
+                    ),
+                    pending: e.importance != null,
+                  ),
+                ),
+              if (isTask)
+                _BarButton(
+                  key: const ValueKey('selection-steps'),
+                  icon: Icons.checklist_rounded,
+                  label: e.steps.isEmpty
+                      ? tr('Ajouter des étapes')
+                      : tr('Étapes : +{n}', {'n': e.steps.length}),
+                  pending: e.steps.isNotEmpty,
+                  onPressed: () async {
+                    final steps = await askSteps(context);
+                    if (steps.isNotEmpty) {
+                      sel.edit((e) => e.steps = [...e.steps, ...steps]);
+                    }
+                  },
+                ),
+              _BarButton(
+                key: const ValueKey('selection-link'),
+                icon: Icons.link_rounded,
+                label: e.links.isEmpty
+                    ? (isTask ? tr('Lier un mémo') : tr('Lier une tâche'))
+                    : tr('Liens : +{n}', {'n': e.links.length}),
+                pending: e.links.isNotEmpty,
+                onPressed: () async {
+                  final other = await showLinkPicker(context, items.first);
+                  if (other != null && !e.links.any((l) => l.id == other.id)) {
+                    sel.edit((e) => e.links = [...e.links, other]);
+                  }
+                },
+              ),
+              if (state.lists.isNotEmpty)
+                PopupMenuButton<String>(
+                  tooltip: tr('Liste'),
+                  onSelected: (id) => sel.edit((e) {
+                    e.listSet = true;
+                    e.listId = id.isEmpty ? null : id;
+                  }),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: '', child: Text(tr('Aucune liste'))),
+                    for (final l in state.lists)
+                      PopupMenuItem(value: l.id, child: Text(l.name)),
+                  ],
+                  child: _BarLabel(
+                    Icons.drive_file_move_outline,
+                    chosen(
+                      tr('Liste'),
+                      !e.listSet
+                          ? null
+                          : e.listId == null
+                          ? tr('Aucune')
+                          : state.lists
+                                .where((l) => l.id == e.listId)
+                                .firstOrNull
+                                ?.name,
+                    ),
+                    pending: e.listSet,
+                  ),
+                ),
+              // « Terminer » : seulement pour plusieurs tâches (une seule se
+              // coche par son rond).
+              if (isTask && n > 1)
+                _BarButton(
+                  icon: allDone
+                      ? Icons.undo_rounded
+                      : Icons.check_circle_outline,
+                  label: allDone ? tr('À faire') : tr('Terminer'),
+                  onPressed: () async {
+                    sel.clear();
+                    await state.setDone(items, !allDone);
+                  },
+                ),
+              _BarButton(
+                icon: Icons.delete_outline_rounded,
+                label: tr('Supprimer'),
+                color: p.danger,
+                onPressed: () => deleteSelection(context, sel),
+              ),
+              if (n == 1 && items.length == 1)
+                PopupMenuButton<ItemAction>(
+                  key: const ValueKey('selection-more'),
+                  tooltip: tr('Autres actions'),
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (a) {
+                    final item = items.single;
+                    sel.clear();
+                    runItemAction(context, a, item);
+                  },
+                  itemBuilder: (context) =>
+                      groupedActionEntries(
+                        context,
+                        items.single,
+                        withOpen: true,
+                      )..removeWhere(
+                        (x) =>
+                            x is PopupMenuItem<ItemAction> &&
+                            x.value == ItemAction.delete,
+                      ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: FilledButton.icon(
+                  key: const ValueKey('selection-validate'),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: Text(tr('Valider')),
+                  onPressed: () => validateSelection(context, sel),
+                ),
+              ),
             ],
-            child: _BarLabel(Icons.drive_file_move_outline, tr('Déplacer')),
           ),
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: p.danger),
-            icon: const Icon(Icons.delete_outline_rounded, size: 18),
-            label: Text(tr('Supprimer')),
-            onPressed: () => deleteSelection(context, sel),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _BarLabel extends StatelessWidget {
-  const _BarLabel(this.icon, this.text);
+/// Demande une ou plusieurs étapes (une par ligne).
+Future<List<String>> askSteps(BuildContext context) async {
+  final text = await showDialog<String>(
+    context: context,
+    builder: (_) => const _StepsDialog(),
+  );
+  if (text == null) return const [];
+  return [
+    for (final l in const LineSplitter().convert(text))
+      if (l.trim().isNotEmpty) l.trim(),
+  ];
+}
 
-  final IconData icon;
-  final String text;
+class _StepsDialog extends StatefulWidget {
+  const _StepsDialog();
+
+  @override
+  State<_StepsDialog> createState() => _StepsDialogState();
+}
+
+class _StepsDialogState extends State<_StepsDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
+    return AlertDialog(
+      title: Text(tr('Ajouter des étapes')),
+      content: SizedBox(
+        width: 360,
+        child: TextField(
+          key: const ValueKey('steps-input'),
+          controller: _controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 8,
+          decoration: InputDecoration(hintText: tr('Une étape par ligne')),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('Annuler')),
+        ),
+        FilledButton(
+          key: const ValueKey('steps-ok'),
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(tr('Ajouter')),
+        ),
+      ],
+    );
+  }
+}
+
+class _BarButton extends StatelessWidget {
+  const _BarButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.color,
+    this.pending = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final Color? color;
+  final bool pending;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onPressed,
+      child: _BarLabel(icon, label, color: color, pending: pending),
+    );
+  }
+}
+
+class _BarLabel extends StatelessWidget {
+  const _BarLabel(this.icon, this.text, {this.color, this.pending = false});
+
+  final IconData icon;
+  final String text;
+  final Color? color;
+
+  /// Modification choisie, en attente de « Valider » : texte en gras.
+  final bool pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 8),
-          Text(text, style: TextStyle(color: color)),
+          Icon(icon, size: 18, color: c),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: TextStyle(
+              color: c,
+              fontWeight: pending ? FontWeight.w700 : null,
+            ),
+          ),
         ],
       ),
     );

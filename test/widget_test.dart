@@ -25,6 +25,14 @@ Future<void> addVia(WidgetTester tester, ItemKind kind, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// Appui long sur un élément, puis menu ⋮ de la barre de sélection.
+Future<void> openMoreMenu(WidgetTester tester, String title) async {
+  await tester.longPress(find.text(title).last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('selection-more')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('téléphone : onglets Tâches / Mémos et création liée', (
     tester,
@@ -39,9 +47,8 @@ void main() {
     expect(find.text('Appeler le garage'), findsOneWidget);
     expect(find.text('Tâches (1)'), findsOneWidget);
 
-    // Menu ⋮ → « Créer un mémo lié »
-    await tester.tap(find.byTooltip('Actions'));
-    await tester.pumpAndSettle();
+    // Appui long, puis ⋮ de la barre → « Créer un mémo lié »
+    await openMoreMenu(tester, 'Appeler le garage');
     await tester.tap(find.text('Créer un mémo lié'));
     await tester.pumpAndSettle();
     expect(find.text('Mémos (1)'), findsOneWidget);
@@ -54,8 +61,7 @@ void main() {
     expect(state.memos.single.title, 'Appeler le garage');
 
     // « Transformer en tâche » depuis le mémo.
-    await tester.tap(find.byTooltip('Actions').last);
-    await tester.pumpAndSettle();
+    await openMoreMenu(tester, 'Appeler le garage');
     await tester.tap(find.text('Transformer en tâche'));
     await tester.pumpAndSettle();
     expect(find.text('Mémos (0)'), findsOneWidget);
