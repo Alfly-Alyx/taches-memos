@@ -253,7 +253,7 @@ class SupportManager {
       final secret = await secrets.read(_secretKey(s.key, 'secret'));
       if (secret == null) {
         throw StorageException(
-          tr('Accès à {label} perdu : déconnectez puis reconnectez-le.', {
+          tr('Accès à {label} perdu : utilisez « Modifier l\'accès ».', {
             'label': c.label,
           }),
         );
@@ -268,7 +268,7 @@ class SupportManager {
     final key = await secrets.read(_secretKey(s.key, 'space'));
     if (key == null) {
       throw StorageException(
-        tr('Accès à {label} perdu : déconnectez puis reconnectez-le.', {
+        tr('Accès à {label} perdu : utilisez « Modifier l\'accès ».', {
           'label': c.label,
         }),
       );

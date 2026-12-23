@@ -324,7 +324,7 @@ class _ImportPageState extends State<ImportPage> {
               const SizedBox(height: 20),
               Text(
                 tr(
-                  'Collez un texte (notes, e-mail, liste copiée depuis To Do…) ou ouvrez des fichiers (PDF, Word, LibreOffice, texte, page web, tableau CSV, calendrier) : l\'appli y repère les tâches et les mémos. Vous vérifiez la liste avant de l\'ajouter.',
+                  'Collez un texte (notes, e-mail, liste copiée depuis To Do…) ou ouvrez des fichiers (PDF, Word, LibreOffice, texte, page web, tableau CSV, calendrier) : l\'appli y repère les tâches et les mémos. Vous vérifiez la liste avant de l\'ajouter. Les exports de Todoist, TickTick, Asana, Google Tasks, Trello, Tasks.org et Vikunja sont reconnus.',
                 ),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),

@@ -78,8 +78,8 @@ void main() {
     expect(find.byKey(const ValueKey('change-password')), findsNothing);
   });
 
-  testWidgets('Nextcloud : champs dédiés ; Google Drive grisé sans '
-      'identifiant d\'application', (tester) async {
+  testWidgets('Nextcloud : champs dédiés ; Google Drive demande '
+      'l\'identifiant d\'application', (tester) async {
     tester.view.physicalSize = const Size(420, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -96,8 +96,19 @@ void main() {
 
     await tester.tap(find.text('SFTP').first);
     await tester.pumpAndSettle();
-    expect(find.text('Google Drive (non disponible)'), findsOneWidget);
-    expect(find.text('OneDrive (non disponible)'), findsOneWidget);
+    await tester.tap(find.text('Google Drive (test)').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('app-id')), findsOneWidget);
+    expect(find.byKey(const ValueKey('app-secret')), findsOneWidget);
+    // Sans identifiant, rien ne s'ouvre et le manque est dit.
+    await tester.tap(find.byKey(const ValueKey('oauth-sign-in')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Indiquez d\'abord l\'identifiant d\'application.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Google Drive (test)').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Nextcloud (WebDAV)').last);
     await tester.pumpAndSettle();
     expect(find.text('Adresse du serveur'), findsOneWidget);
