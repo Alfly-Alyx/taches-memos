@@ -46,7 +46,14 @@ class FlyingText {
     required this.from,
     required this.target,
     required this.animation,
+    this.background,
   });
+
+  /// Fond derrière le texte en vol, pour qu'il reste lisible quand il
+  /// passe sur les autres lignes.
+  final Color? background;
+
+  static const _pad = EdgeInsets.symmetric(horizontal: 6, vertical: 2);
 
   final OverlayState overlay;
   final String text;
@@ -58,7 +65,7 @@ class FlyingText {
   final Animation<double> animation;
 
   /// Part du temps passée immobile dans le champ.
-  static const hold = 0.22;
+  static const hold = 0.15;
 
   OverlayEntry? _entry;
   Offset? _lastTarget;
@@ -74,7 +81,8 @@ class FlyingText {
             ((t - hold) / (1 - hold)).clamp(0.0, 1.0),
           );
           final to = _targetOrigin() ?? _lastTarget ?? from;
-          final global = Offset.lerp(from, to, move)!;
+          final global =
+              Offset.lerp(from, to, move)! - Offset(_pad.left, _pad.top);
           final local = overlayBox == null
               ? global
               : overlayBox.globalToLocal(global);
@@ -84,16 +92,24 @@ class FlyingText {
           return Positioned(
             left: local.dx,
             top: local.dy,
-            width: width,
+            width: width + _pad.horizontal,
             child: IgnorePointer(
-              child: Material(
-                type: MaterialType.transparency,
-                child: Text(
-                  text,
-                  key: const ValueKey('flying-text'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: style,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  color: background ?? Colors.transparent,
+                  elevation: background == null ? 0 : 2,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: _pad,
+                    child: Text(
+                      text,
+                      key: const ValueKey('flying-text'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                  ),
                 ),
               ),
             ),

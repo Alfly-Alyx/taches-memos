@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 sélectionné'), findsOneWidget);
     expect(
-      find.text('Cliquez sur d\'autres éléments pour les ajouter'),
+      find.textContaining('d\'autres éléments pour les ajouter'),
       findsOneWidget,
     );
     // Simples clics, sans Ctrl : ajoutés.

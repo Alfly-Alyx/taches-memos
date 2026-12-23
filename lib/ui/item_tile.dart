@@ -157,6 +157,7 @@ class _ItemTileState extends State<ItemTile>
             ?.copyWith(color: Palette.of(context).text),
         from: flight.from,
         target: _titleKey,
+        background: Palette.of(context).card,
         animation: CurvedAnimation(parent: enter, curve: _flightPart),
       );
       // L'overlay ne peut pas changer pendant la construction.

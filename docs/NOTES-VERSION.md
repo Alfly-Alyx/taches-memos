@@ -5,6 +5,32 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la 0.3.8
+
+- Appui long (téléphone) ou clic droit › « Sélectionner » (PC) : la barre
+  de sélection s'affiche maintenant PAR-DESSUS la liste, en bas ; les
+  tâches ne sont plus décalées vers le bas. Le style ne change pas.
+- Options de cette barre revues : « Échéance », « Importance », « Ajouter
+  des étapes », « Lier un mémo », « Liste », « Supprimer » ; « Terminer »
+  seulement quand plusieurs tâches sont choisies. « Tout sélectionner » et
+  la croix de fermeture sont retirés (Ctrl+A reste sur PC).
+- Les choix de la barre s'appliquent par le bouton « Valider ». Retour
+  (téléphone) ou Échap (PC) ferme la barre sans rien changer.
+- Le menu ⋮ passe dans la barre de sélection (un seul élément choisi). Il
+  n'y a plus de « … » au bout des tâches. Ce menu, celui du clic droit et
+  celui de la fiche séparent « Actions courantes » (Ouvrir, Supprimer) et
+  « Transformer et IA » (transformer, créer un élément lié, lier,
+  reformuler, proposer des étapes, scinder, fusionner).
+- Les étapes d'une tâche sont visibles dans la liste, sous la tâche, et
+  se cochent sans l'ouvrir ; les étapes faites sont barrées.
+- « Importance haute » est écrite en rouge dans la liste.
+- Vue « Planifié » : filtre Toutes, En retard, Aujourd'hui, Demain, Cette
+  semaine, Plus tard.
+- Nouvelle tâche : le texte écrit quitte le champ et glisse jusqu'à sa
+  ligne dans la liste, qui défile si besoin ; la ligne reste ensuite
+  teintée de vert un court instant. Coupé si les animations du système
+  sont désactivées.
+
 ## Nouveautés de la 0.3.7
 
 - Barre de sélection (après un appui long, ou clic droit › « Sélectionner »
@@ -354,6 +380,30 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in 0.3.8
+
+- Long press (phone) or right click › "Select" (PC): the selection bar is
+  now shown ON TOP of the list, at the bottom; tasks are no longer pushed
+  down. Its look is unchanged.
+- New options in this bar: "Due date", "Importance", "Add steps", "Link a
+  memo", "List", "Delete"; "Complete" only when several tasks are
+  selected. "Select all" and the close button are removed (Ctrl+A still
+  works on PC).
+- The choices made in the bar are applied with "Confirm". Back (phone) or
+  Esc (PC) closes the bar without changing anything.
+- The ⋮ menu moves into the selection bar (one item selected). There is no
+  "…" at the end of tasks any more. This menu, the right-click menu and the
+  one in the task page separate "Common actions" (Open, Delete) from
+  "Transform and AI" (transform, create a linked item, link, rephrase,
+  suggest steps, split, merge).
+- A task's steps are shown in the list, under the task, and can be checked
+  without opening it; finished steps are crossed out.
+- "High importance" is written in red in the list.
+- "Planned" view: filter All, Overdue, Today, Tomorrow, This week, Later.
+- New task: the typed text leaves the field and glides to its row in the
+  list, which scrolls if needed; the row then stays tinted green for a
+  moment. Turned off when system animations are disabled.
 
 ## New in 0.3.7
 

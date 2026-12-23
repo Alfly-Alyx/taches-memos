@@ -11,7 +11,7 @@ The app follows the system language: **French or English**.
 
 > **Pre-release.** There is no 1.0 yet: every published version is a test
 > version (`-test` suffix, latest
-> [v0.3.7-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
+> [v0.3.8-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
 > app works but is still under development: the sync format may change
 > from one version to the next, and the Google Drive and OneDrive
 > connectors are in "testing" status. Keep a copy of anything important.
@@ -38,18 +38,21 @@ The app follows the system language: **French or English**.
   font, warm grays, green accent (or blue, in Settings › Appearance), light
   and dark themes. All settings are in "Settings".
 - Task: due date, importance (none, low, normal, high), estimated duration,
-  note, checkbox, steps (subtasks), "Completed" section.
+  note, checkbox, steps (subtasks, shown and checkable in the list),
+  "Completed" section; "High importance" is written in red.
 - **"Planned"** view (list menu): tasks with a due date, across all lists,
-  grouped into "Overdue", "Today", "Tomorrow", "This week" and "Later".
+  grouped into "Overdue", "Today", "Tomorrow", "This week" and "Later",
+  with a filter to show a single period.
 - Tasks sorted by **priority** (importance, due date, dependencies) or by
   creation order.
 - **Multiple selection** like Windows Explorer: Ctrl+click, Shift+click
   (range), Ctrl+A, Esc, Delete; to start without the keyboard, long press
   or, on PC, right-click › "Select", then simple clicks or taps to add.
-  Group actions: complete, importance, due date, move, delete.
-- **Quick menu**: right click (PC), or "Edit" in the selection bar when a
-  single item is selected, to change due date, importance, duration and
-  list without opening it.
+  The bar is shown on top of the list: due date, importance, steps, linked
+  memo, list (applied with "Confirm"), complete (several tasks), delete,
+  and the ⋮ menu when a single item is selected.
+- **Quick menu**: right click (PC), to change due date, importance,
+  duration and list without opening it.
 - **Undoable delete**: "Cancel" for 8 seconds.
 - **Many-to-many links** between tasks and memos. ⋮ menu: "Turn into a
   task / memo" (the item changes kind) or "Create a linked task / memo"

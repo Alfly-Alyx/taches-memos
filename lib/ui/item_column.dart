@@ -97,6 +97,15 @@ class ItemColumn extends StatelessWidget {
 
     final rows = <Widget>[
       if (isTask && state.planned) const _PlannedFilter(),
+      if (isTask && state.planned && items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 24, 8, 8),
+          child: Text(
+            tr('Aucune tâche dans cette période.'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
+          ),
+        ),
       if (isTask && state.planned)
         ..._plannedRows(context, items)
       else

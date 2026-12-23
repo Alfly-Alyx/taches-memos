@@ -600,4 +600,6 @@ const Map<String, String> enStrings = {
   'Autres actions': 'More actions',
   'Valider': 'Confirm',
   'Une étape par ligne': 'One step per line',
+  'Aucune tâche dans cette période.': 'No tasks in this period.',
+  'Touchez d\'autres éléments pour les ajouter': 'Tap other items to add them',
 };

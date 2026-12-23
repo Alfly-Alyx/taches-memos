@@ -342,7 +342,9 @@ class SelectionBar extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Text(
-                    tr('Cliquez sur d\'autres éléments pour les ajouter'),
+                    isDesktop(context)
+                        ? tr('Cliquez sur d\'autres éléments pour les ajouter')
+                        : tr('Touchez d\'autres éléments pour les ajouter'),
                     style: TextStyle(color: p.muted),
                   ),
                 ),
