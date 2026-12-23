@@ -58,7 +58,26 @@ class SyncEngine {
     required this.db,
     required this.cipher,
     required this.deviceId,
+    this.support,
+    this.include,
+    this.onReceived,
   });
+
+  /// Clé d'un stockage supplémentaire (« combiné » ou « cloné ») ; `null` :
+  /// stockage principal. Chaque stockage a son propre suivi de ce qui a été
+  /// lu et envoyé.
+  final String? support;
+
+  /// Stockage supplémentaire : enregistrements qui le concernent (tous par
+  /// défaut).
+  final bool Function(String table, Map<String, Object?> row)? include;
+
+  /// Stockage supplémentaire : appelé pour chaque élément reçu.
+  final Future<void> Function(String itemId)? onReceived;
+
+  String _key(String name) => support == null
+      ? 'sync_$name'
+      : AppDatabase.supportMeta(support!, 'sync_$name');
 
   final StorageBackend backend;
   final AppDatabase db;
@@ -78,7 +97,7 @@ class SyncEngine {
     final (received, filesRead, unreadable, needsUpdate) = await _pull();
     final sent = await _push();
     await db.setMeta(
-      'sync_last_success',
+      _key('last_success'),
       DateTime.now().millisecondsSinceEpoch.toString(),
     );
     return SyncReport(
@@ -116,8 +135,8 @@ class SyncEngine {
     final unreadable = <String>[];
     var needsUpdate = false;
     for (final entry in byDevice.entries) {
-      final seenKey = 'sync_seen:${entry.key}';
-      final failedKey = 'sync_failed:${entry.key}';
+      final seenKey = _key('seen:${entry.key}');
+      final failedKey = _key('failed:${entry.key}');
       var seen = int.tryParse(await db.getMeta(seenKey) ?? '') ?? 0;
       // Fichiers déjà trouvés illisibles : réessayés à chaque fois.
       final failed = {
@@ -178,11 +197,12 @@ class SyncEngine {
     var applied = 0;
     for (final table in AppDatabase.syncedTables) {
       for (final row in (records[table] as List? ?? const [])) {
-        if (await db.mergeRemote(
-          table,
-          Map<String, Object?>.from(row as Map),
-        )) {
-          applied++;
+        final r = Map<String, Object?>.from(row as Map);
+        final s = support;
+        if (await db.mergeRemote(table, r, markDirty: s != null)) applied++;
+        if (s != null) {
+          await db.markReceived(s, table, r);
+          if (table == 'items') await onReceived?.call(r['id'] as String);
         }
       }
     }
@@ -190,13 +210,16 @@ class SyncEngine {
   }
 
   Future<int> _push() async {
-    final records = await db.dirtyRecords();
+    final s = support;
+    final records = s == null
+        ? await db.dirtyRecords()
+        : await db.unsentRows(s, include ?? (_, _) => true);
     final count = records.values.fold<int>(0, (n, l) => n + l.length);
     if (count == 0) return 0;
 
     // Ne jamais réécrire un fichier déjà publié, même si l'enregistrement du
     // compteur local a échoué : un autre appareil l'a peut-être déjà lu.
-    final stored = int.tryParse(await db.getMeta('sync_next_seq') ?? '') ?? 1;
+    final stored = int.tryParse(await db.getMeta(_key('next_seq')) ?? '') ?? 1;
     final seq = stored > _ownMaxSeq ? stored : _ownMaxSeq + 1;
     final path = journalPath(deviceId, seq);
     final data = await cipher.encryptJson({
@@ -207,15 +230,19 @@ class SyncEngine {
       'records': records,
     }, path: path);
     await backend.write(path, data);
-    await db.setMeta('sync_next_seq', '${seq + 1}');
+    await db.setMeta(_key('next_seq'), '${seq + 1}');
 
     for (final entry in records.entries) {
       for (final row in entry.value) {
-        await db.clearDirty(
-          entry.key,
-          row['id'] as String,
-          row['updated_at'] as int,
-        );
+        if (s != null) {
+          await db.markSent(s, entry.key, row);
+        } else {
+          await db.clearDirty(
+            entry.key,
+            row['id'] as String,
+            row['updated_at'] as int,
+          );
+        }
       }
     }
     return count;

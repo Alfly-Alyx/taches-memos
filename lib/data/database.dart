@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart' show md5;
 import 'package:sqflite_common/sqlite_api.dart';
 import 'package:uuid/uuid.dart';
 
@@ -16,7 +17,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const schemaVersion = 6;
+  static const schemaVersion = 7;
 
   /// Tables synchronisées, dans l'ordre d'application.
   static const syncedTables = [
@@ -25,6 +26,7 @@ class AppDatabase {
     'links',
     'deps',
     'suggestions',
+    'refs',
   ];
 
   static Future<AppDatabase> open(
@@ -100,6 +102,45 @@ class AppDatabase {
     await batch.commit(noResult: true);
     await _createDeps(db);
     await _createSuggestions(db);
+    await _createSupports(db);
+  }
+
+  /// Version 7 : tâches présentes sur plusieurs supports.
+  ///
+  /// `refs` est synchronisée ; `remote_state` (dernière version commune
+  /// avec un service) et `sent_rows` (ce qu'un stockage supplémentaire a
+  /// déjà reçu) sont propres à cet appareil.
+  static Future<void> _createSupports(Database db) async {
+    await db.execute('''
+      CREATE TABLE refs (
+        id TEXT PRIMARY KEY,
+        support TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        remote_id TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        dirty INTEGER NOT NULL DEFAULT 1
+      )''');
+    await db.execute('''
+      CREATE TABLE remote_state (
+        support TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        local_id TEXT NOT NULL,
+        remote_id TEXT NOT NULL,
+        base TEXT,
+        PRIMARY KEY (support, kind, local_id)
+      )''');
+    await db.execute('''
+      CREATE TABLE sent_rows (
+        support TEXT NOT NULL,
+        tbl TEXT NOT NULL,
+        id TEXT NOT NULL,
+        sig TEXT NOT NULL,
+        PRIMARY KEY (support, tbl, id)
+      )''');
   }
 
   /// Version 4 : suggestions d'IA (synchronisées entre appareils).
@@ -149,6 +190,14 @@ class AppDatabase {
     // élément (JSON), pour fusionner champ par champ.
     if (from < 6) {
       await db.execute('ALTER TABLE items ADD COLUMN field_times TEXT');
+    }
+    // Version 7 : plusieurs supports. Les journaux déjà lus sont relus une
+    // fois : ils peuvent contenir des associations (table refs) qu'une
+    // version plus ancienne de l'appli a ignorées. Relire est sans effet
+    // sur le reste (la version la plus récente l'emporte).
+    if (from < 7) {
+      await _createSupports(db);
+      await db.delete('meta', where: "key LIKE 'sync\\_seen:%' ESCAPE '\\'");
     }
   }
 
@@ -347,8 +396,15 @@ class AppDatabase {
   /// plus récente que la version locale (la plus récente l'emporte ;
   /// à égalité, l'identifiant d'appareil le plus grand départage).
   ///
+  /// [markDirty] : l'enregistrement vient d'un stockage supplémentaire et
+  /// doit repartir vers le stockage principal.
+  ///
   /// Renvoie `true` si l'enregistrement a été appliqué.
-  Future<bool> mergeRemote(String table, Map<String, Object?> row) async {
+  Future<bool> mergeRemote(
+    String table,
+    Map<String, Object?> row, {
+    bool markDirty = false,
+  }) async {
     if (!syncedTables.contains(table)) return false;
     final known = await _columns(table);
     final unknown = row.keys.where((k) => !known.contains(k)).toList();
@@ -356,17 +412,21 @@ class AppDatabase {
     final id = row['id'] as String;
     final local = await _db.query(
       table,
-      columns: table == 'items' ? null : ['updated_at', 'updated_by'],
+      columns: table == 'items' || table == 'refs'
+          ? null
+          : ['updated_at', 'updated_by'],
       where: 'id = ?',
       whereArgs: [id],
     );
     if (table == 'items' && local.isNotEmpty) {
       return _db.transaction((txn) async {
         final cur = await txn.query('items', where: 'id = ?', whereArgs: [id]);
-        return _mergeItem(txn, cur.first, row);
+        return _mergeItem(txn, cur.first, row, markDirty: markDirty);
       });
     }
-    if (local.isNotEmpty) {
+    if (table == 'refs' && local.isNotEmpty) {
+      if (!_refWins(row, local.first)) return false;
+    } else if (local.isNotEmpty) {
       final lAt = local.first['updated_at'] as int;
       final rAt = row['updated_at'] as int;
       if (rAt < lAt) return false;
@@ -380,7 +440,7 @@ class AppDatabase {
     }
     await _db.insert(table, {
       ...row,
-      'dirty': 0,
+      'dirty': markDirty ? 1 : 0,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
     return true;
   }
@@ -392,8 +452,9 @@ class AppDatabase {
   static Future<bool> _mergeItem(
     DatabaseExecutor txn,
     Map<String, Object?> local,
-    Map<String, Object?> remote,
-  ) async {
+    Map<String, Object?> remote, {
+    bool markDirty = false,
+  }) async {
     final lAt = local['updated_at'] as int;
     final rAt = remote['updated_at'] as int;
     final lBy = local['updated_by'] as String;
@@ -428,12 +489,174 @@ class AppDatabase {
       return false;
     }
     merged['field_times'] = newTimes;
+    if (markDirty && changed) merged['dirty'] = 1;
     await txn.insert(
       'items',
       merged,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
     return changed;
+  }
+
+  /// Association reçue [r] contre association locale [l] : laquelle garder.
+  ///
+  /// Deux appareils qui réservent en même temps la création d'une tâche sur
+  /// un service : la première réservation l'emporte, pour qu'un seul la
+  /// crée. Une réservation de plus de 24 h (appareil éteint) peut être
+  /// reprise par un autre. Une tâche déjà créée l'emporte sur une
+  /// réservation. Sinon, la version la plus récente.
+  static bool _refWins(Map<String, Object?> r, Map<String, Object?> l) {
+    bool claim(Map<String, Object?> m) =>
+        m['state'] == RefState.claim.name && m['deleted'] == 0;
+    bool live(Map<String, Object?> m) =>
+        m['state'] == RefState.live.name && m['deleted'] == 0;
+    final rBy = r['updated_by'] as String, lBy = l['updated_by'] as String;
+    if (claim(r) && claim(l)) {
+      final d = (r['created_at'] as int) - (l['created_at'] as int);
+      if (d.abs() > claimLifetime.inMilliseconds) return d > 0;
+      return d != 0 ? d < 0 : rBy.compareTo(lBy) < 0;
+    }
+    if (claim(r) && live(l)) return false;
+    if (live(r) && claim(l)) return true;
+    final d = (r['updated_at'] as int) - (l['updated_at'] as int);
+    return d != 0 ? d > 0 : rBy.compareTo(lBy) > 0;
+  }
+
+  /// Durée pendant laquelle un appareil garde la création d'une tâche sur
+  /// un service.
+  static const claimLifetime = Duration(days: 1);
+
+  // ------------------------------------------------- Plusieurs supports
+
+  Future<List<SupportRef>> allRefs() async =>
+      (await _db.query('refs')).map(SupportRef.fromMap).toList();
+
+  Future<void> saveRef(SupportRef r) => _upsert('refs', r.toMap());
+
+  /// Heures de modification de chaque champ, par élément.
+  Future<Map<String, Map<String, int>>> itemFieldTimes() async => {
+    for (final r in await _db.query('items', columns: ['id', 'field_times']))
+      r['id'] as String: _fieldTimes(r['field_times']),
+  };
+
+  /// Correspondances [kind] (`task` ou `list`) avec un service.
+  Future<List<({String localId, String remoteId, String? base})>> remoteStates(
+    String support,
+    String kind,
+  ) async => [
+    for (final r in await _db.query(
+      'remote_state',
+      where: 'support = ? AND kind = ?',
+      whereArgs: [support, kind],
+    ))
+      (
+        localId: r['local_id'] as String,
+        remoteId: r['remote_id'] as String,
+        base: r['base'] as String?,
+      ),
+  ];
+
+  Future<void> saveRemoteState(
+    String support,
+    String kind,
+    String localId,
+    String remoteId,
+    String? base,
+  ) => _db.insert('remote_state', {
+    'support': support,
+    'kind': kind,
+    'local_id': localId,
+    'remote_id': remoteId,
+    'base': base,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> deleteRemoteState(String support, String kind, String localId) =>
+      _db.delete(
+        'remote_state',
+        where: 'support = ? AND kind = ? AND local_id = ?',
+        whereArgs: [support, kind, localId],
+      );
+
+  /// Oublie tout ce que cet appareil sait d'un support (déconnexion).
+  Future<void> forgetSupport(String support) async {
+    await _db.delete(
+      'remote_state',
+      where: 'support = ?',
+      whereArgs: [support],
+    );
+    await _db.delete('sent_rows', where: 'support = ?', whereArgs: [support]);
+    final prefix = supportMeta(support, '');
+    await _db.delete(
+      'meta',
+      where: 'substr(key, 1, ?) = ?',
+      whereArgs: [prefix.length, prefix],
+    );
+  }
+
+  /// Clé de réglage propre à un support.
+  static String supportMeta(String support, String key) =>
+      'support:$support:$key';
+
+  /// Version d'une ligne : change à chaque modification, fusion comprise.
+  static String _signature(Map<String, Object?> row) =>
+      '${row['updated_at']}:${row['updated_by']}:'
+      '${md5.convert(utf8.encode('${row['field_times']}'))}';
+
+  /// Enregistrements qu'un stockage supplémentaire n'a pas encore reçus
+  /// dans leur version actuelle. [include] choisit ce qui le concerne.
+  Future<Map<String, List<Map<String, Object?>>>> unsentRows(
+    String support,
+    bool Function(String table, Map<String, Object?> row) include,
+  ) async {
+    final result = <String, List<Map<String, Object?>>>{};
+    for (final t in syncedTables) {
+      final sent = await sentSignatures(support, t);
+      result[t] = [
+        for (final r in await _db.query(t))
+          if (sent[r['id']] != _signature(r) && include(t, r))
+            Map.of(r)..remove('dirty'),
+      ];
+    }
+    return result;
+  }
+
+  Future<Map<String, String>> sentSignatures(
+    String support,
+    String table,
+  ) async => {
+    for (final r in await _db.query(
+      'sent_rows',
+      where: 'support = ? AND tbl = ?',
+      whereArgs: [support, table],
+    ))
+      r['id'] as String: r['sig'] as String,
+  };
+
+  Future<void> markSent(
+    String support,
+    String table,
+    Map<String, Object?> row,
+  ) => _db.insert('sent_rows', {
+    'support': support,
+    'tbl': table,
+    'id': row['id'],
+    'sig': _signature(row),
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  /// Après réception de [row] depuis un stockage supplémentaire : si la
+  /// version locale est identique, rien n'est à lui renvoyer.
+  Future<void> markReceived(
+    String support,
+    String table,
+    Map<String, Object?> row,
+  ) async {
+    final cur = await _db.query(table, where: 'id = ?', whereArgs: [row['id']]);
+    if (cur.isEmpty) return;
+    const ignored = {'dirty', 'updated_at', 'updated_by', 'field_times'};
+    final same = cur.first.entries.every(
+      (e) => ignored.contains(e.key) || e.value == row[e.key],
+    );
+    if (same) await markSent(support, table, cur.first);
   }
 
   /// Colonnes de chaque table, lues une fois.

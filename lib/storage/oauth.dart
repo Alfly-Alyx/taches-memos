@@ -45,7 +45,52 @@ class OAuthProviders {
   static const _gClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
   static const _gClientSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
 
-  static final oneDrive = OAuthProvider(
+  /// Identifiants saisis dans l'appli : ils remplacent ceux de la
+  /// compilation. Chacun peut ainsi utiliser sa propre application
+  /// Microsoft ou Google.
+  static String _msUser = '';
+  static String _gUser = '';
+  static String _gUserSecret = '';
+
+  static const _msKey = 'oauth_microsoft_id';
+  static const _gKey = 'oauth_google_id';
+  static const _gSecretKey = 'oauth_google_secret';
+
+  static Future<void> load(
+    Future<String?> Function(String key) setting,
+    Future<String?> Function(String key) secret,
+  ) async {
+    _msUser = await setting(_msKey) ?? '';
+    _gUser = await setting(_gKey) ?? '';
+    _gUserSecret = _gUser.isEmpty ? '' : await secret(_gSecretKey) ?? '';
+  }
+
+  static Future<void> setMicrosoft(
+    String id,
+    Future<void> Function(String key, String? value) setting,
+  ) async {
+    _msUser = id.trim();
+    await setting(_msKey, _msUser.isEmpty ? null : _msUser);
+  }
+
+  static Future<void> setGoogle(
+    String id,
+    String clientSecret,
+    Future<void> Function(String key, String? value) setting,
+    Future<void> Function(String key, String? value) secret,
+  ) async {
+    _gUser = id.trim();
+    _gUserSecret = clientSecret.trim();
+    await setting(_gKey, _gUser.isEmpty ? null : _gUser);
+    await secret(_gSecretKey, _gUserSecret.isEmpty ? null : _gUserSecret);
+  }
+
+  static String get _msId => _msUser.isNotEmpty ? _msUser : _msClientId;
+  static String get _gId => _gUser.isNotEmpty ? _gUser : _gClientId;
+  static String get _gSecret =>
+      _gUser.isNotEmpty ? _gUserSecret : _gClientSecret;
+
+  static OAuthProvider get oneDrive => OAuthProvider(
     name: tr('Microsoft'),
     authorizationEndpoint: Uri.parse(
       'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
@@ -53,15 +98,15 @@ class OAuthProviders {
     tokenEndpoint: Uri.parse(
       'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     ),
-    clientId: _msClientId,
+    clientId: _msId,
     // Dossier propre à l'application seulement (Applications/…).
     scopes: const ['Files.ReadWrite.AppFolder', 'offline_access'],
     extraAuthParams: const {'prompt': 'select_account'},
   );
 
-  /// Import de Microsoft To Do : même application Microsoft que OneDrive,
-  /// lecture seule des tâches.
-  static final microsoftTodo = OAuthProvider(
+  /// Microsoft To Do (synchronisation et import) : même application
+  /// Microsoft que OneDrive.
+  static OAuthProvider get microsoftTodo => OAuthProvider(
     name: tr('Microsoft'),
     authorizationEndpoint: Uri.parse(
       'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
@@ -69,19 +114,19 @@ class OAuthProviders {
     tokenEndpoint: Uri.parse(
       'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     ),
-    clientId: _msClientId,
-    scopes: const ['Tasks.Read', 'offline_access'],
+    clientId: _msId,
+    scopes: const ['Tasks.ReadWrite', 'offline_access'],
     extraAuthParams: const {'prompt': 'select_account'},
   );
 
-  static final googleDrive = OAuthProvider(
+  static OAuthProvider get googleDrive => OAuthProvider(
     name: tr('Google'),
     authorizationEndpoint: Uri.parse(
       'https://accounts.google.com/o/oauth2/v2/auth',
     ),
     tokenEndpoint: Uri.parse('https://oauth2.googleapis.com/token'),
-    clientId: _gClientId,
-    clientSecret: _gClientSecret.isEmpty ? null : _gClientSecret,
+    clientId: _gId,
+    clientSecret: _gSecret.isEmpty ? null : _gSecret,
     // Seulement les fichiers créés par l'application.
     scopes: const ['https://www.googleapis.com/auth/drive.file'],
     extraAuthParams: const {'access_type': 'offline', 'prompt': 'consent'},

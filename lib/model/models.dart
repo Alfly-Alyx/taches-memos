@@ -374,3 +374,85 @@ class StoredSuggestion {
     deleted: (m['deleted'] as int) == 1,
   );
 }
+
+/// Où en est une tâche sur un service (Todoist, CalDAV…).
+enum RefState {
+  /// À créer sur le service, par l'appareil [SupportRef.updatedBy].
+  claim,
+
+  /// Présente sur le service, sous [SupportRef.remoteId].
+  live,
+
+  /// Supprimée du service avec la tâche (« Annuler » la recrée).
+  gone,
+}
+
+/// Association entre une tâche et un support (service de tâches, ou
+/// stockage supplémentaire).
+///
+/// Synchronisée entre les appareils par le stockage principal : deux
+/// appareils reliés au même service savent que leur tâche commune y est
+/// déjà, et ne la créent pas deux fois. Une tâche sans association
+/// n'existe que dans le stockage principal.
+class SupportRef {
+  SupportRef({
+    required this.id,
+    required this.support,
+    required this.itemId,
+    required this.state,
+    this.remoteId,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deleted = false,
+  });
+
+  /// Identifiant déduit du support et de la tâche : le même sur tous les
+  /// appareils.
+  final String id;
+
+  /// Clé du support, par exemple `todoist:3f2a…` (voir `supportKey`).
+  final String support;
+  final String itemId;
+  RefState state;
+  String? remoteId;
+  int createdAt;
+  int updatedAt;
+  String updatedBy;
+
+  /// La tâche a quitté ce support (déplacée vers un autre).
+  bool deleted;
+
+  void copyFrom(SupportRef o) {
+    state = o.state;
+    remoteId = o.remoteId;
+    createdAt = o.createdAt;
+    updatedAt = o.updatedAt;
+    updatedBy = o.updatedBy;
+    deleted = o.deleted;
+  }
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'support': support,
+    'item_id': itemId,
+    'state': state.name,
+    'remote_id': remoteId,
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+    'updated_by': updatedBy,
+    'deleted': deleted ? 1 : 0,
+  };
+
+  factory SupportRef.fromMap(Map<String, Object?> m) => SupportRef(
+    id: m['id'] as String,
+    support: m['support'] as String,
+    itemId: m['item_id'] as String,
+    state: RefState.values.byName(m['state'] as String),
+    remoteId: m['remote_id'] as String?,
+    createdAt: m['created_at'] as int,
+    updatedAt: m['updated_at'] as int,
+    updatedBy: m['updated_by'] as String,
+    deleted: (m['deleted'] as int) == 1,
+  );
+}

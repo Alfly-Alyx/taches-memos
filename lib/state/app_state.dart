@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -43,6 +44,7 @@ class AppState extends ChangeNotifier {
   final Map<String, Link> _links = {};
   final Map<String, Dependency> _deps = {};
   final Map<String, StoredSuggestion> _suggestions = {};
+  final Map<String, SupportRef> _refs = {};
 
   /// Liste affichée. `null` signifie « Tout ».
   String? selectedListId;
@@ -94,6 +96,11 @@ class AppState extends ChangeNotifier {
       final cur = _suggestions[s.id];
       cur == null ? _suggestions[s.id] = s : cur.copyFrom(s);
     }
+    for (final r in await _db.allRefs()) {
+      final cur = _refs[r.id];
+      cur == null ? _refs[r.id] = r : cur.copyFrom(r);
+    }
+    _refsByItem = null;
     if (selectedListId != null && listById(selectedListId) == null) {
       selectedListId = null;
     }
@@ -101,6 +108,209 @@ class AppState extends ChangeNotifier {
   }
 
   int _now() => _clock().millisecondsSinceEpoch;
+
+  /// Exécute [work] pour le compte de la synchronisation : l'écran est mis
+  /// à jour au plus toutes les 300 ms (et non à chaque tâche), et les
+  /// modifications ne comptent pas comme celles de l'utilisateur.
+  Future<T> batch<T>(Future<T> Function() work) {
+    if (Zone.current[#synchro] != true) _outerZone = Zone.current;
+    return runZoned(() => batchUser(work), zoneValues: {#synchro: true});
+  }
+
+  /// Zone d'où la synchronisation a été lancée : les écouteurs (IA, écrans)
+  /// y sont appelés, pour que leurs propres modifications ne passent pas
+  /// pour celles de la synchronisation.
+  Zone _outerZone = Zone.root;
+
+  /// Regroupe des modifications de l'utilisateur en une mise à jour de
+  /// l'écran.
+  Future<T> batchUser<T>(Future<T> Function() work) async {
+    _batches++;
+    try {
+      return await work();
+    } finally {
+      _batches--;
+      if (_batches == 0) _flushNotify();
+    }
+  }
+
+  int _batches = 0;
+  Timer? _notifyTimer;
+
+  /// Nombre de modifications faites hors synchronisation : dit au
+  /// contrôleur de synchronisation s'il y a du nouveau à envoyer.
+  int userRevision = 0;
+
+  void _flushNotify() {
+    if (_notifyTimer == null) return;
+    _notifyTimer!.cancel();
+    _notifyTimer = null;
+    _outerZone.run(_notify);
+  }
+
+  void _notify() => super.notifyListeners();
+
+  @override
+  void notifyListeners() {
+    if (Zone.current[#synchro] != true) {
+      userRevision++;
+    } else if (_batches > 0) {
+      _notifyTimer ??= Timer(const Duration(milliseconds: 300), _flushNotify);
+      return;
+    }
+    _notify();
+  }
+
+  @override
+  void dispose() {
+    _notifyTimer?.cancel();
+    super.dispose();
+  }
+
+  // -------------------------------------------------------------- Supports
+
+  /// Support où vont les nouvelles tâches en mode combiné ; `null` : le
+  /// stockage principal (ou cet appareil).
+  String? newTaskSupport;
+
+  Map<String, List<SupportRef>>? _refsByItem;
+
+  List<SupportRef> get refs => _refs.values.toList();
+
+  SupportRef? refOf(String support, String itemId) =>
+      _refs[refId(support, itemId)];
+
+  static String refId(String support, String itemId) =>
+      const Uuid().v5(Namespace.url.value, 'taches-memos:$support|$itemId');
+
+  /// Supports où se trouve la tâche (vide : stockage principal seulement).
+  List<String> supportsOf(String itemId) {
+    final all = _refsByItem ??= () {
+      final m = <String, List<SupportRef>>{};
+      for (final r in _refs.values) {
+        m.putIfAbsent(r.itemId, () => []).add(r);
+      }
+      return m;
+    }();
+    return [
+      for (final r in all[itemId] ?? const <SupportRef>[])
+        if (!r.deleted) r.support,
+    ]..sort();
+  }
+
+  /// Élément, même supprimé.
+  Item? anyItemById(String id) => _items[id];
+
+  /// Listes, supprimées comprises.
+  TaskList? anyListById(String id) => _lists[id];
+
+  /// Tous les éléments, supprimés compris.
+  Iterable<Item> get everyItem => _items.values;
+
+  /// Crée ou modifie l'association d'une tâche avec un support.
+  Future<SupportRef> setRef(
+    String support,
+    String itemId,
+    RefState refState, {
+    String? remoteId,
+    bool deleted = false,
+  }) async {
+    final id = refId(support, itemId);
+    final now = _now();
+    var r = _refs[id];
+    if (r == null) {
+      r = _refs[id] = SupportRef(
+        id: id,
+        support: support,
+        itemId: itemId,
+        state: refState,
+        remoteId: remoteId,
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: deviceId,
+        deleted: deleted,
+      );
+    } else {
+      r
+        ..state = refState
+        ..remoteId = remoteId ?? r.remoteId
+        ..deleted = deleted;
+      if (refState == RefState.claim) r.createdAt = now;
+      _touch(r);
+    }
+    _refsByItem = null;
+    await _db.saveRef(r);
+    notifyListeners();
+    return r;
+  }
+
+  /// Ajoute une tâche reçue d'un service.
+  Future<Item> addReceived(Item item) async {
+    _items[item.id] = item;
+    await _saveItem(item, null);
+    notifyListeners();
+    return item;
+  }
+
+  /// Ajoute une liste reçue d'un service, avec un identifiant déduit de
+  /// celui du service (le même sur tous les appareils).
+  Future<TaskList> addReceivedList(String id, String name) async {
+    final now = _now();
+    final all = lists;
+    final list = TaskList(
+      id: _lists.containsKey(id) ? _uuid.v4() : id,
+      name: name.trim(),
+      position: all.isEmpty ? 0 : all.map((l) => l.position).reduce(_max) + 1,
+      createdAt: now,
+      updatedAt: now,
+      updatedBy: deviceId,
+    );
+    _lists[list.id] = list;
+    await _db.saveList(list);
+    notifyListeners();
+    return list;
+  }
+
+  /// [duplicate] et [keep] sont la même tâche, reçue deux fois : les liens
+  /// et dépendances passent à [keep], [duplicate] est supprimé.
+  Future<void> absorb(Item keep, Item duplicate) async {
+    for (final other in linkedItems(duplicate)) {
+      if (other.id != keep.id) await link(keep, other);
+    }
+    for (final d in dependenciesOf(duplicate)) {
+      if (d.id != keep.id) await addDependency(keep, d, origine: 'synchro');
+    }
+    for (final d in dependentsOf(duplicate)) {
+      if (d.id != keep.id) await addDependency(d, keep, origine: 'synchro');
+    }
+    await deleteItem(duplicate);
+  }
+
+  /// Copie [item] sous un nouvel identifiant (liens et dépendances
+  /// compris) et supprime l'original : changement de stockage.
+  Future<Item> cloneAndRemove(Item item) async {
+    final now = _now();
+    final copy = Item.fromMap({
+      ...item.toMap(),
+      'id': _uuid.v4(),
+      'updated_at': now,
+      'updated_by': deviceId,
+    });
+    _items[copy.id] = copy;
+    await _saveItem(copy, null);
+    await absorb(copy, item);
+    return copy;
+  }
+
+  /// Nouvelle tâche : elle va dans le support choisi. [like] : tâche dont
+  /// elle est issue (« Scinder »), dont elle garde les supports.
+  Future<void> _assignSupport(Item item, {Item? like}) async {
+    if (!item.isTask) return;
+    final targets = like != null ? supportsOf(like.id) : [?newTaskSupport];
+    for (final s in targets) {
+      await setRef(s, item.id, RefState.claim);
+    }
+  }
 
   // ---------------------------------------------------------------- Listes
 
@@ -449,6 +659,7 @@ class AppState extends ChangeNotifier {
     );
     _items[item.id] = item;
     await _saveItem(item, null);
+    await _assignSupport(item);
     UsageJournal.log('creation', {
       'id': item.id,
       'type': kind.name,
@@ -546,6 +757,7 @@ class AppState extends ChangeNotifier {
             ..importance = task.importance;
       _items[item.id] = item;
       await _saveItem(item, null);
+      await _assignSupport(item, like: task);
       created.add(item);
       for (final other in linkedItems(task)) {
         await link(item, other);
@@ -674,6 +886,7 @@ class AppState extends ChangeNotifier {
     );
     _items[created.id] = created;
     await _saveItem(created, null);
+    await _assignSupport(created);
     await link(item, created);
     return created;
   }
@@ -727,6 +940,7 @@ class AppState extends ChangeNotifier {
       );
       _items[item.id] = item;
       await _saveItem(item, null);
+      await _assignSupport(item);
       count++;
     }
     UsageJournal.log('import', {
@@ -1233,6 +1447,7 @@ class AppState extends ChangeNotifier {
       Link l => l.updatedAt,
       Dependency d => d.updatedAt,
       StoredSuggestion s => s.updatedAt,
+      SupportRef r => r.updatedAt,
       _ => 0,
     };
     final clock = _now();
@@ -1256,6 +1471,10 @@ class AppState extends ChangeNotifier {
           ..updatedBy = deviceId;
       case StoredSuggestion s:
         s
+          ..updatedAt = now
+          ..updatedBy = deviceId;
+      case SupportRef r:
+        r
           ..updatedAt = now
           ..updatedBy = deviceId;
     }
