@@ -545,11 +545,30 @@ class _AddFieldState extends State<_AddField> {
           ? toIsoDate(DateTime(now.year, now.month, now.day))
           : null,
     );
+    var cleared = false;
+    void clear() {
+      if (cleared || !mounted) return;
+      cleared = true;
+      // Seulement si rien n'a été retapé entre-temps.
+      if (_controller.text.trim() == text) _controller.clear();
+    }
+
     ItemTile.markJustAdded(
       item.id,
-      flight: from == null ? null : AddFlight(text: item.title, from: from),
+      flight: from == null
+          ? null
+          : AddFlight(text: item.title, from: from, onLaunch: clear),
     );
-    _controller.clear();
+    if (from == null) {
+      clear();
+    } else {
+      // Filet : le champ se vide même si le vol n'a pas lieu (ligne non
+      // affichée, animations coupées), une image plus tard au plus.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => WidgetsBinding.instance.addPostFrameCallback((_) => clear()),
+      );
+      WidgetsBinding.instance.scheduleFrame();
+    }
     _focus.requestFocus();
   }
 

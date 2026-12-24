@@ -30,14 +30,14 @@ void main() {
       expect(tester.widget<Opacity>(opacity.first).opacity, 0);
 
       // À mi-chemin, il est entre le champ et la ligne.
-      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pump(const Duration(milliseconds: 200));
       final mid = tester.getTopLeft(flying);
       final end = tester.getTopLeft(title);
       expect((mid - start).distance, greaterThan(20));
       expect((mid - end).distance, greaterThan(4));
 
       // Arrivé : le texte volant disparaît, la ligne montre son titre.
-      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(flying, findsNothing);
       await tester.pumpAndSettle();
       expect(find.text('Arroser les plantes'), findsOneWidget);
@@ -57,15 +57,13 @@ void main() {
       of: find.text('Arroser les plantes'),
       matching: find.byType(ItemTile),
     );
-    final size = find.descendant(
-      of: tile,
-      matching: find.byType(SizeTransition),
+    // Le texte vole : la ligne est déjà en place (pas d'ouverture qui
+    // ferait bouger la liste pendant le vol).
+    expect(
+      find.descendant(of: tile, matching: find.byType(SizeTransition)),
+      findsNothing,
     );
-    expect(size, findsOneWidget, reason: 'animation en cours');
-    final f = tester.widget<SizeTransition>(size).sizeFactor.value;
-    expect(f, greaterThan(0));
-    expect(f, lessThan(1));
-
+    expect(find.byKey(const ValueKey('flying-text')), findsOneWidget);
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: tile, matching: find.byType(SizeTransition)),
@@ -124,9 +122,7 @@ void main() {
         matching: find.byType(ItemTile),
       );
       expect(tile, findsOneWidget);
-      // Hors de l'écran au départ (en bas de la liste).
-      expect(tester.getRect(tile).top, greaterThan(size.height - 60));
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       final r = tester.getRect(tile);

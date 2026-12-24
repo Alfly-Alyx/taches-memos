@@ -63,17 +63,18 @@ class _ItemTileState extends State<ItemTile>
   bool _noMotion = false;
 
   static const _plainDuration = Duration(milliseconds: 1400);
-  static const _flightDuration = Duration(milliseconds: 1500);
+  static const _flightDuration = Duration(milliseconds: 1000);
 
   /// La ligne s'ouvre (0,2 s environ).
-  static const _motion = Interval(0, 0.14, curve: Curves.easeOutCubic);
+  static const _motion = Interval(0, 0.2, curve: Curves.easeOutCubic);
 
-  /// Vol du texte, jusqu'à 55 % de l'animation (0,8 s).
-  static const _flightPart = Interval(0, 0.55);
+  /// Vol du texte, jusqu'à 45 % de l'animation (0,45 s : Alyx le voulait
+  /// « plus rapide, plus fluide », 24/12/2026).
+  static const _flightPart = Interval(0, 0.45);
 
   /// La teinte s'efface ensuite.
   Interval get _fade => _flying != null || _flight != null
-      ? const Interval(0.55, 1, curve: Curves.easeIn)
+      ? const Interval(0.45, 1, curve: Curves.easeIn)
       : const Interval(0.35, 1, curve: Curves.easeIn);
 
   /// La ligne a été amenée à la vue (une seule fois).
@@ -119,7 +120,7 @@ class _ItemTileState extends State<ItemTile>
   void _revealWhenGrown() {
     final enter = _enter;
     if (_revealed || enter == null || !mounted) return;
-    if (!_noMotion && enter.value < _motion.end) return;
+    if (!_noMotion && !_flew && enter.value < _motion.end) return;
     _revealed = true;
     // Après la mise en page de cette image : la ligne a alors sa taille
     // finale (sinon il manquait quelques pixels en bas).
@@ -131,13 +132,17 @@ class _ItemTileState extends State<ItemTile>
   void _reveal() {
     Scrollable.ensureVisible(
       context,
-      duration: _noMotion ? Duration.zero : const Duration(milliseconds: 300),
+      duration: _noMotion || _flew
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
     Scrollable.ensureVisible(
       context,
-      duration: _noMotion ? Duration.zero : const Duration(milliseconds: 300),
+      duration: _noMotion || _flew
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
     );
@@ -160,6 +165,7 @@ class _ItemTileState extends State<ItemTile>
             ?.copyWith(color: Palette.of(context).text),
         from: flight.from,
         target: _titleKey,
+        onLaunch: flight.onLaunch,
         animation: CurvedAnimation(parent: enter, curve: _flightPart),
       );
       // L'overlay ne peut pas changer pendant la construction.
@@ -186,13 +192,11 @@ class _ItemTileState extends State<ItemTile>
     final enter = _enter;
     if (enter == null || _noMotion) return child;
     final curve = CurvedAnimation(parent: enter, curve: _motion);
-    if (_flight != null) {
-      // Le texte arrive en volant : la ligne s'ouvre simplement.
-      return SizeTransition(
-        sizeFactor: curve,
-        alignment: Alignment.topCenter,
-        child: child,
-      );
+    if (_flew) {
+      // Le texte arrive en volant : la ligne est là tout de suite et la
+      // liste ne bouge plus pendant le vol (sinon le texte semblait
+      // sauter, 24/12/2026).
+      return child;
     }
     return SizeTransition(
       sizeFactor: curve,

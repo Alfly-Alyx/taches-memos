@@ -8,9 +8,14 @@ import 'package:material_ui/material_ui.dart';
 /// il « part » du champ et glisse jusqu'à sa ligne dans la liste (demande
 /// d'Alyx, 21/12/2026).
 class AddFlight {
-  const AddFlight({required this.text, required this.from});
+  const AddFlight({required this.text, required this.from, this.onLaunch});
 
   final String text;
+
+  /// Appelé à l'image où le texte se met à voler : le champ se vide à ce
+  /// moment-là, pas avant (sinon le texte disparaissait une image, puis
+  /// réapparaissait en vol).
+  final VoidCallback? onLaunch;
 
   /// Position du texte dans le champ, en coordonnées globales.
   final Offset from;
@@ -49,7 +54,10 @@ class FlyingText {
     required this.target,
     required this.animation,
     this.background,
+    this.onLaunch,
   });
+
+  final VoidCallback? onLaunch;
 
   /// Fond derrière le texte en vol, pour qu'il reste lisible quand il
   /// passe sur les autres lignes.
@@ -72,7 +80,7 @@ class FlyingText {
 
   /// Hauteur de la courbe du trajet : le texte se soulève du champ puis
   /// se pose dans sa ligne, même quand elle est juste au-dessus.
-  static const arc = 28.0;
+  static const arc = 16.0;
 
   OverlayEntry? _entry;
   Offset? _lastTarget;
@@ -84,7 +92,7 @@ class FlyingText {
         builder: (context, _) {
           final overlayBox = overlay.context.findRenderObject() as RenderBox?;
           final t = animation.value;
-          final move = Curves.easeInOutCubic.transform(
+          final move = Curves.fastOutSlowIn.transform(
             ((t - hold) / (1 - hold)).clamp(0.0, 1.0),
           );
           final to = _targetOrigin() ?? _lastTarget ?? from;
@@ -126,6 +134,7 @@ class FlyingText {
       ),
     );
     overlay.insert(_entry!);
+    onLaunch?.call();
   }
 
   Offset? _targetOrigin() {
