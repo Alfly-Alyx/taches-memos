@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,8 +66,13 @@ class FlyingText {
   /// 0 → 1 sur toute la durée du vol.
   final Animation<double> animation;
 
-  /// Part du temps passée immobile dans le champ.
-  static const hold = 0.15;
+  /// Le texte décolle du champ sans attendre (0.3.10 : avant, il restait
+  /// 0,25 s dans le champ, puis glissait dans une petite bulle blanche).
+  static const hold = 0.0;
+
+  /// Hauteur de la courbe du trajet : le texte se soulève du champ puis
+  /// se pose dans sa ligne, même quand elle est juste au-dessus.
+  static const arc = 28.0;
 
   OverlayEntry? _entry;
   Offset? _lastTarget;
@@ -81,8 +88,9 @@ class FlyingText {
             ((t - hold) / (1 - hold)).clamp(0.0, 1.0),
           );
           final to = _targetOrigin() ?? _lastTarget ?? from;
+          final lift = math.sin(math.pi * move) * arc;
           final global =
-              Offset.lerp(from, to, move)! - Offset(_pad.left, _pad.top);
+              Offset.lerp(from, to, move)! - Offset(_pad.left, _pad.top + lift);
           final local = overlayBox == null
               ? global
               : overlayBox.globalToLocal(global);

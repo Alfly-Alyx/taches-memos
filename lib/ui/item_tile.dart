@@ -63,17 +63,17 @@ class _ItemTileState extends State<ItemTile>
   bool _noMotion = false;
 
   static const _plainDuration = Duration(milliseconds: 1400);
-  static const _flightDuration = Duration(milliseconds: 1700);
+  static const _flightDuration = Duration(milliseconds: 1500);
 
   /// La ligne s'ouvre (0,2 s environ).
   static const _motion = Interval(0, 0.14, curve: Curves.easeOutCubic);
 
-  /// Vol du texte : attente puis trajet, jusqu'à 70 % de l'animation.
-  static const _flightPart = Interval(0, 0.7);
+  /// Vol du texte, jusqu'à 55 % de l'animation (0,8 s).
+  static const _flightPart = Interval(0, 0.55);
 
   /// La teinte s'efface ensuite.
   Interval get _fade => _flying != null || _flight != null
-      ? const Interval(0.7, 1, curve: Curves.easeIn)
+      ? const Interval(0.55, 1, curve: Curves.easeIn)
       : const Interval(0.35, 1, curve: Curves.easeIn);
 
   /// La ligne a été amenée à la vue (une seule fois).
@@ -152,6 +152,7 @@ class _ItemTileState extends State<ItemTile>
     final flight = _flight;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (flight != null && !_noMotion && overlay != null) {
+      _flew = true;
       _flying = FlyingText(
         overlay: overlay,
         text: flight.text,
@@ -159,7 +160,6 @@ class _ItemTileState extends State<ItemTile>
             ?.copyWith(color: Palette.of(context).text),
         from: flight.from,
         target: _titleKey,
-        background: Palette.of(context).card,
         animation: CurvedAnimation(parent: enter, curve: _flightPart),
       );
       // L'overlay ne peut pas changer pendant la construction.
@@ -215,6 +215,13 @@ class _ItemTileState extends State<ItemTile>
   static Color _arrivalTint(Palette p) =>
       Color.lerp(p.accentSoft, p.accent, 0.3) ?? p.accentSoft;
 
+  /// Après un vol, la ligne n'a qu'un léger reflet vert au moment où le
+  /// texte se pose : c'est le texte qui montre l'arrivée.
+  Color _tintFor(Palette p) => _flew ? p.accentSoft : _arrivalTint(p);
+
+  /// Ce nouvel élément est arrivé par le vol de son texte.
+  bool _flew = false;
+
   /// Teinte d'accent qui s'efface sur la ligne qui vient d'arriver.
   Widget _tinted(Color base, Widget Function(Color) build) {
     final enter = _enter;
@@ -223,8 +230,12 @@ class _ItemTileState extends State<ItemTile>
     final fade = CurvedAnimation(parent: enter, curve: _fade);
     return AnimatedBuilder(
       animation: fade,
-      builder: (context, _) =>
-          build(Color.lerp(_arrivalTint(p), base, fade.value) ?? base),
+      builder: (context, _) => build(
+        // Après un vol : rien tant que le texte n'est pas posé.
+        _flew && enter.value < _flightPart.end
+            ? base
+            : Color.lerp(_tintFor(p), base, fade.value) ?? base,
+      ),
     );
   }
 
