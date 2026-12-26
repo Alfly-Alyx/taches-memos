@@ -380,7 +380,7 @@ class _ItemTileState extends State<ItemTile>
                                 color: p.faint,
                               ),
                             ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 20),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -560,35 +560,48 @@ class _StepsPreview extends StatelessWidget {
       key: ValueKey('steps-${item.id}'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Toute la ligne d'une étape la coche ou la décoche, avec une
+        // hauteur confortable pour le doigt (Alyx, 26/12/2026 : « les
+        // sous-tâches ne sont pas pratiques à cliquer »).
         for (final s in item.steps)
-          Padding(
-            padding: const EdgeInsets.only(left: 2, top: 1, bottom: 1),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                RoundCheck(
-                  key: ValueKey('step-check-${s.id}'),
-                  size: 14,
-                  value: s.done,
-                  onChanged: () => state.toggleStep(item, s.id),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Text(
-                      s.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: style?.copyWith(
-                        color: s.done ? p.faint : p.muted,
-                        decoration: s.done ? TextDecoration.lineThrough : null,
-                        decorationColor: p.faint,
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: ValueKey('step-row-${s.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => state.toggleStep(item, s.id),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 2, top: 6, bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RoundCheck(
+                      key: ValueKey('step-check-${s.id}'),
+                      size: 16,
+                      value: s.done,
+                      onChanged: () => state.toggleStep(item, s.id),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          s.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: style?.copyWith(
+                            color: s.done ? p.faint : p.muted,
+                            decoration: s.done
+                                ? TextDecoration.lineThrough
+                                : null,
+                            decorationColor: p.faint,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
       ],
@@ -647,8 +660,9 @@ class _Meta extends StatelessWidget {
 }
 
 /// Largeur de la zone, à gauche d'une ligne de tâche, où un clic coche la
-/// tâche : marge (12) + rond (22) + une partie de l'espace avant le titre.
-const double checkHitWidth = 42;
+/// tâche : marge (12) + rond (22) + l'espace avant le titre (20). Élargie
+/// le 26/12/2026 (Alyx : « légèrement trop faible »).
+const double checkHitWidth = 54;
 
 /// Case ronde, comme dans Things ou Apple Rappels : contour fin, remplie
 /// d'accent avec une coche quand la tâche est faite.
