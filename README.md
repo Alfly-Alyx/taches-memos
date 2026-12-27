@@ -9,7 +9,7 @@ externe) et une synchronisation par fichiers sur un espace que vous contrôlez (
 
 > **Préversion.** Il n'y a pas encore de version 1.0 : toutes les versions
 > publiées sont des versions de test (suffixe `-test`, dernière en date
-> [v0.3.8-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
+> [v0.3.10-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
 > L'application fonctionne, mais elle est encore en développement : le
 > format de synchronisation peut changer d'une version à l'autre, et les
 > connecteurs Google Drive et OneDrive sont en statut « test ». Gardez une

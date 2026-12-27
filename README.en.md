@@ -11,7 +11,7 @@ The app follows the system language: **French or English**.
 
 > **Pre-release.** There is no 1.0 yet: every published version is a test
 > version (`-test` suffix, latest
-> [v0.3.8-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
+> [v0.3.10-test](https://github.com/Alfly-Alyx/taches-memos/releases)). The
 > app works but is still under development: the sync format may change
 > from one version to the next, and the Google Drive and OneDrive
 > connectors are in "testing" status. Keep a copy of anything important.

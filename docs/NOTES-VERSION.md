@@ -5,7 +5,7 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
-## Nouveautés de la prochaine version
+## Nouveautés de la 0.3.10
 
 - **Rappels d'échéance** (fiche d'une tâche › « + Rappel ») : x jours ou
   x heures avant, une fois ou répétés jusqu'à l'échéance (tous les x jours,
@@ -18,6 +18,10 @@ encore en développement. Gardez une copie de ce qui est important.
 - **Sauvegarder / Restaurer les réglages** (Paramètres › Données) : fichier
   chiffré avec un mot de passe, pour garder réglages et comptes en
   réinstallant l'application. Les tâches reviennent par la synchronisation.
+- Rond à cocher plus grand ; une étape se coche en touchant toute sa ligne.
+- Ajout d'une tâche : l'animation est plus rapide et plus fluide.
+- Android : nouvelle clé de signature. La mise à jour se fait par-dessus,
+  sans désinstaller et sans rien perdre.
 
 ## Nouveautés de la 0.3.9
 
@@ -441,7 +445,7 @@ Signaler un problème : onglet « Issues » du dépôt.
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
 
-## New in the next version
+## New in 0.3.10
 
 - **Due date reminders** (task page › "+ Reminder"): x days or x hours
   before, once or repeated until the due date (every x days, every
@@ -454,6 +458,11 @@ Keep a copy of anything important.
 - **Back up / Restore settings** (Settings › Data): a password-encrypted
   file that keeps settings and accounts when reinstalling the app. Tasks
   come back through sync.
+- Larger check circle; a step can be checked by tapping anywhere on its
+  line.
+- Adding a task: the animation is faster and smoother.
+- Android: new signing key. The update installs over the current version,
+  with no uninstall and nothing lost.
 
 ## New in 0.3.9
 
