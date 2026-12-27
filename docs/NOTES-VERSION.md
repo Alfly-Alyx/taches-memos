@@ -15,6 +15,9 @@ encore en développement. Gardez une copie de ce qui est important.
   rappels se règlent mais ne sonnent pas.
 - Un appareil resté en 0.3.9 affiche « Mettez à jour » dès qu'une tâche
   reçue a un rappel : mettre à jour tous les appareils.
+- **Sauvegarder / Restaurer les réglages** (Paramètres › Données) : fichier
+  chiffré avec un mot de passe, pour garder réglages et comptes en
+  réinstallant l'application. Les tâches reviennent par la synchronisation.
 
 ## Nouveautés de la 0.3.9
 
@@ -448,6 +451,9 @@ Keep a copy of anything important.
   ring.
 - A device still on 0.3.9 shows "Update" as soon as a task it receives has
   a reminder: update every device.
+- **Back up / Restore settings** (Settings › Data): a password-encrypted
+  file that keeps settings and accounts when reinstalling the app. Tasks
+  come back through sync.
 
 ## New in 0.3.9
 

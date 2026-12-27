@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:taches_memos/l10n/tr.dart';
 
 import '../diag/usage_journal.dart';
+import '../store/play_store.dart';
 
 /// Travail long à poursuivre écran éteint (Android) : calcul de l'IA ou
 /// téléchargement du modèle.
@@ -40,9 +42,40 @@ class ForegroundWork {
   static final _running = <String>{};
   static final _stopTimers = <String, Timer>{};
 
+  /// Bouton « Arrêter » de la notification de l'IA (version Google Play) :
+  /// appelle [onStop], le service étant déjà arrêté. `null` : plus d'écoute.
+  static void listenStop(void Function()? onStop) {
+    _onStop = onStop;
+    if (!_enabled || handler != null) return;
+    _channel.setMethodCallHandler(
+      onStop == null
+          ? null
+          : (call) async {
+              if (call.method == 'arrete') stoppedByUser();
+            },
+    );
+  }
+
+  static void Function()? _onStop;
+
+  /// Le service de l'IA vient d'être arrêté par l'utilisateur : le prochain
+  /// travail devra le relancer.
+  @visibleForTesting
+  static void stoppedByUser() {
+    UsageJournal.log('service', {'action': 'arrete', 'raison': ai});
+    _stopTimers.remove(ai)?.cancel();
+    _running.remove(ai);
+    _onStop?.call();
+  }
+
+  /// Exécute [work] sans jamais lancer le service, même si [work] appelle
+  /// [run] : calcul que l'utilisateur n'a pas demandé.
+  static Future<T> withoutService<T>(Future<T> Function() work) =>
+      runZoned(work, zoneValues: {#sansService: true});
+
   /// Exécute [work] en gardant l'appli active écran éteint.
   static Future<T> run<T>(String reason, Future<T> Function() work) async {
-    if (!_enabled) return work();
+    if (!_enabled || Zone.current[#sansService] == true) return work();
     _begin(reason);
     try {
       return await work();
@@ -87,7 +120,10 @@ class ForegroundWork {
     final h = handler;
     final Future<void> f = h != null
         ? h(method, reason)
-        : _channel.invokeMethod<void>(method, {'raison': reason});
+        : _channel.invokeMethod<void>(method, {
+            'raison': reason,
+            if (playStore && reason == ai) 'arreter': tr('Arrêter'),
+          });
     // Échec (appli en arrière-plan, pas de moteur Flutter) : le travail
     // continue sans le service.
     f.catchError((Object _) {});
@@ -102,6 +138,7 @@ class ForegroundWork {
     _count.clear();
     _running.clear();
     handler = null;
+    _onStop = null;
     enabledOverride = null;
     linger = const Duration(seconds: 20);
   }

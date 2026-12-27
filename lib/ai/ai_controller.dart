@@ -14,6 +14,7 @@ import '../energy/foreground_work.dart';
 import '../energy/energy_policy.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
+import '../store/play_store.dart';
 import 'ai_engine.dart';
 import '../ui/format.dart' show toIsoDate;
 import 'assistant.dart';
@@ -169,6 +170,7 @@ class AiController extends ChangeNotifier {
     this.models,
     EnergyMonitor? energy,
     this.backgroundEnabled = true,
+    this.userStartedOnly = playStore,
     DateTime Function()? clock,
     @visibleForTesting AiEngine Function(AiConfig)? engineFactory,
   }) : energy =
@@ -178,6 +180,7 @@ class AiController extends ChangeNotifier {
     this.energy.addListener(_onEnergy);
     state.addListener(_onState);
     models?.addListener(_onModels);
+    if (userStartedOnly) ForegroundWork.listenStop(stopBackground);
   }
 
   final AppDatabase db;
@@ -187,6 +190,12 @@ class AiController extends ChangeNotifier {
   final ModelManager? models;
   final EnergyMonitor energy;
   final bool backgroundEnabled;
+
+  /// Version Google Play : appli quittée, l'IA ne travaille que pour les
+  /// tâches que l'utilisateur vient d'ajouter. Les autres (reçues par la
+  /// synchronisation, restes d'un lancement précédent, listes à proposer)
+  /// sont analysées appli ouverte, sans service au premier plan.
+  final bool userStartedOnly;
   final AiEngine Function(AiConfig) _engineFactory;
   final DateTime Function() _clock;
 
@@ -201,6 +210,16 @@ class AiController extends ChangeNotifier {
   final Set<String> _applying = {};
   final List<String> _queue = [];
   bool _draining = false;
+
+  /// Arrêté par l'utilisateur, jusqu'au prochain ajout d'une tâche, à un
+  /// changement de réglage de l'IA ou au prochain lancement.
+  bool _stopped = false;
+
+  /// Le calcul en cours n'a pas été demandé par l'utilisateur
+  /// ([userStartedOnly]) : interrompu si l'appli reste en arrière-plan.
+  bool _unasked = false;
+  bool _interrupted = false;
+  Timer? _interruptTimer;
   bool _holding = false;
   bool _stalled = false;
   int _runDone = 0;
@@ -291,6 +310,7 @@ class AiController extends ChangeNotifier {
 
   /// Enregistre de nouveaux réglages (et vérifie le moteur si [check]).
   Future<void> configure(AiConfig c, {bool check = true}) async {
+    _stopped = false;
     await _apply(c);
     if (check && _engine != null) {
       await run((_) async => _engine!.check());
@@ -396,6 +416,7 @@ class AiController extends ChangeNotifier {
               t.importance == Importance.none ||
               t.estimateMinutes == null)) {
         _queue.add(t.id);
+        if (state.addedHere.contains(t.id)) _stopped = false;
       }
     }
     if (_queue.length != before) _notify();
@@ -403,8 +424,58 @@ class AiController extends ChangeNotifier {
     _scheduleQueue();
   }
 
+  /// « Arrêter » dans la notification : le calcul en cours est interrompu,
+  /// la file attend (voir [_stopped]).
+  void stopBackground() {
+    _stopped = true;
+    _queueTimer?.cancel();
+    _syncHold();
+    unawaited(_engine?.unload());
+    _notify();
+  }
+
+  /// Prochaine tâche à analyser maintenant, `null` s'il n'y en a pas.
+  String? _next() {
+    if (_stopped || _queue.isEmpty) return null;
+    if (!userStartedOnly) return _queue.first;
+    for (final id in _queue) {
+      if (state.addedHere.contains(id)) return id;
+    }
+    return energy.state.foreground ? _queue.first : null;
+  }
+
+  /// Un travail en attente justifie le service au premier plan.
+  bool get _worthService {
+    if (_stopped) return false;
+    if (!userStartedOnly) return _queue.isNotEmpty || _listsRunning;
+    return _queue.any(state.addedHere.contains);
+  }
+
+  /// Exécute un calcul de fond. Non demandé par l'utilisateur
+  /// ([userStartedOnly]) : sans service.
+  Future<T> _background<T>(bool asked, Future<T> Function() work) async {
+    if (!userStartedOnly || asked) return work();
+    _unasked = true;
+    try {
+      return await ForegroundWork.withoutService(work);
+    } finally {
+      _unasked = false;
+      _interruptTimer?.cancel();
+    }
+  }
+
   void _onEnergy() {
     final s = energy.state;
+    _interruptTimer?.cancel();
+    if (!s.foreground && _unasked) {
+      // Délai : le volet des notifications ou un appel rapide ne font pas
+      // perdre le calcul.
+      _interruptTimer = Timer(const Duration(seconds: 10), () {
+        if (!_unasked || busy) return;
+        _interrupted = true;
+        unawaited(_engine?.unload());
+      });
+    }
     if (!s.foreground) {
       // En arrière-plan, même en charge : on libère tout de suite la mémoire
       // (Pixel 8, 11/12/2026 : modèle gardé 15 min en charge derrière
@@ -415,7 +486,7 @@ class AiController extends ChangeNotifier {
       // 10/12/2026 : 4 min de processeur perdues).
       _idle?.cancel();
       final queued =
-          (_queue.isNotEmpty || _listsRunning) &&
+          (_next() != null || _listsRunning) &&
           energy.policy.backgroundAiAllowed(s);
       if (!busy && !_draining && !queued) _engine?.unload();
     }
@@ -437,7 +508,7 @@ class AiController extends ChangeNotifier {
         backgroundEnabled &&
         config.autoSuggest &&
         _engine != null &&
-        (_queue.isNotEmpty || _listsRunning) &&
+        _worthService &&
         energy.policy.backgroundAiAllowed(energy.state);
     if (want && !_holding && energy.state.foreground) {
       _holding = true;
@@ -449,7 +520,8 @@ class AiController extends ChangeNotifier {
   }
 
   void _scheduleQueue() {
-    if (_draining || (_queue.isEmpty && !_listsDue)) return;
+    if (_draining || _stopped) return;
+    if (_queue.isEmpty ? !_listsDue || !_listsAllowed : _next() == null) return;
     if (!energy.policy.backgroundAiAllowed(energy.state)) return;
     _queueTimer?.cancel();
     // Petit délai : l'utilisateur est peut-être encore en train de saisir.
@@ -463,16 +535,15 @@ class AiController extends ChangeNotifier {
     _notify();
     var failed = false;
     try {
-      while (_queue.isNotEmpty &&
-          !busy &&
-          energy.policy.backgroundAiAllowed(energy.state)) {
-        final id = _queue.first;
+      while (!busy && energy.policy.backgroundAiAllowed(energy.state)) {
+        final id = _next();
+        if (id == null) break;
         final task = state.itemById(id);
         if (task == null ||
             !task.isTask ||
             task.done ||
             state.analyzedByAi(id)) {
-          _queue.removeAt(0);
+          _queue.remove(id);
           _runDone++;
           _notify();
           continue;
@@ -485,7 +556,10 @@ class AiController extends ChangeNotifier {
           ...energy.state.toJournal(),
         });
         try {
-          final s = await assistant.suggest(task, state.allOpenTasks, _clock());
+          final s = await _background(
+            state.addedHere.contains(id),
+            () => assistant.suggest(task, state.allOpenTasks, _clock()),
+          );
           // Titre ou note changés pendant le calcul : la réponse porte sur
           // l'ancien texte, on recommence avec le nouveau.
           if (task.title != titre || task.body != note) continue;
@@ -503,6 +577,14 @@ class AiController extends ChangeNotifier {
             ...energy.state.toJournal(),
           });
         } catch (e) {
+          // Interrompue parce que l'appli est quittée : place aux tâches
+          // demandées ; celle-ci reprendra appli ouverte.
+          if (_interrupted) {
+            _interrupted = false;
+            continue;
+          }
+          // Arrêtée par l'utilisateur : ce n'est pas une panne.
+          if (_stopped) break;
           // La tâche reste dans la file : nouvel essai au prochain créneau.
           lastError = e is AiException ? e.message : '$e';
           debugPrint('IA de fond : échec pour une tâche : $lastError');
@@ -521,14 +603,16 @@ class AiController extends ChangeNotifier {
           _queue.isEmpty &&
           !busy &&
           _listsDue &&
+          _listsAllowed &&
           energy.policy.backgroundAiAllowed(energy.state)) {
         _listsRunning = true;
         _syncHold();
         try {
-          await _computeLists(assistant);
+          await _background(false, () => _computeLists(assistant));
         } catch (e) {
           // Pas de nouvel essai en boucle : au prochain lancement.
-          _listsFailed = true;
+          if (!_interrupted && !_stopped) _listsFailed = true;
+          _interrupted = false;
           debugPrint('IA : listes non proposées : $e');
         } finally {
           _listsRunning = false;
@@ -738,6 +822,11 @@ class AiController extends ChangeNotifier {
           .whereType<String>()
           .toSet();
 
+  /// Personne n'a demandé ces listes : appli ouverte seulement dans la
+  /// version Google Play.
+  bool get _listsAllowed =>
+      !_stopped && (!userStartedOnly || energy.state.foreground);
+
   /// Le moment de chercher des listes : assez de tâches sans liste que
   /// l'IA n'a pas encore regardées, et aucune proposition en attente.
   bool get _listsDue {
@@ -897,6 +986,8 @@ class AiController extends ChangeNotifier {
     models?.removeListener(_onModels);
     _idle?.cancel();
     _queueTimer?.cancel();
+    _interruptTimer?.cancel();
+    if (userStartedOnly) ForegroundWork.listenStop(null);
     if (_holding) {
       _holding = false;
       ForegroundWork.end(ForegroundWork.ai);

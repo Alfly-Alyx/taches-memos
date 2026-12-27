@@ -9,6 +9,7 @@ import 'ai_scope.dart';
 import 'ai_settings_page.dart';
 import 'appearance.dart';
 import 'import_page.dart';
+import 'settings_backup_ui.dart';
 import 'sync_scope.dart';
 import 'sync_status.dart';
 import 'theme.dart';
@@ -75,6 +76,24 @@ class SettingsPage extends StatelessWidget {
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                     onTap: () => openImportPage(context),
+                  ),
+                  ListTile(
+                    key: const ValueKey('settings-save'),
+                    leading: _Badge(Icons.save_outlined),
+                    title: Text(tr('Sauvegarder les réglages')),
+                    subtitle: Text(
+                      tr(
+                        'Dans un fichier, avant de réinstaller l\'application',
+                      ),
+                    ),
+                    onTap: () => saveSettings(context),
+                  ),
+                  ListTile(
+                    key: const ValueKey('settings-restore'),
+                    leading: _Badge(Icons.settings_backup_restore_rounded),
+                    title: Text(tr('Restaurer les réglages')),
+                    subtitle: Text(tr('Depuis ce fichier')),
+                    onTap: () => restoreSettings(context),
                   ),
                 ],
               ),

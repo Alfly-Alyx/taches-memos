@@ -273,6 +273,15 @@ class MainActivity : FlutterActivity() {
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
     }
 
+    /** Bouton « Arrêter » de la notification de l'IA. */
+    private var surArret: (() -> Unit)? = null
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        // Une nouvelle activité a pu s'inscrire entre-temps.
+        if (TravailPremierPlan.surArret === surArret) TravailPremierPlan.surArret = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         canalPartage = MethodChannel(
@@ -339,10 +348,13 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-        MethodChannel(
+        val canalPremierPlan = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "fr.alyx.taches_memos/premier_plan",
-        ).setMethodCallHandler { call, result ->
+        )
+        surArret = { canalPremierPlan.invokeMethod("arrete", null) }
+        TravailPremierPlan.surArret = surArret
+        canalPremierPlan.setMethodCallHandler { call, result ->
             val raison = call.argument<String>("raison")
                 ?: TravailPremierPlan.RAISON_IA
             try {
@@ -351,6 +363,7 @@ class MainActivity : FlutterActivity() {
                         applicationContext,
                         TravailPremierPlan.ACTION_DEBUT,
                         raison,
+                        call.argument<String>("arreter"),
                     )
                     "fin" -> TravailPremierPlan.envoyer(
                         applicationContext,

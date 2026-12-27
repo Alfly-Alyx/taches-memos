@@ -296,6 +296,82 @@ void _holdTests() {
       expect(calls, ['debut ia', 'fin ia'], reason: 'file vide : arrêté');
     }, timeout: const Timeout(Duration(seconds: 20)));
 
+    Future<(Device, AiController, EnergyMonitor, FakeEngine)> play() async {
+      final pc = await Device.create(MemoryBackend());
+      // Reste d'un lancement précédent : personne ne le demande.
+      await pc.state.addItem(ItemKind.task, 'Ancienne tâche');
+      pc.state.addedHere.clear();
+      final engine = FakeEngine([
+        for (var i = 0; i < 3; i++)
+          {
+            'analyse': 'x',
+            'echeance': null,
+            'importance': 'normale',
+            'duree_minutes': 20,
+            'depend_de': <int>[],
+          },
+      ])..gate = Completer<void>();
+      final energy = EnergyMonitor.fixed(const EnergyState(batteryLevel: 60));
+      final ai = AiController(
+        db: pc.db,
+        state: pc.state,
+        energy: energy,
+        userStartedOnly: true,
+        engineFactory: (_) => engine,
+      );
+      addTearDown(ai.dispose);
+      await ai.init();
+      await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+      return (pc, ai, energy, engine);
+    }
+
+    const away = EnergyState(foreground: false, batteryLevel: 60);
+
+    test('version Google Play : service pour la tâche ajoutée par '
+        'l\'utilisateur, pas pour les autres', () async {
+      final (pc, _, energy, engine) = await play();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(calls, isEmpty, reason: 'ancienne tâche : pas de service');
+
+      final t = await pc.state.addItem(ItemKind.task, 'Achat croquettes');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(calls, ['debut ia']);
+      energy.debugSet(away);
+      await Future<void>.delayed(const Duration(seconds: 6));
+      engine.gate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(pc.state.itemById(t.id)!.estimateMinutes, 20);
+      expect(calls, ['debut ia', 'fin ia']);
+      expect(engine.prompts, hasLength(1), reason: 'ancienne tâche en attente');
+
+      // Appli rouverte : l'ancienne tâche est analysée, sans service.
+      energy.debugSet(const EnergyState(batteryLevel: 60));
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(engine.prompts, hasLength(2));
+      expect(calls, ['debut ia', 'fin ia']);
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
+    test('version Google Play : « Arrêter » vaut jusqu\'au prochain '
+        'ajout', () async {
+      final (pc, _, energy, engine) = await play();
+      await pc.state.addItem(ItemKind.task, 'Achat croquettes');
+      energy.debugSet(away);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(calls, ['debut ia']);
+      ForegroundWork.stoppedByUser();
+      expect(engine.unloads, greaterThan(0), reason: 'calcul interrompu');
+      energy.debugSet(const EnergyState(batteryLevel: 60));
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(engine.prompts, isEmpty, reason: 'rien ne repart seul');
+      expect(calls, ['debut ia']);
+
+      await pc.state.addItem(ItemKind.task, 'Rdv dentiste');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(calls, ['debut ia', 'debut ia'], reason: 'service relancé');
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(engine.prompts, hasLength(1));
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
     test('pas de service quand l\'IA de fond n\'est pas permise', () async {
       final pc = await Device.create(MemoryBackend());
       final ai = AiController(

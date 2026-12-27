@@ -26,6 +26,10 @@ L'IA calcule sur l'appareil.
 - *Mises à jour* : la version diffusée sur GitHub interroge GitHub, qui
   reçoit l'adresse IP. La version Google Play ne le fait pas.
 
+**Sauvegarde des réglages.** Si vous la demandez, un fichier est créé à
+l'endroit que vous choisissez. Il contient vos réglages, vos comptes de
+synchronisation et leurs mots de passe, chiffrés avec votre mot de passe.
+
 **Suppression.** Désinstaller l'application efface ses données de
 l'appareil. Les données envoyées à un stockage ou à un service s'effacent
 chez lui.
@@ -60,6 +64,10 @@ stays on the device and is never sent. The AI runs on the device.
   Wikipedia, which also receives the IP address.
 - *Updates*: the version distributed on GitHub queries GitHub, which receives
   the IP address. The Google Play version does not.
+
+**Settings backup.** If you ask for it, a file is created where you choose.
+It contains your settings, sync accounts and their passwords, encrypted with
+your own password.
 
 **Deletion.** Uninstalling the app erases its data from the device. Data sent
 to a storage or task service must be deleted there.

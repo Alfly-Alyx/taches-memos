@@ -27,10 +27,22 @@ class TravailPremierPlan : Service() {
     private var verrou: PowerManager.WakeLock? = null
     private val travaux = linkedSetOf<String>()
 
+    /** Texte du bouton « Arrêter » ; `null` : pas de bouton. */
+    private var libelleArreter: String? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_ARRETER) {
+            // Bouton « Arrêter » de la notification : le service s'arrête
+            // tout de suite, et l'appli interrompt le calcul.
+            travaux.remove(RAISON_IA)
+            surArret?.invoke()
+            if (travaux.isEmpty()) arreter() else afficher()
+            return START_NOT_STICKY
+        }
         val raison = intent?.getStringExtra(EXTRA_RAISON) ?: RAISON_IA
+        intent?.getStringExtra(EXTRA_ARRETER)?.let { libelleArreter = it }
         if (intent?.action == ACTION_FIN) {
             travaux.remove(raison)
             if (travaux.isEmpty()) {
@@ -85,6 +97,23 @@ class TravailPremierPlan : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
+        val libelle = libelleArreter
+        if (libelle != null && travaux.contains(RAISON_IA)) {
+            val arret = PendingIntent.getService(
+                this,
+                1,
+                Intent(this, TravailPremierPlan::class.java).setAction(ACTION_ARRETER),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+            @Suppress("DEPRECATION")
+            constructeur.addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    libelle,
+                    arret,
+                ).build(),
+            )
+        }
         val notification = constructeur
             .setContentTitle("Tâches et mémos")
             .setContentText(texte)
@@ -137,16 +166,27 @@ class TravailPremierPlan : Service() {
     companion object {
         const val ACTION_DEBUT = "fr.alyx.taches_memos.TRAVAIL_DEBUT"
         const val ACTION_FIN = "fr.alyx.taches_memos.TRAVAIL_FIN"
+        const val ACTION_ARRETER = "fr.alyx.taches_memos.TRAVAIL_ARRETER"
         const val EXTRA_RAISON = "raison"
+        const val EXTRA_ARRETER = "arreter"
         const val RAISON_IA = "ia"
         const val RAISON_TELECHARGEMENT = "telechargement"
         private const val CANAL = "travail"
         private const val NOTIFICATION = 7
 
-        fun envoyer(context: Context, action: String, raison: String) {
+        /** Prévient l'appli que l'utilisateur a touché « Arrêter ». */
+        var surArret: (() -> Unit)? = null
+
+        fun envoyer(
+            context: Context,
+            action: String,
+            raison: String,
+            arreter: String? = null,
+        ) {
             val intent = Intent(context, TravailPremierPlan::class.java)
                 .setAction(action)
                 .putExtra(EXTRA_RAISON, raison)
+                .putExtra(EXTRA_ARRETER, arreter)
             if (action == ACTION_DEBUT &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ) {

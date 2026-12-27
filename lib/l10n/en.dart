@@ -60,6 +60,28 @@ const Map<String, String> enStrings = {
   'Ouvrir les réglages': 'Open settings',
   'Règles de confidentialité': 'Privacy policy',
   'Wi-Fi conseillé': 'Wi-Fi recommended',
+  'Mot de passe incorrect, ou fichier abîmé.':
+      'Wrong password, or damaged file.',
+  'Ce fichier n\'est pas une sauvegarde des réglages.':
+      'This file is not a settings backup.',
+  'Sauvegarder les réglages': 'Back up settings',
+  'Restaurer les réglages': 'Restore settings',
+  'Sauvegarder': 'Back up',
+  'Restaurer': 'Restore',
+  'Dans un fichier, avant de réinstaller l\'application':
+      'To a file, before reinstalling the app',
+  'Depuis ce fichier': 'From that file',
+  'Réglages sauvegardés.': 'Settings backed up.',
+  'Réglages restaurés.': 'Settings restored.',
+  'Mot de passe choisi lors de la sauvegarde.':
+      'Password chosen when backing up.',
+  'Mot de passe du fichier': 'File password',
+  '{n} caractères au moins': 'At least {n} characters',
+  'Afficher': 'Show',
+  'Masquer': 'Hide',
+  'Cet appareil a déjà un compte de synchronisation : déconnectez-le avant de restaurer.':
+      'This device already has a sync account: disconnect it before restoring.',
+  'Le fichier contient vos réglages, vos comptes de synchronisation et leurs mots de passe. Il est chiffré avec le mot de passe que vous choisissez ici : sans lui, le fichier est inutilisable.\n\nLes tâches et mémos n\'y sont pas : ils reviennent par la synchronisation. Sans synchronisation, désinstaller l\'application les efface.': 'The file contains your settings, your sync accounts and their passwords. It is encrypted with the password you choose here: without it, the file is useless.\n\nTasks and notes are not included: they come back through sync. Without sync, uninstalling the app erases them.',
   'Retirer le rappel': 'Remove reminder',
   'Aucun rappel à venir : ces moments sont passés.':
       'No upcoming reminder: these times have passed.',

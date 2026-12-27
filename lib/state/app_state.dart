@@ -648,6 +648,10 @@ class AppState extends ChangeNotifier {
       completedTasks.where(matchesFilter).toList();
   List<Item> get shownMemos => memos.where(matchesFilter).toList();
 
+  /// Éléments créés ici par l'utilisateur (saisie, import, tâche scindée)
+  /// depuis le lancement ; pas ceux reçus par la synchronisation.
+  final addedHere = <String>{};
+
   Future<Item> addItem(
     ItemKind kind,
     String title, {
@@ -667,6 +671,7 @@ class AppState extends ChangeNotifier {
       updatedBy: deviceId,
     );
     _items[item.id] = item;
+    addedHere.add(item.id);
     await _saveItem(item, null);
     await _assignSupport(item);
     UsageJournal.log('creation', {
@@ -767,6 +772,7 @@ class AppState extends ChangeNotifier {
             ..importance = task.importance
             ..reminders = task.reminders;
       _items[item.id] = item;
+      addedHere.add(item.id);
       await _saveItem(item, null);
       await _assignSupport(item, like: task);
       created.add(item);
@@ -896,6 +902,7 @@ class AppState extends ChangeNotifier {
       updatedBy: deviceId,
     );
     _items[created.id] = created;
+    addedHere.add(created.id);
     await _saveItem(created, null);
     await _assignSupport(created);
     await link(item, created);
@@ -950,6 +957,7 @@ class AppState extends ChangeNotifier {
         updatedBy: deviceId,
       );
       _items[item.id] = item;
+      addedHere.add(item.id);
       await _saveItem(item, null);
       await _assignSupport(item);
       count++;
