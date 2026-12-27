@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Version Google Play : ajouté au manifeste principal seulement avec
-     --dart-define=PLAY_STORE=true (voir ../../build.gradle.kts). -->
+     le réglage PLAY_STORE=true (voir ../../build.gradle.kts). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Réservée aux réveils et aux agendas. À la place,
