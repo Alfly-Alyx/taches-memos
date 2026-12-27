@@ -399,6 +399,8 @@ En local, un fichier `android/key.properties` (ignoré par git) peut donner
 est signé avec la clé de débogage et ne peut pas mettre à jour une version
 signée autrement. Garder une sauvegarde de la clé : la perdre oblige à
 désinstaller l'appli pour passer à la version suivante.
+Changement de clé et version Google Play :
+[docs/GOOGLE-PLAY.md](docs/GOOGLE-PLAY.md).
 
 ## Développer
 

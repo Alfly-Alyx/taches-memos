@@ -54,3 +54,5 @@ test_shots/*.png
 android/key.properties
 *.jks
 *.keystore
+*.p12
+lignee.bin

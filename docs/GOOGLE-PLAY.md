@@ -24,23 +24,58 @@ réglage, rien ne change dans la version GitHub.
 Les différences sont dans `lib/store/play_store.dart` (et ses usages) et
 `android/app/src/play/AndroidManifest.xml`.
 
-## Signature
+## Signature : une clé commune
 
-Google Play refuse la clé de débogage. Créer une clé d'envoi (RSA, 2048 bits
-au moins), jamais dans le dépôt, et l'indiquer dans `android/key.properties`
-(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) le temps de cette
-compilation. Laisser ce fichier en place changerait aussi la signature des
-APK diffusés sur GitHub, qu'Android refuserait alors comme mise à jour.
+La version Google Play et les APK diffusés sur GitHub utilisent la même clé
+(RSA 4096), qui remplace la clé de débogage des anciens APK. Clé, mots de
+passe et lignée restent hors du dépôt, avec une copie de secours : sans la
+clé, plus aucune mise à jour des APK GitHub n'est possible.
+
+**1. Créer la clé et la lignée** (une seule fois). La lignée est la preuve,
+signée par l'ancienne clé, que la nouvelle lui succède ; garder aussi
+l'ancienne clé. Les mots de passe sont demandés à l'écran.
+
+```
+keytool -genkeypair -keystore publication.p12 -storetype PKCS12 -alias taches-memos -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=Taches et memos"
+apksigner rotate --out lignee.bin --old-signer --ks debug.keystore --ks-key-alias androiddebugkey --new-signer --ks publication.p12 --ks-key-alias taches-memos
+```
+
+**2. Version Google Play** : indiquer la clé dans `android/key.properties`
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), puis compiler le
+`.aab`.
+
+**3. APK GitHub** : le compiler, puis le signer avec les deux clés. Cette
+étape est obligatoire : signé avec la nouvelle clé seule, il serait refusé
+par-dessus un ancien APK.
+
+```
+apksigner sign --rotation-min-sdk-version 28 --lineage lignee.bin --ks debug.keystore --ks-key-alias androiddebugkey --next-signer --ks publication.p12 --ks-key-alias taches-memos --out taches-memos.apk app-release.apk
+apksigner verify --verbose --print-certs taches-memos.apk
+```
+
+Android 9 et plus passe alors à la nouvelle clé. Android 7 et 8 ne
+connaissent pas la lignée et gardent l'ancienne : la mise à jour depuis
+GitHub y fonctionne, pas le passage à la version Google Play.
+
+**4. Play Console** : à la création de l'application, fournir cette clé pour
+la signature d'application au lieu de laisser Google en créer une (outil
+PEPK de la Play Console). Google en garde une copie. À faire avant tout test
+ouvert ou mise en production : ensuite, elle ne peut plus être remplacée
+librement.
 
 ## Passer d'une version à l'autre
 
-Les deux versions ont le même identifiant (`fr.alyx.taches_memos`) mais pas
-la même signature : Android oblige à désinstaller l'une avant d'installer
-l'autre. La clé actuelle des APK GitHub est une clé de débogage, que Google
-Play n'accepte pas, et Google signe les nouvelles applis avec ses propres
-clés (dont une clé post-quantique vérifiée par Android 17).
+Les deux versions ont le même identifiant (`fr.alyx.taches_memos`). Avec la
+clé commune, l'une s'installe par-dessus l'autre, réglages et tâches
+conservés, si son numéro de build est égal ou supérieur. Depuis un ancien
+APK signé avec la clé de débogage, installer d'abord un APK GitHub signé
+avec les deux clés.
 
-Dans un sens comme dans l'autre :
+**À essayer en test interne** : sur Android 17, Google peut ajouter sa propre
+clé post-quantique ; le passage de Google Play vers GitHub n'y est pas
+garanti.
+
+En secours, si Android refuse l'installation :
 
 1. synchroniser ;
 2. Paramètres › « Sauvegarder les réglages », avec un mot de passe ; garder
@@ -50,8 +85,8 @@ Dans un sens comme dans l'autre :
    comptes et mots de passe reviennent, puis les tâches et mémos par la
    synchronisation.
 
-Le modèle d'IA (2,7 Go) est à télécharger de nouveau. Sans synchronisation,
-les tâches et mémos sont perdus à la désinstallation.
+Le modèle d'IA (2,7 Go) est alors à télécharger de nouveau. Sans
+synchronisation, les tâches et mémos sont perdus à la désinstallation.
 
 ## Déclarations dans la Play Console
 
