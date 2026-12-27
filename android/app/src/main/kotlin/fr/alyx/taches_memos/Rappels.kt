@@ -73,6 +73,12 @@ object Rappels {
         return canal.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    /** Rappels à la minute près ; sinon Android peut les retarder. */
+    fun exacts(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+                .canScheduleExactAlarms()
+
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -105,8 +111,7 @@ object Rappels {
             return
         }
         val quand = heure(rappels.first())
-        val exacte = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            alarmes.canScheduleExactAlarms()
+        val exacte = exacts(context)
         if (exacte) {
             alarmes.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quand, action)
         } else {
@@ -160,7 +165,10 @@ object Rappels {
     }
 }
 
-/** Alarme d'un rappel, redémarrage, mise à jour, changement d'heure. */
+/**
+ * Alarme d'un rappel, redémarrage, mise à jour, changement d'heure ;
+ * version Google Play : autorisation des alarmes exactes accordée.
+ */
 class RecepteurRappels : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         try {

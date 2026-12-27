@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -17,6 +18,20 @@ val cle = Properties().apply {
 fun valeurCle(nom: String, variable: String): String? =
     cle.getProperty(nom) ?: System.getenv(variable)?.takeIf { it.isNotEmpty() }
 val fichierCle = valeurCle("storeFile", "ANDROID_KEYSTORE_PATH")
+
+// Version Google Play : `flutter build appbundle --dart-define=PLAY_STORE=true`.
+// Flutter transmet ses --dart-define ici, codés en base64 : un seul réglage
+// pour le code Dart et pour le manifeste.
+val versionPlay = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.any { String(Base64.getDecoder().decode(it)) == "PLAY_STORE=true" }
+    ?: false
+if (versionPlay && fichierCle == null) {
+    logger.warn(
+        "Version Google Play signée avec la clé de débogage : bonne pour un " +
+            "essai, refusée par Google Play (voir docs/GOOGLE-PLAY.md).",
+    )
+}
 
 android {
     namespace = "fr.alyx.taches_memos"
@@ -60,6 +75,14 @@ android {
                 keyAlias = valeurCle("keyAlias", "ANDROID_KEY_ALIAS")
                 keyPassword = valeurCle("keyPassword", "ANDROID_KEY_PASSWORD")
             }
+        }
+    }
+
+    if (versionPlay) {
+        for (nom in listOf("debug", "release")) {
+            // Le manifeste de débogage ne contient qu'INTERNET, déjà présent
+            // dans le manifeste principal : il peut être remplacé.
+            sourceSets.getByName(nom).manifest.srcFile("src/play/AndroidManifest.xml")
         }
     }
 

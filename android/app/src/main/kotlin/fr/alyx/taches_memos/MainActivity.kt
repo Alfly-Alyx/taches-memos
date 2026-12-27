@@ -87,6 +87,17 @@ class MainActivity : FlutterActivity() {
         startActivity(reglages)
     }
 
+    /** Page d'Android « Alarmes et rappels » de l'appli. */
+    private fun autoriserAlarmesExactes() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        startActivity(
+            Intent(
+                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.fromParts("package", packageName, null),
+            ),
+        )
+    }
+
     /** Garde le contenu d'un partage (« Partager » ou « Ouvrir avec »). */
     private fun lirePartage(intent: Intent?): Boolean {
         if (intent == null) return false
@@ -310,6 +321,11 @@ class MainActivity : FlutterActivity() {
                         "autorise" -> result.success(Rappels.autorises(applicationContext))
                         "demander" -> {
                             autoriserRappels()
+                            result.success(null)
+                        }
+                        "exacts" -> result.success(Rappels.exacts(applicationContext))
+                        "demander_exacts" -> {
+                            autoriserAlarmesExactes()
                             result.success(null)
                         }
                         "ouverte" -> {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ai/ai_controller.dart';
 import '../ai/model_manager.dart';
+import '../store/play_store.dart';
 import 'ai_scope.dart';
 import 'theme.dart';
 
@@ -305,7 +306,9 @@ class ModelCard extends StatelessWidget {
       ),
       ModelStatus.absent => (
         tr('Modèle d\'IA non téléchargé'),
-        '${m.spec.label} · $size · ${tr('téléchargé seul en Wi-Fi')}',
+        playStore
+            ? '${m.spec.label} · $size · ${tr('Wi-Fi conseillé')}'
+            : '${m.spec.label} · $size · ${tr('téléchargé seul en Wi-Fi')}',
       ),
       ModelStatus.failed => (tr('Téléchargement impossible'), size),
       ModelStatus.unsupported => (

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:taches_memos/l10n/tr.dart';
@@ -35,7 +36,11 @@ class ReminderChannel {
   static final _opened = StreamController<String>.broadcast();
   static bool _listening = false;
 
-  static bool get supported => Platform.isAndroid;
+  /// Tests d'écrans : se comporte comme sur Android.
+  @visibleForTesting
+  static bool supportedInTests = false;
+
+  static bool get supported => Platform.isAndroid || supportedInTests;
 
   static Future<T?> _call<T>(String method, [Object? args]) async {
     if (!supported) return null;
@@ -64,6 +69,14 @@ class ReminderChannel {
   /// Demande l'autorisation, ou ouvre les réglages si Android ne la
   /// demande plus.
   static Future<void> askPermission() => _call<void>('demander');
+
+  /// Les rappels sonnent à la minute près ; sinon Android peut les
+  /// retarder (version Google Play, tant que l'utilisateur n'a pas accordé
+  /// « Alarmes et rappels »).
+  static Future<bool> exact() async => await _call<bool>('exacts') ?? true;
+
+  /// Ouvre la page d'Android « Alarmes et rappels » de l'appli.
+  static Future<void> askExact() => _call<void>('demander_exacts');
 
   /// Tâche dont la notification a lancé l'appli, ou `null`.
   static Future<String?> takeOpened() => _call<String>('ouverte');

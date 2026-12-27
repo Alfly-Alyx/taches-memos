@@ -36,6 +36,15 @@ class AppState extends ChangeNotifier {
 
   final AppDatabase _db;
   final DateTime Function() _clock;
+
+  /// Vrai la première fois seulement, sur cet appareil : aide à ne montrer
+  /// qu'une fois.
+  Future<bool> firstTime(String key) async {
+    if (await _db.getMeta(key) != null) return false;
+    await _db.setMeta(key, '1');
+    return true;
+  }
+
   final _uuid = const Uuid();
 
   late String deviceId;

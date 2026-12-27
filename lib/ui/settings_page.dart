@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:taches_memos/l10n/tr.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../ai/ai_controller.dart';
 
+import '../store/play_store.dart';
 import 'ai_scope.dart';
 import 'ai_settings_page.dart';
 import 'appearance.dart';
@@ -105,6 +107,17 @@ class SettingsPage extends StatelessWidget {
                   UpdateSettingsTile(
                     leading: _Badge(Icons.system_update_alt_rounded),
                   ),
+                  if (playStore)
+                    ListTile(
+                      key: const ValueKey('privacy-tile'),
+                      leading: _Badge(Icons.privacy_tip_outlined),
+                      title: Text(tr('Règles de confidentialité')),
+                      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                      onTap: () => launchUrl(
+                        Uri.parse(privacyUrl),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
                   ListTile(
                     leading: _Badge(Icons.info_outline),
                     title: Text(tr('Tâches et mémos')),

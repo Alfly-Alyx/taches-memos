@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/models.dart';
 import '../state/app_state.dart';
+import '../store/play_store.dart';
 import '../ai/model_manager.dart';
 import 'ai_scope.dart';
 import 'ai_settings_page.dart' show ModelCard;
@@ -878,12 +879,17 @@ class _ModelBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = AiScope.maybeOf(context)?.models;
-    if (m == null) return const SizedBox.shrink();
+    final ai = AiScope.maybeOf(context);
+    final m = ai?.models;
+    if (ai == null || m == null) return const SizedBox.shrink();
+    // Version Google Play : le téléchargement attend l'utilisateur, il faut
+    // donc le lui proposer.
+    final offer = playStore && !ai.config.userDisabled;
     return ListenableBuilder(
       listenable: m,
       builder: (context, _) =>
-          m.status == ModelStatus.ready || m.status == ModelStatus.absent
+          m.status == ModelStatus.ready ||
+              (m.status == ModelStatus.absent && !offer)
           ? const SizedBox.shrink()
           : Padding(
               padding: padding,

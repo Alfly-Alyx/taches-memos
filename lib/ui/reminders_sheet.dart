@@ -43,6 +43,35 @@ Future<void> showReminders(BuildContext context, Item item) {
   );
 }
 
+/// Aide avant la page d'Android « Alarmes et rappels ».
+Future<void> showExactAlarmHelp(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(tr('Rappels à l\'heure exacte')),
+      content: SingleChildScrollView(
+        child: Text(
+          tr(
+            'Android demande votre accord pour qu\'un rappel sonne à la minute près.\n\n1. Touchez « Ouvrir les réglages ».\n2. Activez l\'autorisation des alarmes et des rappels.\n3. Revenez dans l\'application.\n\nSans cet accord, les rappels arrivent quand même, parfois en retard, surtout quand le téléphone est en veille.',
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: Text(tr('Plus tard')),
+        ),
+        FilledButton(
+          key: const ValueKey('exact-open'),
+          onPressed: () => Navigator.pop(c, true),
+          child: Text(tr('Ouvrir les réglages')),
+        ),
+      ],
+    ),
+  );
+  if (ok == true) await ReminderChannel.askExact();
+}
+
 class RemindersEditor extends StatefulWidget {
   const RemindersEditor({super.key, required this.itemId});
 
@@ -58,6 +87,7 @@ class _RemindersEditorState extends State<RemindersEditor>
   bool _hours = false;
   bool _repeat = false;
   bool _allowed = true;
+  bool _exact = true;
 
   /// Au-delà, le rappel serait à plus d'un an de l'échéance.
   int get _max => _hours ? 999 : 365;
@@ -84,7 +114,13 @@ class _RemindersEditorState extends State<RemindersEditor>
 
   Future<void> _checkAllowed() async {
     final ok = await ReminderChannel.allowed();
-    if (mounted && ok != _allowed) setState(() => _allowed = ok);
+    final exact = await ReminderChannel.exact();
+    if (mounted && (ok != _allowed || exact != _exact)) {
+      setState(() {
+        _allowed = ok;
+        _exact = exact;
+      });
+    }
   }
 
   int? get _value {
@@ -98,7 +134,16 @@ class _RemindersEditorState extends State<RemindersEditor>
   Future<void> _add(Item item, ReminderPlan plan, ReminderRule rule) async {
     FocusScope.of(context).unfocus();
     await _change(item, plan.add(rule));
-    if (!await ReminderChannel.allowed()) await ReminderChannel.askPermission();
+    if (!await ReminderChannel.allowed()) {
+      await ReminderChannel.askPermission();
+      return;
+    }
+    // Heure exacte pas encore accordée : l'aide s'ouvre une seule fois,
+    // puis la ligne « heure approximative » suffit.
+    if (!mounted || await ReminderChannel.exact()) return;
+    if (!mounted) return;
+    if (!await AppScope.read(context).firstTime('aide_heure_exacte')) return;
+    if (mounted) await showExactAlarmHelp(context);
   }
 
   Future<void> _pickTime(Item item, ReminderPlan plan) async {
@@ -166,6 +211,18 @@ class _RemindersEditorState extends State<RemindersEditor>
             trailing: TextButton(
               onPressed: ReminderChannel.askPermission,
               child: Text(tr('Autoriser')),
+            ),
+          ),
+        if (_allowed && !_exact)
+          ListTile(
+            key: const ValueKey('reminder-inexact'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            leading: Icon(Icons.schedule_rounded, color: p.muted),
+            title: Text(tr('Rappels à une heure approximative')),
+            subtitle: Text(tr('Android peut les retarder.')),
+            trailing: TextButton(
+              onPressed: () => showExactAlarmHelp(context),
+              child: Text(tr('Régler')),
             ),
           ),
         ListTile(

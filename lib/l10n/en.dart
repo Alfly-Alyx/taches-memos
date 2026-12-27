@@ -52,6 +52,14 @@ const Map<String, String> enStrings = {
   'Choisissez d\'abord une échéance : les rappels se comptent à partir d\'elle.':
       'Choose a due date first: reminders are counted from it.',
   'Notifications bloquées par Android': 'Notifications blocked by Android',
+  'Rappels à une heure approximative': 'Reminders at an approximate time',
+  'Android peut les retarder.': 'Android may delay them.',
+  'Régler': 'Set up',
+  'Rappels à l\'heure exacte': 'Reminders at the exact time',
+  'Android demande votre accord pour qu\'un rappel sonne à la minute près.\n\n1. Touchez « Ouvrir les réglages ».\n2. Activez l\'autorisation des alarmes et des rappels.\n3. Revenez dans l\'application.\n\nSans cet accord, les rappels arrivent quand même, parfois en retard, surtout quand le téléphone est en veille.': 'Android asks for your consent before a reminder can go off at the exact minute.\n\n1. Tap “Open settings”.\n2. Turn on the alarms and reminders permission.\n3. Come back to the app.\n\nWithout it, reminders still arrive, sometimes late, especially while the phone is asleep.',
+  'Ouvrir les réglages': 'Open settings',
+  'Règles de confidentialité': 'Privacy policy',
+  'Wi-Fi conseillé': 'Wi-Fi recommended',
   'Retirer le rappel': 'Remove reminder',
   'Aucun rappel à venir : ces moments sont passés.':
       'No upcoming reminder: these times have passed.',

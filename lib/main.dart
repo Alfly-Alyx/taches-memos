@@ -18,6 +18,7 @@ import 'data/database.dart';
 import 'diag/usage_journal.dart';
 import 'energy/energy_monitor.dart';
 import 'state/app_state.dart';
+import 'store/play_store.dart';
 import 'sync/account.dart';
 import 'sync/sync_controller.dart';
 import 'ui/app.dart';
@@ -130,6 +131,7 @@ Future<void> main() async {
     models,
     isMetered: NetworkInfo.isMetered,
     enabled: () => !ai.config.userDisabled,
+    resumeOnly: playStore,
   );
   unawaited(modelAuto.check());
   AppLifecycleListener(onResume: () => unawaited(modelAuto.check()));
@@ -144,10 +146,13 @@ Future<void> main() async {
     },
   );
 
-  // Mises à jour : publications du dépôt GitHub (Windows et Android).
-  final updates = UpdateController(
-    directory: Directory(p.join(dir.path, 'mises-a-jour')),
-  )..start();
+  // Mises à jour : publications du dépôt GitHub (Windows et Android). Google
+  // Play interdit aux applis de se mettre à jour elles-mêmes.
+  final updates = playStore
+      ? null
+      : (UpdateController(
+          directory: Directory(p.join(dir.path, 'mises-a-jour')),
+        )..start());
 
   runApp(TachesMemosApp(state: state, sync: sync, ai: ai, updates: updates));
   // Temps de démarrage : du lancement à la première image affichée.

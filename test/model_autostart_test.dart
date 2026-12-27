@@ -48,4 +48,27 @@ void main() {
     ).check();
     expect(m.status, ModelStatus.absent);
   });
+
+  test('version Google Play : premier téléchargement lancé par '
+      'l\'utilisateur, puis repris seul', () async {
+    final hub = FakeHub(data);
+    await hub.start();
+    addTearDown(() => hub.server.close(force: true));
+    final m = manager(dir, hub);
+    await m.init();
+    final auto = ModelAutoStart(
+      m,
+      isMetered: () async => false,
+      enabled: () => true,
+      resumeOnly: true,
+    );
+    await auto.check();
+    expect(m.status, ModelStatus.absent);
+    expect(hub.ranges, isEmpty);
+
+    // Demandé par l'utilisateur, puis interrompu.
+    m.status = ModelStatus.paused;
+    await auto.check();
+    expect(m.status, ModelStatus.ready, reason: '${m.error}');
+  });
 }

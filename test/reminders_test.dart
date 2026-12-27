@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:taches_memos/model/models.dart';
@@ -255,5 +256,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(t.reminders!.rules, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('heure exacte non accordée : aide une seule fois, puis ligne '
+      'dans le panneau', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var exact = false;
+    var asked = 0;
+    const channel = MethodChannel('fr.alyx.taches_memos/rappels');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'autorise':
+          return true;
+        case 'exacts':
+          return exact;
+        case 'demander_exacts':
+          asked++;
+      }
+      return null;
+    });
+    ReminderChannel.supportedInTests = true;
+    addTearDown(() {
+      ReminderChannel.supportedInTests = false;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    final (state, sync) = await newApp();
+    final t = await state.addItem(ItemKind.task, 'Impôts');
+    final due = DateTime.now().add(const Duration(days: 20));
+    await state.updateItem(t, (i) => i.dueDate = toIsoDate(due));
+    await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Impôts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('detail-reminders')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reminder-inexact')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('reminder-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Rappels à l\'heure exacte'), findsOneWidget);
+    await tester.tap(find.text('Plus tard'));
+    await tester.pumpAndSettle();
+    expect(asked, 0);
+
+    // Deuxième rappel : l'aide ne s'impose plus.
+    await tester.tap(find.byKey(const ValueKey('reminder-at-due')));
+    await tester.pumpAndSettle();
+    expect(find.text('Rappels à l\'heure exacte'), findsNothing);
+    expect(t.reminders!.rules, hasLength(2));
+
+    // Par la ligne du panneau, jusqu'aux réglages d'Android.
+    await tester.tap(find.text('Régler'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('exact-open')));
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+
+    // Retour des réglages, accordé : la ligne disparaît.
+    exact = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reminder-inexact')), findsNothing);
   });
 }
