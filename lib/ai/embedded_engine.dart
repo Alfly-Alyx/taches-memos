@@ -72,6 +72,10 @@ class EmbeddedEngine implements AiEngine {
 
   _Worker? _worker;
   Future<_Worker>? _starting;
+
+  /// Isolate dont le modèle se charge, et abandon demandé entre-temps.
+  _Worker? _loading;
+  bool _abortLoad = false;
   Future<void> _queue = Future.value();
 
   /// Durée du dernier chargement du modèle.
@@ -100,7 +104,11 @@ class EmbeddedEngine implements AiEngine {
   Future<_Worker> _ensureLoaded() {
     final w = _worker;
     if (w != null) return Future.value(w);
-    return _starting ??= _start().whenComplete(() => _starting = null);
+    return _starting ??= _start().whenComplete(() {
+      _starting = null;
+      _loading = null;
+      _abortLoad = false;
+    });
   }
 
   Future<_Worker> _start() async {
@@ -119,6 +127,8 @@ class EmbeddedEngine implements AiEngine {
         );
     final sw = Stopwatch()..start();
     final w = await _Worker.spawn(libraryPath);
+    _loading = w;
+    if (_abortLoad) w.cancel();
     try {
       llamaVersion = await w.call<String>({
         'op': 'load',
@@ -128,6 +138,9 @@ class EmbeddedEngine implements AiEngine {
       });
     } catch (e) {
       w.dispose();
+      if (_abortLoad) {
+        throw AiException(tr('Calcul interrompu (modèle déchargé).'));
+      }
       throw AiException(tr('Le modèle ne se charge pas : {e}', {'e': e}), e);
     }
     lastLoadTime = sw.elapsed;
@@ -217,6 +230,8 @@ class EmbeddedEngine implements AiEngine {
   Future<void> unload() async {
     final starting = _starting;
     if (starting != null) {
+      _abortLoad = true;
+      _loading?.cancel();
       try {
         await starting;
       } catch (_) {}
@@ -233,13 +248,13 @@ class _WorkerGone implements Exception {}
 
 /// Isolate qui détient le modèle.
 class _Worker {
-  _Worker._(this._isolate, this._send, this._replies, this._cancel);
+  _Worker._(this._send, this._replies, this._cancel);
 
-  final Isolate _isolate;
   final SendPort _send;
   final ReceivePort _replies;
 
-  /// Entier natif partagé avec l'isolate : 1 = arrêter la génération.
+  /// Entier natif partagé avec l'isolate : 1 = arrêter le chargement ou la
+  /// génération. Jamais remis à zéro : l'isolate ne sert plus ensuite.
   final Pointer<Int32> _cancel;
   final _pending = <int, Completer<Object?>>{};
   int _next = 0;
@@ -264,7 +279,7 @@ class _Worker {
     ], debugName: tr('IA intégrée'));
     isolate.addOnExitListener(replies.sendPort, response: 'exit');
     final send = await first.future;
-    worker = _Worker._(isolate, send, replies, cancel);
+    worker = _Worker._(send, replies, cancel);
     return worker;
   }
 
@@ -292,10 +307,12 @@ class _Worker {
     return c.future.then((v) => v as T);
   }
 
+  void cancel() => _cancel.value = 1;
+
   /// Arrête la génération en cours, libère le modèle puis l'isolate.
   Future<void> shutdown() async {
     if (_closed) return;
-    _cancel.value = 1;
+    cancel();
     try {
       await call<Object?>({'op': 'unload'})
           .timeout(const Duration(seconds: 30));
@@ -303,10 +320,11 @@ class _Worker {
     dispose();
   }
 
+  /// L'isolate libère le modèle puis se termine seul, dès qu'il a la main :
+  /// le tuer avant laisserait le modèle en mémoire (environ 3 Go).
   void dispose() {
     if (_closed) return;
     _send.send(null);
-    _isolate.kill(priority: Isolate.beforeNextEvent);
     _closeAll();
   }
 
@@ -348,12 +366,10 @@ class _Worker {
               r['model'] as String,
               contextSize: r['ctx'] as int,
               threads: r['threads'] as int,
+              cancelFlag: cancel,
             );
             out.send([id, true, lib!.version]);
           case 'generate':
-            // L'ordre d'arrêt n'est jamais remis à zéro : il ne vient que de
-            // [shutdown], et peut précéder cette demande (« Arrêter » touché
-            // pendant le chargement du modèle).
             final text = lib!.generate(
               handle!,
               system: r['system'] as String,

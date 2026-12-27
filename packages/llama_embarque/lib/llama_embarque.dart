@@ -17,6 +17,7 @@ typedef _ChargerC = Pointer<_Moteur> Function(
   Pointer<Utf8>,
   Int32,
   Int32,
+  Pointer<Int32>,
   Pointer<Utf8>,
   Int32,
 );
@@ -24,6 +25,7 @@ typedef _ChargerD = Pointer<_Moteur> Function(
   Pointer<Utf8>,
   int,
   int,
+  Pointer<Int32>,
   Pointer<Utf8>,
   int,
 );
@@ -163,13 +165,20 @@ class LlamaEmbarque {
 
   /// Charge un modèle .gguf. Renvoie une adresse opaque, à passer aux
   /// autres méthodes (elle peut circuler entre isolates sous forme d'entier).
-  int load(String modelPath, {int contextSize = 4096, int threads = 0}) {
+  /// [cancelFlag] : comme pour [generate], abandonne le chargement.
+  int load(
+    String modelPath, {
+    int contextSize = 4096,
+    int threads = 0,
+    int cancelFlag = 0,
+  }) {
     return using((arena) {
       final err = arena<Uint8>(_errLen).cast<Utf8>();
       final p = _charger(
         modelPath.toNativeUtf8(allocator: arena),
         contextSize,
         threads,
+        Pointer<Int32>.fromAddress(cancelFlag),
         err,
         _errLen,
       );

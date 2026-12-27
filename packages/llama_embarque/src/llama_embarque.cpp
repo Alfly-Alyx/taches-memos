@@ -260,6 +260,32 @@ struct le_moteur {
 };
 
 namespace {
+const char* const kChargementAnnule = "Chargement annulé.";
+const char* const kGenerationAnnulee = "Génération annulée.";
+
+bool annulation(const volatile int32_t* annuler) {
+  return annuler != nullptr && *annuler != 0;
+}
+// Demandé par llama.cpp entre deux opérations d'un même lot : un lot de 512
+// jetons dure jusqu'à 45 s sur un téléphone (Pixel 8, 27/12/2026).
+bool arreter_calcul(void* annuler) {
+  return annulation(static_cast<const volatile int32_t*>(annuler));
+}
+bool poursuivre_chargement(float, void* annuler) {
+  return !annulation(static_cast<const volatile int32_t*>(annuler));
+}
+// Pose l'arrêt pour la durée d'un calcul.
+struct arret_du_calcul {
+  llama_context* contexte;
+  arret_du_calcul(llama_context* c, volatile int32_t* annuler) : contexte(c) {
+    if (annuler != nullptr) {
+      llama_set_abort_callback(c, arreter_calcul,
+                               const_cast<int32_t*>(annuler));
+    }
+  }
+  ~arret_du_calcul() { llama_set_abort_callback(contexte, nullptr, nullptr); }
+};
+
 // En dessous, recopier l'état ne fait pas gagner de temps.
 constexpr size_t kPrefixeMin = 256;
 
@@ -311,7 +337,8 @@ extern "C" {
 const char* le_version(void) { return LE_LLAMA_CPP_VERSION; }
 
 le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
-                      int32_t fils, char* erreur, int32_t taille_erreur) {
+                      int32_t fils, volatile int32_t* annuler, char* erreur,
+                      int32_t taille_erreur) {
   if (!processeur_compatible()) {
     ecrire_erreur(erreur, taille_erreur,
                   "Ce processeur n'a pas les instructions de calcul "
@@ -327,7 +354,16 @@ le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
 
   llama_model_params pm = llama_model_default_params();
   pm.n_gpu_layers = 0;  // processeur seul
+  if (annuler != nullptr) {
+    pm.progress_callback = poursuivre_chargement;
+    pm.progress_callback_user_data = const_cast<int32_t*>(annuler);
+  }
   llama_model* modele = llama_model_load_from_file(chemin_modele, pm);
+  if (annulation(annuler)) {
+    if (modele != nullptr) llama_model_free(modele);
+    ecrire_erreur(erreur, taille_erreur, kChargementAnnule);
+    return nullptr;
+  }
   if (modele == nullptr) {
     ecrire_erreur(erreur, taille_erreur,
                   "Impossible de charger le modèle (fichier absent, incomplet "
@@ -395,6 +431,7 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     return nullptr;
   }
   std::lock_guard<std::mutex> verrou(m->occupe);
+  const arret_du_calcul arret(m->contexte, annuler);
   journal_vider();
 
   // 1. Mise en forme de l'échange avec le modèle de conversation du modèle.
@@ -694,9 +731,9 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   bool ok = true;
   std::string motif;
   for (int32_t debut = repris; debut < n_invite;) {
-    if (annuler != nullptr && *annuler != 0) {
+    if (annulation(annuler)) {
       ok = false;
-      motif = "Génération annulée.";
+      motif = kGenerationAnnulee;
       break;
     }
     int32_t nb = std::min(m->taille_lot, n_invite - debut);
@@ -706,7 +743,9 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     const int32_t r = traiter(jetons.data() + debut, nb);
     if (r != 0) {
       ok = false;
-      motif = "Échec du calcul (code " + std::to_string(r) + ").";
+      motif = annulation(annuler)
+                  ? kGenerationAnnulee
+                  : "Échec du calcul (code " + std::to_string(r) + ").";
       break;
     }
     debut += nb;
@@ -740,9 +779,9 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
   const auto t1 = horloge::now();
   horloge::duration duree_tirage{0}, duree_calcul{0};
   for (int32_t i = 0; ok && i < max_jetons; ++i) {
-    if (annuler != nullptr && *annuler != 0) {
+    if (annulation(annuler)) {
       ok = false;
-      motif = "Génération annulée.";
+      motif = kGenerationAnnulee;
       break;
     }
     const auto ta = horloge::now();
@@ -759,7 +798,9 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     duree_calcul += horloge::now() - tb;
     if (r != 0) {
       ok = false;
-      motif = "Échec du calcul (code " + std::to_string(r) + ").";
+      motif = annulation(annuler)
+                  ? kGenerationAnnulee
+                  : "Échec du calcul (code " + std::to_string(r) + ").";
     }
   }
   llama_sampler_free(ech);

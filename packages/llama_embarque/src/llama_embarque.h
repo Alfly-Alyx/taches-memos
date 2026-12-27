@@ -23,14 +23,17 @@ LE_API const char* le_version(void);
 
 // Charge un modèle. Renvoie NULL en cas d'échec, avec le motif dans
 // [erreur] (texte UTF-8 terminé par zéro, tronqué à [taille_erreur]).
+// [annuler] : si non NULL et qu'il passe à une valeur non nulle, le
+// chargement est abandonné.
 LE_API le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
-                             int32_t fils, char* erreur, int32_t taille_erreur);
+                             int32_t fils, volatile int32_t* annuler,
+                             char* erreur, int32_t taille_erreur);
 
 // Génère la réponse de l'assistant à un échange système + utilisateur, mis
 // en forme avec le modèle de conversation du fichier .gguf. [grammaire] :
 // grammaire GBNF qui contraint la sortie (NULL ou vide : texte libre).
 // [annuler] : si non NULL et qu'il passe à une valeur non nulle, la
-// génération s'arrête au jeton suivant. Renvoie un texte à libérer avec
+// génération s'arrête, même au milieu d'un lot. Renvoie un texte à libérer avec
 // le_liberer_texte, ou NULL en cas d'échec (motif dans [erreur]).
 LE_API char* le_generer(le_moteur* moteur, const char* systeme,
                         const char* utilisateur, const char* grammaire,
