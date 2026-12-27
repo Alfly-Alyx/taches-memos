@@ -13,6 +13,7 @@ import 'ai/ai_controller.dart';
 import 'ai/model_autostart.dart';
 import 'ai/model_manager.dart';
 import 'net/network_info.dart';
+import 'reminders/reminder_scheduler.dart';
 import 'data/database.dart';
 import 'diag/usage_journal.dart';
 import 'energy/energy_monitor.dart';
@@ -107,6 +108,11 @@ Future<void> main() async {
       ...FrameStats.take(),
     }),
   );
+  // Rappels d'échéance : Android les fait sonner, appli fermée comprise.
+  if (ReminderChannel.supported) {
+    final reminders = ReminderScheduler(state)..start();
+    AppLifecycleListener(onResume: () => unawaited(reminders.refresh()));
+  }
   final sync = SyncController(
     db: db,
     state: state,

@@ -722,6 +722,7 @@ class AppState extends ChangeNotifier {
     'type': i.kind.name,
     'note_car': i.body.length,
     'etapes': i.steps.length,
+    'rappels': i.reminders?.rules.length ?? 0,
   };
 
   Future<void> toggleDone(Item item) => updateItem(item, (i) {
@@ -733,7 +734,7 @@ class AppState extends ChangeNotifier {
   Future<DeletedBatch> deleteItem(Item item) => deleteItems([item]);
 
   /// Scinde [task] en tâches séparées ([titles]) : même liste, même
-  /// échéance et importance, liens repris ; l'original est supprimé (le
+  /// échéance, importance et rappels, liens repris ; l'original est supprimé (le
   /// résultat permet d'annuler). Les nouvelles tâches sont ensuite
   /// analysées par l'IA comme toute nouvelle tâche.
   Future<(List<Item>, DeletedBatch)> splitIntoTasks(
@@ -754,7 +755,8 @@ class AppState extends ChangeNotifier {
               updatedBy: deviceId,
             )
             ..dueDate = task.dueDate
-            ..importance = task.importance;
+            ..importance = task.importance
+            ..reminders = task.reminders;
       _items[item.id] = item;
       await _saveItem(item, null);
       await _assignSupport(item, like: task);

@@ -17,7 +17,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const schemaVersion = 7;
+  static const schemaVersion = 8;
 
   /// Tables synchronisées, dans l'ordre d'application.
   static const syncedTables = [
@@ -83,7 +83,8 @@ class AppDatabase {
         deleted INTEGER NOT NULL DEFAULT 0,
         dirty INTEGER NOT NULL DEFAULT 1,
         steps TEXT,
-        field_times TEXT
+        field_times TEXT,
+        reminders TEXT
       )''');
     batch.execute('''
       CREATE TABLE links (
@@ -199,6 +200,14 @@ class AppDatabase {
       await _createSupports(db);
       await db.delete('meta', where: "key LIKE 'sync\\_seen:%' ESCAPE '\\'");
     }
+    // Version 8 : rappels d'échéance (JSON). La colonne existe déjà après
+    // un retour à une version plus ancienne puis une nouvelle mise à jour.
+    if (from < 8) {
+      final columns = await db.rawQuery('PRAGMA table_info(items)');
+      if (!columns.any((c) => c['name'] == 'reminders')) {
+        await db.execute('ALTER TABLE items ADD COLUMN reminders TEXT');
+      }
+    }
   }
 
   /// Identifiant de cet appareil, créé au premier lancement.
@@ -244,6 +253,7 @@ class AppDatabase {
     'position': ['position'],
     'deleted': ['deleted'],
     'steps': ['steps'],
+    'reminders': ['reminders'],
   };
 
   static Map<String, int> _fieldTimes(Object? raw) {
@@ -373,12 +383,21 @@ class AppDatabase {
     return n;
   }
 
+  /// Ligne telle qu'elle est envoyée. Une tâche qui n'a jamais eu de rappel
+  /// part sans la colonne `reminders` : un appareil resté dans une version
+  /// sans rappels (0.3.9 et avant) continue de la recevoir.
+  static Map<String, Object?> _outgoing(Map<String, Object?> row) {
+    final r = Map.of(row)..remove('dirty');
+    if (r['reminders'] == null) r.remove('reminders');
+    return r;
+  }
+
   /// Enregistrements modifiés localement et pas encore envoyés, par table.
   Future<Map<String, List<Map<String, Object?>>>> dirtyRecords() async {
     final result = <String, List<Map<String, Object?>>>{};
     for (final t in syncedTables) {
       final rows = await _db.query(t, where: 'dirty = 1');
-      result[t] = [for (final r in rows) Map.of(r)..remove('dirty')];
+      result[t] = [for (final r in rows) _outgoing(r)];
     }
     return result;
   }
@@ -466,6 +485,12 @@ class AppDatabase {
     final times = <String, int>{};
     var changed = false;
     itemFields.forEach((f, cols) {
+      // Champ absent : l'autre appareil ne le connaît pas ou ne l'a jamais
+      // réglé ; la valeur locale est gardée.
+      if (!cols.every(remote.containsKey)) {
+        if (lt[f] case final t?) times[f] = t;
+        return;
+      }
       final tl = lt[f] ?? 0;
       final tr = rt[f] ?? 0;
       if (tr > tl || (tr == tl && remoteNewer)) {
@@ -613,8 +638,7 @@ class AppDatabase {
       final sent = await sentSignatures(support, t);
       result[t] = [
         for (final r in await _db.query(t))
-          if (sent[r['id']] != _signature(r) && include(t, r))
-            Map.of(r)..remove('dirty'),
+          if (sent[r['id']] != _signature(r) && include(t, r)) _outgoing(r),
       ];
     }
     return result;

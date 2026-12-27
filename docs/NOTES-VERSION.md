@@ -5,6 +5,17 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Nouveautés de la prochaine version
+
+- **Rappels d'échéance** (fiche d'une tâche › « + Rappel ») : x jours ou
+  x heures avant, une fois ou répétés jusqu'à l'échéance (tous les x jours,
+  toutes les x heures), et à l'échéance. L'heure de l'échéance se règle
+  (9 h par défaut). Les répétitions en heures se taisent de 22 h à 7 h.
+  Notifications sur Android, appli fermée comprise ; sur Windows, les
+  rappels se règlent mais ne sonnent pas.
+- Un appareil resté en 0.3.9 affiche « Mettez à jour » dès qu'une tâche
+  reçue a un rappel : mettre à jour tous les appareils.
+
 ## Nouveautés de la 0.3.9
 
 - **Plusieurs supports** (Compte et synchronisation › « Ajouter un
@@ -426,6 +437,17 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## New in the next version
+
+- **Due date reminders** (task page › "+ Reminder"): x days or x hours
+  before, once or repeated until the due date (every x days, every
+  x hours), and when due. The due time can be set (9:00 by default).
+  Hourly repeats stay silent from 10 pm to 7 am. Notifications on Android,
+  even with the app closed; on Windows, reminders can be set but do not
+  ring.
+- A device still on 0.3.9 shows "Update" as soon as a task it receives has
+  a reminder: update every device.
 
 ## New in 0.3.9
 

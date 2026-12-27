@@ -11,6 +11,10 @@ import 'dart:convert';
 
 import 'package:taches_memos/l10n/tr.dart';
 
+import 'reminders.dart';
+
+export 'reminders.dart';
+
 enum ItemKind {
   task,
   memo;
@@ -121,6 +125,7 @@ class Item {
     this.completedAt,
     this.deleted = false,
     List<TaskStep>? steps,
+    this.reminders,
   }) : steps = steps ?? [];
 
   final String id;
@@ -145,6 +150,9 @@ class Item {
   /// version la plus récente de la tâche l'emporte, étapes comprises).
   List<TaskStep> steps;
 
+  /// Rappels, comptés à partir de l'échéance ; `null` : jamais réglés.
+  ReminderPlan? reminders;
+
   int get stepsDone => steps.where((s) => s.done).length;
 
   bool get isTask => kind == ItemKind.task;
@@ -166,6 +174,7 @@ class Item {
     completedAt = o.completedAt;
     deleted = o.deleted;
     steps = [for (final s in o.steps) s.copy()];
+    reminders = o.reminders;
   }
 
   Map<String, Object?> toMap() => {
@@ -187,6 +196,7 @@ class Item {
     'steps': steps.isEmpty
         ? null
         : jsonEncode([for (final s in steps) s.toJson()]),
+    'reminders': reminders?.encode(),
   };
 
   static List<TaskStep> _parseSteps(Object? raw) {
@@ -218,6 +228,7 @@ class Item {
     completedAt: m['completed_at'] as int?,
     deleted: (m['deleted'] as int) == 1,
     steps: _parseSteps(m['steps']),
+    reminders: ReminderPlan.decode(m['reminders']),
   );
 }
 

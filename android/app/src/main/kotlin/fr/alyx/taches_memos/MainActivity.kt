@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import java.io.File
 import android.os.Build
@@ -23,7 +24,10 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         demanderNotifications()
-        if (savedInstanceState == null) lirePartage(intent)
+        if (savedInstanceState == null) {
+            lirePartage(intent)
+            lireRappel(intent)
+        }
     }
 
     // ------------------------------------------------- Partage vers l'appli
@@ -36,7 +40,51 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (lireRappel(intent)) canalRappels?.invokeMethod("nouvelle", null)
         if (lirePartage(intent)) canalPartage?.invokeMethod("nouveau", null)
+    }
+
+    // ------------------------------------------------------------- Rappels
+
+    /** Tâche d'une notification touchée, pas encore ouverte par Flutter. */
+    private var tacheAOuvrir: String? = null
+    private var canalRappels: MethodChannel? = null
+
+    private fun lireRappel(intent: Intent?): Boolean {
+        val id = intent?.getStringExtra(Rappels.EXTRA_TACHE) ?: return false
+        // Relancée depuis les applis récentes : notification déjà ouverte.
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            return false
+        }
+        intent.removeExtra(Rappels.EXTRA_TACHE)
+        tacheAOuvrir = id
+        return true
+    }
+
+    /**
+     * Autorisation des notifications : question d'Android si elle peut
+     * encore être posée, sinon réglages de l'appli.
+     */
+    private fun autoriserRappels() {
+        val refusee = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (refusee &&
+            shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            return
+        }
+        val reglages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null),
+            )
+        }
+        startActivity(reglages)
     }
 
     /** Garde le contenu d'un partage (« Partager » ou « Ouvrir avec »). */
@@ -241,6 +289,38 @@ class MainActivity : FlutterActivity() {
                         result.success(mapOf("texte" to texte, "fichiers" to chemins))
                     }
                 }.start()
+            }
+        }
+        canalRappels = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "fr.alyx.taches_memos/rappels",
+        ).apply {
+            setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "programmer" -> {
+                            Rappels.programmer(
+                                applicationContext,
+                                call.argument<String>("liste") ?: "[]",
+                                call.argument<List<String>>("actives") ?: emptyList(),
+                                call.argument<String>("canal") ?: "Rappels",
+                            )
+                            result.success(null)
+                        }
+                        "autorise" -> result.success(Rappels.autorises(applicationContext))
+                        "demander" -> {
+                            autoriserRappels()
+                            result.success(null)
+                        }
+                        "ouverte" -> {
+                            result.success(tacheAOuvrir)
+                            tacheAOuvrir = null
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("rappels", e.toString(), null)
+                }
             }
         }
         MethodChannel(

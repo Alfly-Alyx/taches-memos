@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../import/shared_import.dart';
 import '../model/models.dart';
+import '../reminders/reminder_scheduler.dart';
 import 'app_scope.dart';
 import 'item_column.dart';
 import 'import_page.dart';
@@ -29,6 +30,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   StreamSubscription<SharedContent>? _shares;
+  StreamSubscription<String>? _reminders;
 
   @override
   void initState() {
@@ -37,7 +39,11 @@ class _HomePageState extends State<HomePage> {
     // Ici et non dans une des deux mises en page : sur téléphone, c'est
     // MobileLayout qui est affichée (le partage n'était jamais lu).
     _shares = SharedImport.incoming.listen(_openShared);
+    // Android : notification de rappel touchée → la tâche s'ouvre.
+    _reminders = ReminderChannel.opened.listen(_openReminded);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final id = await ReminderChannel.takeOpened();
+      if (id != null) _openReminded(id);
       final c = await SharedImport.take();
       if (c != null) _openShared(c);
     });
@@ -48,9 +54,16 @@ class _HomePageState extends State<HomePage> {
     openImportPage(context, shared: c);
   }
 
+  void _openReminded(String id) {
+    if (!mounted) return;
+    final item = AppScope.read(context).itemById(id);
+    if (item != null) openItem(context, item);
+  }
+
   @override
   void dispose() {
     _shares?.cancel();
+    _reminders?.cancel();
     super.dispose();
   }
 

@@ -126,6 +126,9 @@ vieux journaux.
    version la plus récente. Les suppressions sont des modifications comme
    les autres. Un fichier de journal illisible est signalé, noté
    (`sync_failed:<appareil>`) et réessayé, sans bloquer les autres.
+   La colonne `reminders` (rappels d'échéance, schéma 8) n'est envoyée que
+   pour une tâche qui a eu un rappel, pour ne pas bloquer un appareil resté
+   en 0.3.9.
 4. Tous les fichiers sont **chiffrés sur l'appareil** (AES-256-GCM, clé
    aléatoire de l'espace). Cette clé est verrouillée dans `espace.json` par
    une clé dérivée de l'accès au serveur (Argon2id : 19 Mio, 2 passes) ;

@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 import 'package:taches_memos/l10n/tr.dart';
 
+import '../model/reminders.dart';
+
 /// Échéance en texte court : « Aujourd'hui », « Demain », « En retard · … ».
 String formatDue(String isoDate, DateTime today) {
   final due = DateTime.parse(isoDate);
@@ -31,3 +33,22 @@ String toIsoDate(DateTime d) =>
 
 /// Durées proposées dans le détail d'une tâche, en minutes.
 const durationChoices = [5, 15, 30, 45, 60, 90, 120, 180, 240, 480];
+
+/// Heure d'horloge (« 09:00 ») depuis les minutes écoulées depuis minuit.
+String formatMinuteOfDay(int minutes) =>
+    DateFormat.Hm(AppLanguage.intlLocale)
+        .format(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));
+
+/// Règle de rappel en toutes lettres : « Tous les 2 jours avant ».
+String formatReminder(ReminderRule r) {
+  final n = r.count;
+  if (n == 0) return tr('À l\'échéance');
+  if (r.repeat) {
+    return r.hours
+        ? plural(n, 'Toutes les heures avant', 'Toutes les {n} heures avant')
+        : plural(n, 'Tous les jours avant', 'Tous les {n} jours avant');
+  }
+  return r.hours
+      ? plural(n, '{n} heure avant', '{n} heures avant')
+      : plural(n, '{n} jour avant', '{n} jours avant');
+}

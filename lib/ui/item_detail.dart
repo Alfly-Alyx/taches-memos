@@ -17,6 +17,7 @@ import 'item_actions.dart';
 import 'item_tile.dart';
 import 'link_picker.dart';
 import 'multi_select.dart' show isDesktop;
+import 'reminders_sheet.dart';
 import 'theme.dart';
 
 /// Ouvre le détail d'un élément : page entière sur téléphone, fenêtre sur PC.
@@ -274,6 +275,7 @@ class _ItemDetailState extends State<ItemDetail> {
           children: [
             if (isTask) ...[
               _DuePill(item: item),
+              _ReminderPill(item: item),
               _ImportancePill(item: item),
               _DurationPill(item: item),
             ],
@@ -631,6 +633,35 @@ class _DuePill extends StatelessWidget {
         text: due == null ? tr('Échéance') : formatDue(due, now),
         empty: due == null,
         danger: overdue,
+      ),
+    );
+  }
+}
+
+class _ReminderPill extends StatelessWidget {
+  const _ReminderPill({required this.item});
+
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = item.reminders?.rules ?? const [];
+    return Tooltip(
+      message: tr('Rappels'),
+      child: InkWell(
+        key: const ValueKey('detail-reminders'),
+        customBorder: const StadiumBorder(),
+        onTap: () => showReminders(context, item),
+        child: _DetailPill(
+          icon: Icons.notifications_outlined,
+          text: switch (rules.length) {
+            0 => tr('Rappel'),
+            1 => formatReminder(rules.single),
+            final n => tr('{n} rappels', {'n': n}),
+          },
+          // Sans échéance, les rappels réglés sont en attente.
+          empty: rules.isEmpty || item.dueDate == null,
+        ),
       ),
     );
   }

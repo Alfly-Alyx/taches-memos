@@ -468,6 +468,17 @@ class _ItemTileState extends State<ItemTile>
             alert: overdue,
           ),
         );
+        final rules = item.reminders?.rules ?? const [];
+        if (!item.done && rules.isNotEmpty) {
+          parts.add(
+            _MetaData(
+              Icons.notifications_outlined,
+              rules.length == 1
+                  ? formatReminder(rules.single)
+                  : tr('{n} rappels', {'n': rules.length}),
+            ),
+          );
+        }
       }
       if (item.steps.isNotEmpty) {
         parts.add(
