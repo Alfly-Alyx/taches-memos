@@ -722,4 +722,35 @@ void main() {
     skip: lib == null || model == null ? 'moteur intégré non configuré' : null,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  // « Arrêter » touché juste après l'ajout d'une tâche : le calcul qui
+  // suivait le chargement allait jusqu'au bout (essai du 27/12/2026).
+  test(
+    'IA intégrée : arrêt demandé pendant le chargement du modèle',
+    () async {
+      final engine = EmbeddedEngine(
+        modelPath: model!,
+        threads: 2,
+        contextSize: 2048,
+        libraryPath: lib,
+      );
+      addTearDown(engine.unload);
+      final calcul = expectLater(
+        engine.complete(system: 'Consigne', user: 'Texte', maxTokens: 400),
+        throwsA(isA<AiException>()),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.isLoaded, isFalse);
+      await engine.unload();
+      await calcul;
+      expect(engine.isLoaded, isFalse);
+      // Une demande suivante repart normalement.
+      expect(
+        await engine.complete(system: 'Consigne', user: 'Texte', maxTokens: 8),
+        isA<String>(),
+      );
+    },
+    skip: lib == null || model == null ? 'moteur intégré non configuré' : null,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }

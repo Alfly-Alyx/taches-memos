@@ -351,7 +351,9 @@ class _Worker {
             );
             out.send([id, true, lib!.version]);
           case 'generate':
-            Pointer<Int32>.fromAddress(cancel).value = 0;
+            // L'ordre d'arrêt n'est jamais remis à zéro : il ne vient que de
+            // [shutdown], et peut précéder cette demande (« Arrêter » touché
+            // pendant le chargement du modèle).
             final text = lib!.generate(
               handle!,
               system: r['system'] as String,
