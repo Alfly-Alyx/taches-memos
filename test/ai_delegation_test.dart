@@ -372,6 +372,51 @@ void _holdTests() {
       expect(engine.prompts, hasLength(1));
     }, timeout: const Timeout(Duration(seconds: 30)));
 
+    test('tâche ajoutée pendant la recherche de listes : analysée juste '
+        'après, sans attendre', () async {
+      final pc = await Device.create(MemoryBackend());
+      for (final n in ['pain', 'lait', 'piles']) {
+        final t = await pc.state.addItem(
+          ItemKind.task,
+          n,
+          dueDate: '2026-12-30',
+        );
+        await pc.state.updateItem(t, (i) {
+          i.importance = Importance.normal;
+          i.estimateMinutes = 10;
+        });
+      }
+      final recherche = Completer<void>();
+      final engine = FakeEngine([
+        {'listes': <Object>[]},
+        {
+          'analyse': 'x',
+          'echeance': null,
+          'importance': 'normale',
+          'duree_minutes': 20,
+          'depend_de': <int>[],
+        },
+      ])..gate = recherche;
+      final ai = AiController(
+        db: pc.db,
+        state: pc.state,
+        energy: EnergyMonitor.fixed(const EnergyState(batteryLevel: 60)),
+        userStartedOnly: true,
+        engineFactory: (_) => engine,
+      );
+      addTearDown(ai.dispose);
+      await ai.init();
+      await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(engine.prompts, hasLength(1), reason: 'recherche en cours');
+      final t = await pc.state.addItem(ItemKind.task, 'Achat croquettes');
+      await Future<void>.delayed(const Duration(seconds: 1));
+      engine.gate = null;
+      recherche.complete();
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(pc.state.itemById(t.id)!.estimateMinutes, 20);
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
     test('pas de service quand l\'IA de fond n\'est pas permise', () async {
       final pc = await Device.create(MemoryBackend());
       final ai = AiController(
