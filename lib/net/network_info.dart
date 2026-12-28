@@ -8,9 +8,9 @@ class NetworkInfo {
   static const _channel = MethodChannel('fr.alyx.taches_memos/reseau');
 
   /// Vrai si la connexion active est facturée au volume (données mobiles,
-  /// partage de connexion) ou absente. Sur PC : toujours faux.
+  /// partage de connexion) ou absente. Sur ordinateur : toujours faux.
   static Future<bool> isMetered() async {
-    if (!Platform.isAndroid) return false;
+    if (!Platform.isAndroid && !Platform.isIOS) return false;
     try {
       return await _channel.invokeMethod<bool>('limitee') ?? true;
     } catch (_) {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taches_memos/ai/ai_controller.dart';
+import 'package:taches_memos/ai/ai_engine.dart';
 import 'package:taches_memos/ai/assistant.dart';
 import 'package:taches_memos/energy/energy_monitor.dart';
 import 'package:taches_memos/energy/energy_policy.dart';
@@ -163,6 +164,49 @@ void main() {
     expect(pc.state.itemById(t.id)!.estimateMinutes, 20);
     expect(pc.state.analyzedByAi(t.id), isTrue);
   }, timeout: const Timeout(Duration(seconds: 20)));
+
+  test(
+    'iPhone : appli quittée, le calcul s\'arrête et reprend au retour',
+    () async {
+      final pc = await Device.create(MemoryBackend());
+      final t = await pc.state.addItem(ItemKind.task, 'Appeler le garage');
+      final reponse = {
+        'echeance': null,
+        'importance': 'haute',
+        'duree_minutes': 10,
+        'depend_de': <int>[],
+        'analyse': 'x',
+      };
+      final engine = _StoppableEngine([reponse]);
+      final energy = EnergyMonitor.fixed(const EnergyState(charging: true));
+      final ai = AiController(
+        db: pc.db,
+        state: pc.state,
+        energy: energy,
+        foregroundOnly: true,
+        engineFactory: (_) => engine,
+      );
+      addTearDown(ai.dispose);
+      await ai.init();
+      await ai.configure(const AiConfig(mode: AiMode.embedded), check: false);
+      await Future<void>.delayed(const Duration(milliseconds: 5500));
+      expect(engine.calls, 1);
+
+      energy.debugSet(const EnergyState(foreground: false, charging: true));
+      ai.suspend();
+      await Future<void>.delayed(const Duration(milliseconds: 5500));
+      expect(engine.calls, 1, reason: 'rien en arrière-plan');
+      expect(pc.state.analyzedByAi(t.id), isFalse);
+      expect(ai.lastError, isNull, reason: 'ce n\'est pas une panne');
+
+      engine.blocked = false;
+      energy.debugSet(const EnergyState(charging: true));
+      await Future<void>.delayed(const Duration(milliseconds: 5500));
+      expect(engine.calls, 2);
+      expect(pc.state.itemById(t.id)!.importance, Importance.high);
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   test('quitter l\'appli pendant une suggestion de fond : le calcul se '
       'termine, puis le modèle est déchargé', () async {
@@ -388,4 +432,38 @@ void _holdTests() {
       expect(calls, isEmpty);
     });
   });
+}
+
+/// Moteur dont le calcul en cours échoue quand le modèle est déchargé.
+class _StoppableEngine extends FakeEngine {
+  _StoppableEngine(super.replies);
+
+  bool blocked = true;
+  int calls = 0;
+  Completer<String>? _pending;
+
+  @override
+  Future<String> complete({
+    required String system,
+    required String user,
+    Map<String, Object?>? jsonSchema,
+    int maxTokens = 512,
+    double temperature = 0.2,
+  }) {
+    calls++;
+    if (blocked) return (_pending = Completer<String>()).future;
+    return super.complete(
+      system: system,
+      user: user,
+      jsonSchema: jsonSchema,
+      maxTokens: maxTokens,
+      temperature: temperature,
+    );
+  }
+
+  @override
+  Future<void> unload() async {
+    _pending?.completeError(AiException('Calcul interrompu'));
+    _pending = null;
+  }
 }

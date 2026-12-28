@@ -223,7 +223,7 @@ class _SwipeToMenuState extends State<_SwipeToMenu> {
 /// PC : trois zones, comme Apple Notes ou Linear. À gauche le volet de
 /// navigation (Tâches, Mémos, listes, Paramètres) ; au centre la vue
 /// choisie, tâches OU mémos ; à droite, le détail de l'élément ouvert.
-/// Ctrl+1 / Ctrl+2 passent des tâches aux mémos, Échap ferme le détail.
+/// Ctrl+1 / Ctrl+2 (Cmd sur Mac) passent des tâches aux mémos, Échap ferme le détail.
 class DesktopLayout extends StatefulWidget {
   const DesktopLayout({super.key});
 
@@ -264,7 +264,8 @@ class _DesktopLayoutState extends State<DesktopLayout> {
       _selection.value = null;
       return true;
     }
-    if (!HardwareKeyboard.instance.isControlPressed) return false;
+    final keys = HardwareKeyboard.instance;
+    if (!keys.isControlPressed && !keys.isMetaPressed) return false;
     final k = switch (e.logicalKey) {
       LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => ItemKind.task,
       LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => ItemKind.memo,

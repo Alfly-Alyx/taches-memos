@@ -22,6 +22,15 @@ String mem(int kb) => 'MemTotal:       $kb kB\nMemFree:          123456 kB\n';
 void main() {
   tearDown(() => DeviceSupport.override = null);
 
+  test('iPhone : 8 Go demandés (15 Pro, 16 et plus récents)', () {
+    const gio = 1 << 30;
+    expect(DeviceSupport.checkIphone((7.4 * gio).toInt()), isNull);
+    expect(DeviceSupport.checkIphone(null), isNull);
+    final r = DeviceSupport.checkIphone((5.6 * gio).toInt());
+    expect(r, contains('environ 6 Go'));
+    expect(r, contains('il en faut 8'));
+  });
+
   test('téléphone récent de 8 Go : IA possible', () {
     expect(
       DeviceSupport.check(

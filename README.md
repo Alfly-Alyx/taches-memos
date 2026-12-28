@@ -423,6 +423,14 @@ flutter run -d windows
 flutter run -d <id-du-téléphone>
 ```
 
+macOS et iOS : un Mac à puce Apple, Xcode et CMake, après
+`flutter config --enable-macos-arm64-only`. Sans Mac, la compilation
+« macOS et iOS » de GitHub Actions (`.github/workflows/apple.yml`) se lance
+à la main. L'IA y utilise la puce graphique (Metal) ; sur iPhone, elle
+demande 8 Go de mémoire (iPhone 15 Pro, 16 et plus récents) et ne travaille
+qu'appli ouverte. Pas encore de rappels ni de mise à jour intégrée sur ces
+deux systèmes.
+
 Les tests du connecteur SFTP utilisent un vrai serveur et sont ignorés sans
 les variables `SFTP_TEST_HOST`, `SFTP_TEST_PORT`, `SFTP_TEST_USER`,
 `SFTP_TEST_PASSWORD` (et facultativement `SFTP_TEST_KEY_FILE`,

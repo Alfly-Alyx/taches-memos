@@ -139,8 +139,8 @@ class LlamaEmbarque {
         Platform.environment['LLAMA_EMBARQUE_LIB'] ??
         (Platform.isWindows
             ? 'llama_embarque.dll'
-            : Platform.isMacOS
-            ? 'libllama_embarque.dylib'
+            : Platform.isMacOS || Platform.isIOS
+            ? 'llama_embarque.framework/llama_embarque'
             : 'libllama_embarque.so');
     try {
       return LlamaEmbarque._(DynamicLibrary.open(name));

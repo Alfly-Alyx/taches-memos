@@ -226,9 +226,13 @@ abstract class SecretStore {
 }
 
 /// Stockage sécurisé du système : Keystore sur Android, protection des
-/// données Windows (DPAPI) sur PC.
+/// données Windows (DPAPI) sur PC, trousseau sur macOS et iOS.
 class SecureSecretStore implements SecretStore {
-  final _storage = const FlutterSecureStorage();
+  // macOS : trousseau classique. L'autre exige un profil de signature Apple,
+  // et l'appli ne s'ouvrirait que sur le Mac qui l'a compilée.
+  final _storage = const FlutterSecureStorage(
+    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+  );
 
   @override
   Future<String?> read(String key) => _storage.read(key: key);

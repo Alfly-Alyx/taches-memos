@@ -31,7 +31,7 @@ Future<void> main() async {
   await initializeDateFormatting('fr_FR');
   await initializeDateFormatting('en_US');
 
-  // Android utilise le SQLite du système ; Windows et Linux passent par FFI.
+  // Android, macOS et iOS utilisent le SQLite du système ; Windows et Linux passent par FFI.
   final DatabaseFactory factory;
   if (Platform.isWindows || Platform.isLinux) {
     sqfliteFfiInit();
@@ -127,6 +127,7 @@ Future<void> main() async {
   await models.init();
   final ai = AiController(db: db, state: state, energy: energy, models: models);
   await ai.init();
+  if (ai.foregroundOnly) AppLifecycleListener(onHide: ai.suspend);
   final modelAuto = ModelAutoStart(
     models,
     isMetered: NetworkInfo.isMetered,
@@ -137,7 +138,7 @@ Future<void> main() async {
   AppLifecycleListener(onResume: () => unawaited(modelAuto.check()));
   // La première synchronisation se fait en arrière-plan.
   unawaited(sync.init());
-  // Fermeture de la fenêtre (Windows) : ce qui n'est pas encore parti est
+  // Fermeture de la fenêtre (Windows, macOS) : ce qui n'est pas encore parti est
   // envoyé avant de quitter (quelques secondes au plus).
   AppLifecycleListener(
     onExitRequested: () async {

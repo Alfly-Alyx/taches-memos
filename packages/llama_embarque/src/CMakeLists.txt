@@ -21,11 +21,22 @@ foreach(opt LLAMA_BUILD_COMMON LLAMA_BUILD_TESTS LLAMA_BUILD_TOOLS
   set(${opt} OFF CACHE BOOL "" FORCE)
 endforeach()
 
-# Processeur seul. Pas d'optimisation « native » : la bibliothèque doit
+# macOS et iOS : puce graphique (Metal), beaucoup plus rapide que le
+# processeur, avec ses programmes de calcul rangés dans la bibliothèque.
+if(APPLE)
+  set(GGML_METAL ON CACHE BOOL "" FORCE)
+  set(GGML_METAL_EMBED_LIBRARY ON CACHE BOOL "" FORCE)
+  set(GGML_BLAS OFF CACHE BOOL "" FORCE)
+  # Puces A17 et M1 au moins : l'appli vérifie l'appareil avant de charger.
+  set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "" FORCE)
+endif()
+
+# Processeur seul ailleurs. Pas d'optimisation « native » : la bibliothèque doit
 # tourner sur tous les PC, pas seulement sur celui qui compile. Sur x86-64,
 # AVX2 + FMA + F16C, présents depuis 2013 (Haswell), dont le Dell
 # Latitude E5490 (Intel Core de 8e génération).
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT ANDROID)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT ANDROID
+   AND NOT APPLE)
   foreach(opt GGML_SSE42 GGML_AVX GGML_AVX2 GGML_FMA GGML_F16C GGML_BMI2)
     set(${opt} ON CACHE BOOL "" FORCE)
   endforeach()

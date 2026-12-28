@@ -1,6 +1,7 @@
-import 'dart:ffi' show Abi;
+import 'dart:ffi';
 import 'dart:io';
 
+import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:taches_memos/l10n/tr.dart';
 
@@ -41,12 +42,65 @@ class DeviceSupport {
     if (o != null) return o();
     if (_checked) return _cached;
     _checked = true;
+    if (Platform.isIOS) return _cached = checkIphone(_appleMemory());
     if (!Platform.isAndroid) return _cached = null;
     return _cached = check(
       abi: Abi.current(),
       cpuinfo: _read('/proc/cpuinfo'),
       meminfo: _read('/proc/meminfo'),
     );
+  }
+
+  /// iPhone et iPad : iOS ferme une appli bien avant que la mémoire de
+  /// l'appareil soit pleine. Il en faut 8 Go (iPhone 15 Pro, 16 et plus
+  /// récents) ; ceux de 6 Go en annoncent moins de 6 Gio.
+  static const minIphoneBytes = 6979321856; // 6,5 Gio
+  static const requiredIphoneGb = 8;
+
+  /// Vérification pure (testable) ; mémoire inconnue : ne bloque pas.
+  static String? checkIphone(int? bytes) =>
+      bytes == null || bytes >= minIphoneBytes
+      ? null
+      : tr(
+          'Mémoire vive insuffisante pour l\'IA intégrée : environ {v} Go sur ce téléphone, il en faut {n}. Les tâches et les mémos fonctionnent normalement.',
+          {'v': (bytes / (1 << 30)).ceil(), 'n': requiredIphoneGb},
+        );
+
+  /// Mémoire vive en octets (« hw.memsize » du système), ou null.
+  static int? _appleMemory() {
+    try {
+      final sysctl = DynamicLibrary.process()
+          .lookupFunction<
+            Int32 Function(
+              Pointer<Utf8>,
+              Pointer<Uint64>,
+              Pointer<Size>,
+              Pointer<Void>,
+              Size,
+            ),
+            int Function(
+              Pointer<Utf8>,
+              Pointer<Uint64>,
+              Pointer<Size>,
+              Pointer<Void>,
+              int,
+            )
+          >('sysctlbyname');
+      return using((a) {
+        final value = a<Uint64>();
+        final size = a<Size>()..value = sizeOf<Uint64>();
+        final r = sysctl(
+          'hw.memsize'.toNativeUtf8(allocator: a),
+          value,
+          size,
+          nullptr,
+          0,
+        );
+        return r == 0 ? value.value : null;
+      });
+    } catch (_) {
+      return null;
+    }
   }
 
   static String? _read(String path) {

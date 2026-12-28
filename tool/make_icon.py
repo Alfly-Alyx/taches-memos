@@ -1,4 +1,4 @@
-"""Génère l'icône de l'application (Windows .ico, Android mipmaps).
+"""Génère l'icône de l'application (Windows .ico, Android mipmaps, iOS et macOS).
 
 Motif : carré arrondi en dégradé vert (couleur d'accent de l'appli),
 coche blanche et deux traits de note. Usage : python3 tool/make_icon.py (Pillow requis).
@@ -13,7 +13,7 @@ FG = (255, 255, 255, 255)
 FG2 = (255, 255, 255, 179)
 
 
-def draw(size: int, rounded: bool = True) -> Image.Image:
+def draw(size: int, rounded: bool = True, plein: bool = False) -> Image.Image:
     k = 8  # suréchantillonnage pour des bords lisses
     s = size * k
     # Dégradé diagonal, découpé par un masque arrondi.
@@ -29,7 +29,9 @@ def draw(size: int, rounded: bool = True) -> Image.Image:
                         gp[x + dx, y + dy] = c + (255,)
     mask = Image.new("L", (s, s), 0)
     md = ImageDraw.Draw(mask)
-    if rounded:
+    if plein:  # iOS arrondit lui-même et refuse la transparence
+        md.rectangle([0, 0, s, s], fill=255)
+    elif rounded:
         md.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.24), fill=255)
     else:
         md.ellipse([0, 0, s - 1, s - 1], fill=255)
@@ -60,6 +62,17 @@ def main() -> None:
     )
     for name, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
         draw(px).save(ROOT / f"android/app/src/main/res/mipmap-{name}/ic_launcher.png")
+    ios = ROOT / "ios/Runner/Assets.xcassets/AppIcon.appiconset"
+    grande = draw(1024, plein=True).convert("RGB")
+    for f in ios.glob("*.png"):
+        px = Image.open(f).size
+        grande.resize(px, Image.LANCZOS).save(f)
+    # macOS : le motif occupe 824 points sur 1024, avec une marge.
+    mac = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    mac.paste(draw(824), (100, 100))
+    for f in (ROOT / "macos/Runner/Assets.xcassets/AppIcon.appiconset").glob("*.png"):
+        px = Image.open(f).size
+        mac.resize(px, Image.LANCZOS).save(f)
     draw(512).save(ROOT / "docs/captures/icone.png")
 
 

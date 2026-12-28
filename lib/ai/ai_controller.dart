@@ -171,10 +171,12 @@ class AiController extends ChangeNotifier {
     EnergyMonitor? energy,
     this.backgroundEnabled = true,
     this.userStartedOnly = playStore,
+    bool? foregroundOnly,
     DateTime Function()? clock,
     @visibleForTesting AiEngine Function(AiConfig)? engineFactory,
   }) : energy =
            energy ?? EnergyMonitor.fixed(const EnergyState(charging: true)),
+       foregroundOnly = foregroundOnly ?? Platform.isIOS,
        _clock = clock ?? DateTime.now,
        _engineFactory = engineFactory ?? _defaultEngine {
     this.energy.addListener(_onEnergy);
@@ -196,6 +198,10 @@ class AiController extends ChangeNotifier {
   /// synchronisation, restes d'un lancement précédent, listes à proposer)
   /// sont analysées appli ouverte, sans service au premier plan.
   final bool userStartedOnly;
+
+  /// iPhone et iPad : iOS retire la puce graphique à une appli quittée, puis
+  /// la fige. L'IA ne travaille qu'appli ouverte (voir [suspend]).
+  final bool foregroundOnly;
   final AiEngine Function(AiConfig) _engineFactory;
   final DateTime Function() _clock;
 
@@ -434,9 +440,19 @@ class AiController extends ChangeNotifier {
     _notify();
   }
 
+  /// iOS, appli quittée : le calcul en cours s'arrête tout de suite et la
+  /// mémoire est rendue. La file reprend au retour ([_onEnergy]).
+  void suspend() {
+    if (!foregroundOnly) return;
+    _queueTimer?.cancel();
+    if (_draining && !busy) _interrupted = true;
+    unawaited(_engine?.unload());
+  }
+
   /// Prochaine tâche à analyser maintenant, `null` s'il n'y en a pas.
   String? _next() {
     if (_stopped || _queue.isEmpty) return null;
+    if (foregroundOnly && !energy.state.foreground) return null;
     if (!userStartedOnly) return _queue.first;
     for (final id in _queue) {
       if (state.addedHere.contains(id)) return id;
@@ -825,7 +841,8 @@ class AiController extends ChangeNotifier {
   /// Personne n'a demandé ces listes : appli ouverte seulement dans la
   /// version Google Play.
   bool get _listsAllowed =>
-      !_stopped && (!userStartedOnly || energy.state.foreground);
+      !_stopped &&
+      (!(userStartedOnly || foregroundOnly) || energy.state.foreground);
 
   /// Le moment de chercher des listes : assez de tâches sans liste que
   /// l'IA n'a pas encore regardées, et aucune proposition en attente.

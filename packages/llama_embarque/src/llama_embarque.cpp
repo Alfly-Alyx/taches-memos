@@ -15,6 +15,10 @@
 #include "ggml-cpu.h"
 #include "llama.h"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 #if defined(__ANDROID__) && defined(__aarch64__)
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
@@ -353,7 +357,11 @@ le_moteur* le_charger(const char* chemin_modele, int32_t taille_contexte,
   }
 
   llama_model_params pm = llama_model_default_params();
+#if defined(__APPLE__) && !TARGET_OS_SIMULATOR
+  pm.n_gpu_layers = 999;  // tout sur la puce graphique (Metal)
+#else
   pm.n_gpu_layers = 0;  // processeur seul
+#endif
   if (annuler != nullptr) {
     pm.progress_callback = poursuivre_chargement;
     pm.progress_callback_user_data = const_cast<int32_t*>(annuler);
