@@ -5,6 +5,22 @@
 **Ceci est une version de test.** L'application fonctionne, mais elle est
 encore en développement. Gardez une copie de ce qui est important.
 
+## Prochaine version
+
+- **Windows : les rappels d'échéance s'affichent aussi sur le PC**, appli
+  fermée comprise. Un rappel manqué parce que le PC était éteint ou en
+  veille arrive après son réveil. Un clic sur la notification ouvre la
+  tâche.
+- Un rappel réglé pour une tâche s'affiche sur tous les appareils où elle
+  est synchronisée. Une appli fermée ne sait pas qu'une tâche vient d'être
+  terminée sur un autre appareil : elle le saura à sa prochaine ouverture.
+- Windows : une seule fenêtre de l'appli. La lancer de nouveau ramène la
+  fenêtre déjà ouverte.
+- Windows : clic droit sur un fichier › « Ouvrir avec » › « Tâches et
+  mémos » l'ouvre dans l'écran Importer.
+- Windows : le modèle d'IA (2,7 Go) ne se télécharge plus seul quand la
+  connexion est marquée « limitée » dans Windows.
+
 ## Nouveautés de la 0.3.10
 
 - **Rappels d'échéance** (fiche d'une tâche › « + Rappel ») : x jours ou
@@ -444,6 +460,21 @@ Signaler un problème : onglet « Issues » du dépôt.
 
 **This is a test version.** The app works, but it is still in development.
 Keep a copy of anything important.
+
+## Next version
+
+- **Windows: due date reminders now show on the PC too**, even with the app
+  closed. A reminder missed because the PC was off or asleep comes after it
+  wakes up. Clicking the notification opens the task.
+- A task's reminder shows on every device the task is synced to. A closed
+  app does not know that a task has just been completed on another device:
+  it finds out the next time it is opened.
+- Windows: a single app window. Starting the app again brings back the
+  window already open.
+- Windows: right-click a file › "Open with" › "Tasks and memos" opens it in
+  the Import screen.
+- Windows: the AI model (2.7 GB) no longer downloads by itself when Windows
+  marks the connection as metered.
 
 ## New in 0.3.10
 

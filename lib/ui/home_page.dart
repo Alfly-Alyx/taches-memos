@@ -31,15 +31,17 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   StreamSubscription<SharedContent>? _shares;
   StreamSubscription<String>? _reminders;
+  final _desktop = GlobalKey<_DesktopLayoutState>();
 
   @override
   void initState() {
     super.initState();
-    // Android : texte ou fichier partagé vers l'appli → écran Importer.
+    // Texte ou fichier partagé vers l'appli (Windows : « Ouvrir avec ») →
+    // écran Importer.
     // Ici et non dans une des deux mises en page : sur téléphone, c'est
     // MobileLayout qui est affichée (le partage n'était jamais lu).
     _shares = SharedImport.incoming.listen(_openShared);
-    // Android : notification de rappel touchée → la tâche s'ouvre.
+    // Notification de rappel touchée → la tâche s'ouvre.
     _reminders = ReminderChannel.opened.listen(_openReminded);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final id = await ReminderChannel.takeOpened();
@@ -57,7 +59,15 @@ class _HomePageState extends State<HomePage> {
   void _openReminded(String id) {
     if (!mounted) return;
     final item = AppScope.read(context).itemById(id);
-    if (item != null) openItem(context, item);
+    if (item == null) return;
+    // PC : panneau de droite, comme par un clic dans la liste. Si une autre
+    // page est ouverte (Importer…), la fiche s'affiche par-dessus.
+    final desktop = _desktop.currentState;
+    if (desktop != null && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      desktop.open(item);
+    } else {
+      openItem(context, item);
+    }
   }
 
   @override
@@ -71,7 +81,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) => c.maxWidth >= desktopBreakpoint
-          ? const DesktopLayout()
+          ? DesktopLayout(key: _desktop)
           : const MobileLayout(),
     );
   }
@@ -239,6 +249,12 @@ class _DesktopLayoutState extends State<DesktopLayout> {
     if (k == _kind) return;
     _selection.value = null;
     setState(() => _kind = k);
+  }
+
+  /// Affiche la fiche de [item] dans le panneau de droite.
+  void open(Item item) {
+    _show(item.kind);
+    _selection.value = item.id;
   }
 
   @override

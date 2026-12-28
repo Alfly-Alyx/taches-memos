@@ -109,7 +109,7 @@ Future<void> main() async {
       ...FrameStats.take(),
     }),
   );
-  // Rappels d'échéance : Android les fait sonner, appli fermée comprise.
+  // Rappels d'échéance : le système les fait sonner, appli fermée comprise.
   if (ReminderChannel.supported) {
     final reminders = ReminderScheduler(state)..start();
     AppLifecycleListener(onResume: () => unawaited(reminders.refresh()));

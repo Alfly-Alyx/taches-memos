@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:taches_memos/model/models.dart';
 import 'package:taches_memos/reminders/reminder_scheduler.dart';
 import 'package:taches_memos/ui/app.dart';
+import 'package:taches_memos/ui/item_detail.dart';
 import 'package:taches_memos/ui/format.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -217,6 +218,34 @@ void main() {
       );
       expect((await db2.allItems()).single.reminders!.rules, isEmpty);
     });
+  });
+
+  testWidgets('PC : un rappel cliqué ouvre la fiche dans le panneau', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final (state, sync) = await newApp();
+    final t = await state.addItem(ItemKind.task, 'Impôts');
+    String? opened = t.id;
+    const channel = MethodChannel('fr.alyx.taches_memos/rappels');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'ouverte') return null;
+      final id = opened;
+      opened = null;
+      return id;
+    });
+    ReminderChannel.supportedInTests = true;
+    addTearDown(() {
+      ReminderChannel.supportedInTests = false;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+    await tester.pumpWidget(TachesMemosApp(state: state, sync: sync));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ItemDetail>(find.byType(ItemDetail)).embedded, isTrue);
+    expect(find.byType(Dialog), findsNothing);
   });
 
   testWidgets('réglage depuis la fiche', (tester) async {

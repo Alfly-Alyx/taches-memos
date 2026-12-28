@@ -2,7 +2,11 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <winrt/base.h>
+
 #include "flutter_window.h"
+#include "instance_unique.h"
+#include "rappels.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -17,6 +21,33 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
+  // Lancé par le Planificateur de Windows ou par la désinstallation : pas de
+  // fenêtre.
+  const std::wstring options = command_line;
+  if (options == rappels::kOptionDeclencher || options == rappels::kOptionRetirer) {
+    int code = EXIT_SUCCESS;
+    try {
+      if (options == rappels::kOptionRetirer) {
+        rappels::Retirer();
+      } else {
+        rappels::Declencher();
+      }
+    } catch (const winrt::hresult_error &e) {
+      code = e.code();
+    }
+    ::CoUninitialize();
+    return code;
+  }
+
+  Demande demande = LireLigneDeCommande();
+#ifdef NDEBUG
+  // Pas en mode débogage : les essais se lancent à côté de l'appli installée.
+  if (ConfierALaPremiere(demande)) {
+    ::CoUninitialize();
+    return EXIT_SUCCESS;
+  }
+#endif
+
   flutter::DartProject project(L"data");
 
   std::vector<std::string> command_line_arguments =
@@ -24,7 +55,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project);
+  FlutterWindow window(project, std::move(demande));
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"T\u00e2ches et m\u00e9mos", origin, size)) {

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 /// Contenu partagé vers l'appli depuis une autre appli Android
 /// (« Partager », « Ouvrir avec ») : texte et fichiers copiés dans le cache.
+/// Sous Windows (« Ouvrir avec ») : chemins des fichiers eux-mêmes.
 class SharedContent {
   SharedContent({this.text, this.files = const []});
 
@@ -14,15 +15,18 @@ class SharedContent {
   bool get isEmpty => (text == null || text!.trim().isEmpty) && files.isEmpty;
 }
 
-/// Réception des partages Android. Ailleurs : rien.
+/// Réception des partages d'Android et des fichiers ouverts avec l'appli
+/// sous Windows. Ailleurs : rien.
 class SharedImport {
   static const _channel = MethodChannel('fr.alyx.taches_memos/partage');
   static final _incoming = StreamController<SharedContent>.broadcast();
   static bool _listening = false;
 
+  static bool get _supported => Platform.isAndroid || Platform.isWindows;
+
   /// Partages reçus pendant que l'appli est ouverte.
   static Stream<SharedContent> get incoming {
-    if (!_listening && Platform.isAndroid) {
+    if (!_listening && _supported) {
       _listening = true;
       _channel.setMethodCallHandler((call) async {
         if (call.method != 'nouveau') return;
@@ -35,7 +39,7 @@ class SharedImport {
 
   /// Partage en attente (appli lancée par un partage), ou `null`.
   static Future<SharedContent?> take() async {
-    if (!Platform.isAndroid) return null;
+    if (!_supported) return null;
     try {
       final m = await _channel.invokeMapMethod<String, dynamic>('recuperer');
       if (m == null) return null;

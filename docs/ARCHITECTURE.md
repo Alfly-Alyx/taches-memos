@@ -297,6 +297,18 @@ L'IA elle-même n'est pas utilisée pour économiser l'énergie : c'est le
 principal consommateur. L'« apprentissage » se limite à l'intervalle de
 synchronisation qui s'adapte à l'activité réelle.
 
+## Rappels d'échéance
+
+Flutter calcule les prochains rappels (`lib/reminders/`) et les confie au
+système par le canal `fr.alyx.taches_memos/rappels` :
+
+- Android : `Rappels.kt`, une alarme à la fois.
+- Windows : `windows/runner/rappels.cpp`, une tâche du Planificateur à la
+  fois. Elle lance `taches_memos.exe --rappels`, sans fenêtre, et rattrape
+  une heure manquée. La désinstallation appelle `--retirer-rappels`. Un clic
+  ouvre `taches-memos:tache/<id>`, transmis à la fenêtre déjà ouverte
+  (`instance_unique.cpp`).
+
 ## Feuille de route
 
 1. **Base** (fait) : tâches, mémos, listes, liens, onglets sur téléphone,

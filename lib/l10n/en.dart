@@ -52,6 +52,7 @@ const Map<String, String> enStrings = {
   'Choisissez d\'abord une échéance : les rappels se comptent à partir d\'elle.':
       'Choose a due date first: reminders are counted from it.',
   'Notifications bloquées par Android': 'Notifications blocked by Android',
+  'Notifications bloquées par Windows': 'Notifications blocked by Windows',
   'Rappels à une heure approximative': 'Reminders at an approximate time',
   'Android peut les retarder.': 'Android may delay them.',
   'Régler': 'Set up',

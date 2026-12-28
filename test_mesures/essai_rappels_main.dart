@@ -1,12 +1,17 @@
-// Essai réel des rappels sur un téléphone, avec une appli d'essai séparée
+// Essai réel des rappels sur un téléphone ou sous Windows, avec une appli d'essai séparée
 // (autre identifiant, donc jamais les vraies tâches) :
 //   flutter build apk --release -t test_mesures/essai_rappels_main.dart
+// Windows : changer d'abord CompanyName dans windows/runner/Runner.rc (il
+// donne le dossier de données), puis flutter build windows -t …
 // Crée une tâche dont l'échéance tombe 3 minutes après le lancement, avec
 // un rappel à l'échéance, puis lance l'appli normale.
+import 'dart:io' show Platform;
+
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:taches_memos/data/database.dart';
 import 'package:taches_memos/main.dart' as app;
 import 'package:taches_memos/model/models.dart';
@@ -17,8 +22,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final dir = await getApplicationSupportDirectory();
   await dir.create(recursive: true);
+  if (Platform.isWindows) sqfliteFfiInit();
   final db = await AppDatabase.open(
-    sqflite.databaseFactory,
+    Platform.isWindows ? databaseFactoryFfi : sqflite.databaseFactory,
     p.join(dir.path, 'taches.db'),
   );
   final state = AppState(db);

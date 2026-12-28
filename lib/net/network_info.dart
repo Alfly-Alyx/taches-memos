@@ -8,15 +8,16 @@ class NetworkInfo {
   static const _channel = MethodChannel('fr.alyx.taches_memos/reseau');
 
   /// Vrai si la connexion active est facturée au volume (données mobiles,
-  /// partage de connexion) ou absente. Sur PC : toujours faux.
+  /// partage de connexion) ou absente. Sous Windows : si la connexion y est
+  /// marquée « limitée ».
   static Future<bool> isMetered() async {
-    if (!Platform.isAndroid) return false;
+    if (!Platform.isAndroid && !Platform.isWindows) return false;
     try {
       return await _channel.invokeMethod<bool>('limitee') ?? true;
     } catch (_) {
-      // Dans le doute, pas de téléchargement automatique : le bouton
+      // Dans le doute, sur téléphone, pas de téléchargement automatique : le bouton
       // « Télécharger » reste disponible.
-      return true;
+      return Platform.isAndroid;
     }
   }
 }

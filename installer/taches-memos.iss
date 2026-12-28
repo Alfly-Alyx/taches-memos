@@ -75,6 +75,22 @@ Name: "bureau"; Description: "{cm:Bureau}"; GroupDescription: "{cm:Raccourcis}"
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; « Ouvrir avec » de l'Explorateur : le fichier s'ouvre dans l'écran Importer.
+; L'appli n'est jamais choisie par défaut pour ces fichiers.
+[Registry]
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{cm:NomAppli}"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\shell\open\command"; ValueType: string; ValueData: """{app}\taches_memos.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".txt"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".csv"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".tsv"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".docx"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".odt"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".html"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".htm"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\Applications\taches_memos.exe\SupportedTypes"; ValueType: string; ValueName: ".ics"; ValueData: ""
+
 [Icons]
 Name: "{group}\{cm:NomAppli}"; Filename: "{app}\taches_memos.exe"
 Name: "{autodesktop}\{cm:NomAppli}"; Filename: "{app}\taches_memos.exe"; Tasks: bureau
@@ -82,6 +98,10 @@ Name: "{autodesktop}\{cm:NomAppli}"; Filename: "{app}\taches_memos.exe"; Tasks: 
 [Run]
 ; runasoriginaluser : l'application ne tourne jamais en administrateur.
 Filename: "{app}\taches_memos.exe"; Description: "{cm:Lancer}"; Flags: nowait postinstall runasoriginaluser
+
+; Rappels : tâche du Planificateur, notifications et clés de l'utilisateur.
+[UninstallRun]
+Filename: "{app}\taches_memos.exe"; Parameters: "--retirer-rappels"; RunOnceId: "Rappels"; Flags: runhidden
 
 [Code]
 const

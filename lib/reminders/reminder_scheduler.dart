@@ -30,7 +30,8 @@ class PlannedReminder {
   };
 }
 
-/// Accès aux notifications d'Android (Rappels.kt). Ailleurs : rien.
+/// Accès aux notifications d'Android (Rappels.kt) et de Windows
+/// (windows/runner/rappels.cpp). Ailleurs : rien.
 class ReminderChannel {
   static const _channel = MethodChannel('fr.alyx.taches_memos/rappels');
   static final _opened = StreamController<String>.broadcast();
@@ -40,7 +41,8 @@ class ReminderChannel {
   @visibleForTesting
   static bool supportedInTests = false;
 
-  static bool get supported => Platform.isAndroid || supportedInTests;
+  static bool get supported =>
+      Platform.isAndroid || Platform.isWindows || supportedInTests;
 
   static Future<T?> _call<T>(String method, [Object? args]) async {
     if (!supported) return null;
@@ -61,13 +63,15 @@ class ReminderChannel {
         'liste': remindersJson,
         'actives': active,
         'canal': tr('Rappels de tâches'),
+        // Nom affiché par Windows ; Android a déjà celui de l'appli.
+        'appli': tr('Tâches et mémos'),
       });
 
   /// Les notifications de rappel peuvent s'afficher.
   static Future<bool> allowed() async => await _call<bool>('autorise') ?? true;
 
   /// Demande l'autorisation, ou ouvre les réglages si Android ne la
-  /// demande plus.
+  /// demande plus. Windows : ouvre toujours les réglages.
   static Future<void> askPermission() => _call<void>('demander');
 
   /// Les rappels sonnent à la minute près ; sinon Android peut les
@@ -95,9 +99,9 @@ class ReminderChannel {
   }
 }
 
-/// Tient à jour les rappels programmés dans Android : à chaque changement
+/// Tient à jour les rappels programmés dans le système : à chaque changement
 /// des tâches (ici ou reçu par la synchronisation) et à chaque retour dans
-/// l'appli. Android les fait ensuite sonner, appli fermée comprise.
+/// l'appli. Le système les fait ensuite sonner, appli fermée comprise.
 class ReminderScheduler {
   ReminderScheduler(
     this.state, {
@@ -110,7 +114,7 @@ class ReminderScheduler {
   final Future<void> Function(String json, List<String> active) _send;
   final DateTime Function() _clock;
 
-  /// Rappels transmis à Android au plus. La liste est recalculée à chaque
+  /// Rappels transmis au système au plus. La liste est recalculée à chaque
   /// ouverture de l'appli.
   static const maxPlanned = 500;
 

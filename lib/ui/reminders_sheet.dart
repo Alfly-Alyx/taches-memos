@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -106,7 +108,7 @@ class _RemindersEditorState extends State<RemindersEditor>
     super.dispose();
   }
 
-  /// Retour des réglages d'Android ou de la demande d'autorisation.
+  /// Retour des réglages du système ou de la demande d'autorisation.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _checkAllowed();
@@ -207,7 +209,11 @@ class _RemindersEditorState extends State<RemindersEditor>
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
             leading: Icon(Icons.notifications_off_outlined, color: p.danger),
-            title: Text(tr('Notifications bloquées par Android')),
+            title: Text(
+              Platform.isWindows
+                  ? tr('Notifications bloquées par Windows')
+                  : tr('Notifications bloquées par Android'),
+            ),
             trailing: TextButton(
               onPressed: ReminderChannel.askPermission,
               child: Text(tr('Autoriser')),

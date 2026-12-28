@@ -8,7 +8,10 @@ project(runner LANGUAGES CXX)
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
+  "instance_unique.cpp"
   "main.cpp"
+  "rappels.cpp"
+  "reseau.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -34,6 +37,11 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+# Sources en UTF-8 sans BOM, avec des accents.
+target_compile_options(${BINARY_NAME} PRIVATE /utf-8)
+# Rappels : notifications et Planificateur de Windows.
+target_link_libraries(${BINARY_NAME} PRIVATE windowsapp shell32 advapi32 ole32
+  oleaut32 taskschd secur32)
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
