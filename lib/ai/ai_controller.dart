@@ -645,7 +645,11 @@ class AiController extends ChangeNotifier {
       _notify();
       _syncHold(failed: failed);
       final st = energy.state;
-      if (!st.foreground && !busy) {
+      // Tâche arrivée pendant la recherche de listes : sans cette relance,
+      // elle attendait le prochain changement d'état de l'appareil.
+      if (!failed && !busy && _next() != null) {
+        _scheduleQueue();
+      } else if (!st.foreground && !busy) {
         _idle?.cancel();
         _engine?.unload();
       } else {

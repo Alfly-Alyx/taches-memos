@@ -233,6 +233,10 @@ struct le_moteur {
   // Fils de calcul en priorité basse : l'ordinateur reste fluide pendant
   // que l'IA travaille (demande, 06/12/2026).
   ggml_threadpool* fils = nullptr;
+  // Réserves remplacées : llama.cpp met encore l'ancienne en pause au calcul
+  // suivant. Libérées avant, l'appli plantait (« destroyed mutex », Pixel 8,
+  // 28/12/2026).
+  std::vector<ggml_threadpool*> anciens_fils;
   int32_t n_fils = 1;  // fils demandés au chargement (maximum)
   int32_t n_actifs = 0;  // fils de la réserve actuelle
   bool masque[GGML_MAX_N_THREADS] = {false};  // cœurs de la réserve actuelle
@@ -673,7 +677,12 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
     }
     llama_batch_ext_set_output_logits(m->lot, dernier, true);
     const int32_t r = llama_process(m->contexte, LLAMA_PROCESS_TYPE_DECODE, m->lot);
-    if (r == 0) pos += nb;
+    if (r == 0) {
+      pos += nb;
+      // Calcul fait : le moteur utilise la réserve actuelle.
+      for (ggml_threadpool* f : m->anciens_fils) ggml_threadpool_free(f);
+      m->anciens_fils.clear();
+    }
     return r;
   };
 
@@ -717,8 +726,7 @@ char* le_generer(le_moteur* m, const char* systeme, const char* utilisateur,
       ggml_threadpool* nouvelle = ggml_threadpool_new(&p);
       if (nouvelle != nullptr) {
         if (m->fils != nullptr) {
-          llama_detach_threadpool(m->contexte);
-          ggml_threadpool_free(m->fils);
+          m->anciens_fils.push_back(m->fils);
         }
         m->fils = nouvelle;
         llama_attach_threadpool(m->contexte, nouvelle, nouvelle);
@@ -861,6 +869,7 @@ void le_decharger(le_moteur* m) {
       llama_free(m->contexte);
     }
     if (m->fils != nullptr) ggml_threadpool_free(m->fils);
+    for (ggml_threadpool* f : m->anciens_fils) ggml_threadpool_free(f);
     if (m->modele != nullptr) llama_model_free(m->modele);
   }
   delete m;
