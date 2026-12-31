@@ -1,14 +1,18 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Onglet Tâches ou Mémos : filtre, liste, puis le champ d'ajout en bas. Il
-// passe en haut pendant la saisie si le clavier recouvre l'appli.
+// Onglet Tâches ou Mémos : filtre, liste, puis le champ d'ajout en bas, juste
+// au-dessus du clavier pendant la saisie.
 Item {
     id: o
     property bool memos
     property var choisis: []
     signal ouvrir(string id)
-    readonly property bool enHaut: clavier.recouvre && champ.activeFocus
+    // Clavier qui recouvre l'appli sans que sa hauteur soit connue.
+    readonly property bool enHaut: clavier.recouvre && !clavier.hauteur && champ.activeFocus
+    // Le champ monte et descend avec le clavier.
+    property real bas: clavier.hauteur
+    Behavior on bas { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
     // Hauteur de la liste que le clavier peut cacher.
     readonly property real cache: enHaut ? Window.height * 0.4 : 0
     readonly property var modele: memos ? modeleMemos : modeleTaches
@@ -41,7 +45,7 @@ Item {
     ListView {
         id: vue
         property string vol
-        anchors { fill: parent; topMargin: (o.enHaut ? ajout.height : 0) + periodes.height; bottomMargin: o.enHaut ? 0 : ajout.height }
+        anchors { fill: parent; topMargin: (o.enHaut ? ajout.height : 0) + periodes.height; bottomMargin: o.enHaut ? 0 : ajout.height + o.bas }
         clip: true
         model: o.modele
         topMargin: 8
@@ -136,10 +140,12 @@ Item {
         onOuvrir: id => o.ouvrir(id)
         onFermer: o.choisis = []
     }
+    // Clavier replié à la main : un appui sous le champ le remet en bas.
+    MouseArea { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: o.bas; onClicked: vue.forceActiveFocus() }
     Rectangle {
         id: ajout
         objectName: "ajout"
-        y: o.enHaut ? 0 : parent.height - height
+        y: o.enHaut ? 0 : parent.height - height - o.bas
         width: parent.width
         height: 72
         color: Theme.fond

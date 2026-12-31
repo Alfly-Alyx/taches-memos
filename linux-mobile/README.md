@@ -20,9 +20,9 @@ certificats auto-signés.
 
 | Système | Paquet |
 |---|---|
-| PureOS Crimson et Dawn, Mobian, Debian 12 et suivants | `sudo apt install ./taches-memos-mobile_0.2.0-1_arm64.deb` |
-| Fedora | `sudo dnf install ./taches-memos-mobile-0.2.0-1.aarch64.rpm` |
-| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.2.0-1.aarch64.rpm` |
+| PureOS Crimson et Dawn, Mobian, Debian 12 et suivants | `sudo apt install ./taches-memos-mobile_0.2.1-1_arm64.deb` |
+| Fedora | `sudo dnf install ./taches-memos-mobile-0.2.1-1.aarch64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.2.1-1.aarch64.rpm` |
 
 Puis Menu › Paramètres › Connecter un compte, avec les mêmes réglages que sur
 Android ou Windows, pseudo compris. Le mot de passe est gardé dans le
@@ -66,9 +66,9 @@ other task services and self-signed certificates.
 
 | System | Package |
 |---|---|
-| PureOS Crimson and Dawn, Mobian, Debian 12 and later | `sudo apt install ./taches-memos-mobile_0.2.0-1_arm64.deb` |
-| Fedora | `sudo dnf install ./taches-memos-mobile-0.2.0-1.aarch64.rpm` |
-| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.2.0-1.aarch64.rpm` |
+| PureOS Crimson and Dawn, Mobian, Debian 12 and later | `sudo apt install ./taches-memos-mobile_0.2.1-1_arm64.deb` |
+| Fedora | `sudo dnf install ./taches-memos-mobile-0.2.1-1.aarch64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.2.1-1.aarch64.rpm` |
 
 Then Menu › Settings › Connect an account, with the same settings as on
 Android or Windows, including the nickname. The password is kept in the system
