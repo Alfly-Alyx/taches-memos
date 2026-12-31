@@ -17,3 +17,9 @@ License: Apache-2.0
  Licensed under the Apache License, Version 2.0. On Debian systems, the full
  text is in /usr/share/common-licenses/Apache-2.0; elsewhere, see
  https://www.apache.org/licenses/LICENSE-2.0
+
+Files: protocoles/text-input-unstable-v3.xml
+Copyright: 2012-2013 Intel Corporation, 2015-2016 Jan Arne Petersen,
+ 2017-2018 Red Hat, Inc., 2018 Purism SPC
+License: MIT
+ Full text at the top of the file.

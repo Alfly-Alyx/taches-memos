@@ -51,6 +51,7 @@ int main(int argc, char **argv)
         c->setContextProperty("modeleTaches", &taches);
         c->setContextProperty("modeleMemos", &memos);
         c->setContextProperty("synchro", &synchro);
+        c->setContextProperty("clavier", &clavier);
         c->setContextProperty("apparence", &apparence);
         c->setContextProperty("L", &traducteur);
         c->setContextProperty("versionAppli", app.applicationVersion());

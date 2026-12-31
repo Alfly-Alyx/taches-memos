@@ -7,7 +7,7 @@ if [ ! -f /etapes-faites ]; then
   apt-get update -q
   apt-get install -qy --no-install-recommends g++ cmake ninja-build pkg-config rpm file \
     qt6-base-dev qt6-declarative-dev libqt6opengl6-dev libgl-dev libssh2-1-dev libssl-dev \
-    libargon2-dev libsecret-1-dev libqt6sql6-sqlite
+    libargon2-dev libsecret-1-dev libwayland-dev libwayland-bin libqt6sql6-sqlite
   touch /etapes-faites
 fi
 
@@ -40,7 +40,7 @@ Section: utils
 Priority: optional
 Homepage: https://github.com/Alfly-Alyx/taches-memos
 Installed-Size: $(du -sk $R | cut -f1)
-Depends: libc6 (>= 2.35), libstdc++6 (>= 12), libqt6core6t64 (>= 6.2) | libqt6core6 (>= 6.2), libqt6gui6t64 | libqt6gui6, libqt6network6t64 | libqt6network6, libqt6dbus6t64 | libqt6dbus6, libqt6sql6t64 | libqt6sql6, libqt6sql6-sqlite, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, qt6-wayland, libssh2-1t64 | libssh2-1, libssl3t64 | libssl3, libargon2-1, libsecret-1-0
+Depends: libc6 (>= 2.35), libstdc++6 (>= 12), libqt6core6t64 (>= 6.2) | libqt6core6 (>= 6.2), libqt6gui6t64 | libqt6gui6, libqt6network6t64 | libqt6network6, libqt6dbus6t64 | libqt6dbus6, libqt6sql6t64 | libqt6sql6, libqt6sql6-sqlite, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, qt6-wayland, libssh2-1t64 | libssh2-1, libssl3t64 | libssl3, libargon2-1, libsecret-1-0, libwayland-client0
 Recommends: gnome-keyring | org.freedesktop.secrets, ca-certificates
 Description: tasks and memos for Linux phones
  Lists, steps, due dates, importance and links between tasks and memos.

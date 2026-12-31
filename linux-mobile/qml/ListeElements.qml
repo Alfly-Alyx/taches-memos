@@ -85,7 +85,7 @@ Item {
         Rectangle { width: parent.width; height: 1; color: Theme.trait }
         function valider() {
             // Texte encore en cours de saisie au clavier : pris en compte.
-            Qt.inputMethod.commit()
+            clavier.valider()
             if (magasin.ajouter(o.memos ? "memo" : "task", champ.text))
                 vue.positionViewAtIndex(0, ListView.Contain)
             champ.clear()

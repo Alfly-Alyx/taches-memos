@@ -98,7 +98,7 @@ Page {
                 plein: true
                 text: p.attente ? L.t("Connexion…") : L.t("Connecter")
                 onClicked: {
-                    Qt.inputMethod.commit()
+                    clavier.valider()
                     p.message = ""
                     p.attente = true
                     synchro.connecter({
