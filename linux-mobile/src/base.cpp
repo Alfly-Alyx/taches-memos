@@ -1,5 +1,6 @@
 #include "base.h"
 #include "erreurs.h"
+#include "langue.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -116,7 +117,7 @@ void Base::creer()
 {
     const int version = requete("PRAGMA user_version").value(0).value("user_version").toInt();
     if (version > kSchema)
-        throw Erreur("Base écrite par une version plus récente.");
+        throw Erreur(tr_("Base écrite par une version plus récente."));
     if (version == kSchema)
         return;
     transaction([this] {

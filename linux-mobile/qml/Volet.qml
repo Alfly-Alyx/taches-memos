@@ -12,6 +12,7 @@ Drawer {
     height: parent ? parent.height : 0
     dragMargin: 24
     padding: 0
+    focus: true
     background: Rectangle { color: Theme.volet }
     T.Overlay.modal: Rectangle { color: "#66000000" }
     contentItem: Item {

@@ -1,3 +1,4 @@
+#include "apparence.h"
 #include "base.h"
 #include "clavier.h"
 #include "erreurs.h"
@@ -35,6 +36,7 @@ int main(int argc, char **argv)
         Synchro synchro(base, magasin, fichier);
         Traducteur traducteur;
         Clavier clavier;
+        Apparence apparence;
 
         QQmlApplicationEngine moteur;
         QQmlContext *c = moteur.rootContext();
@@ -42,6 +44,7 @@ int main(int argc, char **argv)
         c->setContextProperty("modeleTaches", &taches);
         c->setContextProperty("modeleMemos", &memos);
         c->setContextProperty("synchro", &synchro);
+        c->setContextProperty("apparence", &apparence);
         c->setContextProperty("L", &traducteur);
         c->setContextProperty("versionAppli", app.applicationVersion());
         moteur.load(QUrl("qrc:/qml/Main.qml"));

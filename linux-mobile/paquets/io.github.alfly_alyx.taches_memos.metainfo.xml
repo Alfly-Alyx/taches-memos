@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.alfly_alyx.taches_memos</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Tasks and memos</name>
+  <name xml:lang="fr">Tâches et mémos</name>
+  <summary>Tasks and memos, synced through your own server</summary>
+  <summary xml:lang="fr">Tâches et mémos, synchronisés par votre serveur</summary>
+  <description>
+    <p>Lists, steps, due dates, importance and links between tasks and memos. Data is encrypted on the phone before it is sent to your SFTP, WebDAV or Nextcloud server. Works with the Android and Windows app.</p>
+    <p xml:lang="fr">Listes, étapes, échéances, importance et liens entre tâches et mémos. Les données sont chiffrées sur le téléphone avant l'envoi sur votre serveur SFTP, WebDAV ou Nextcloud. Compatible avec l'appli Android et Windows.</p>
+  </description>
+  <launchable type="desktop-id">io.github.alfly_alyx.taches_memos.desktop</launchable>
+  <url type="homepage">https://github.com/Alfly-Alyx/taches-memos</url>
+  <developer id="io.github.alfly_alyx">
+    <name>Alfly-Alyx</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">300</display_length>
+  </requires>
+  <supports>
+    <control>touch</control>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-31" type="development"/>
+  </releases>
+</component>

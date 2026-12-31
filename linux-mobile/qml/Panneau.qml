@@ -14,6 +14,7 @@ Popup {
     height: Math.min(defile.contentHeight + 28, parent ? parent.height * 0.88 : 0)
     padding: 0
     modal: true
+    focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     T.Overlay.modal: Rectangle { color: "#66000000" }
     background: Rectangle {
