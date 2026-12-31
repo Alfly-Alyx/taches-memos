@@ -170,9 +170,7 @@ bool Clavier::eventFilter(QObject *objet, QEvent *e)
         m_appui = false;
         QTimer::singleShot(0, this, [this] {
             suivre();
-            // La page a le temps de remonter le champ : le bureau reçoit
-            // tout de suite la bonne position du curseur.
-            QTimer::singleShot(m_pousse ? 50 : 0, this, [this] { actualiser(true); });
+            actualiser(true);
         });
         break;
     default:
@@ -188,6 +186,8 @@ void Clavier::suivre()
     if (saisie == m_recouvre || (saisie && m_appui))
         return;
     m_recouvre = saisie;
+    if (saisie)
+        m_depuis.start();
     emit recouvreChange();
 }
 
@@ -216,8 +216,12 @@ void Clavier::actualiser(bool redemander)
     QObject *avant = m_champ;
     m_champ = f;
     const bool texte = f && demander(f, Qt::ImEnabled).toBool() && !demander(f, Qt::ImReadOnly).toBool();
-    if (texte && m_pousse && m_appui) {
+    if (texte && m_pousse && (m_appui || (m_depuis.isValid() && m_depuis.elapsed() < 50))) {
+        // La page remonte le champ avant que le bureau reçoive la position du
+        // curseur, sinon la fenêtre bougerait un instant.
         m_champ = avant;
+        if (!m_appui)
+            QTimer::singleShot(60, this, [this, redemander] { actualiser(redemander); });
         return;
     }
     // L'appui qui vient d'activer le champ ne compte pas deux fois : certains

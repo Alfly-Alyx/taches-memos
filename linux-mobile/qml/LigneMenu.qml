@@ -1,5 +1,7 @@
 import QtQuick
 
+// Ligne à toucher : icône (dans un carré teinté avec « carre »), texte,
+// détail, flèche.
 Rectangle {
     id: l
     property string icone
@@ -7,33 +9,37 @@ Rectangle {
     property string detail
     property bool active
     property bool danger
+    property bool carre
+    property bool fleche
     signal appui()
+    signal appuiLong()
     width: parent ? parent.width : 0
-    height: Math.max(Theme.cible + 2, textes.height + 16)
+    height: Math.max(carre ? 66 : Theme.cible, textes.height + 20)
     color: zone.pressed ? Theme.tuileAppui : active ? Theme.accentDoux : "transparent"
     Accessible.role: Accessible.Button
     Accessible.name: texte
     Accessible.onPressAction: appui()
+    Rectangle { visible: l.carre; x: 16; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; radius: 8; color: l.danger ? Qt.alpha(Theme.danger, 0.08) : Theme.accentDoux }
     Icone {
-        id: ic
-        x: 20
+        x: l.carre ? 16 : 18
         anchors.verticalCenter: parent.verticalCenter
-        width: 22
+        width: l.carre ? 32 : 22
         nom: l.icone
-        color: l.danger ? Theme.danger : l.active ? Theme.accent : Theme.discret
+        taille: 18
+        color: l.danger ? Theme.danger : l.active || l.carre ? Theme.accent : Theme.discret
     }
     Column {
         id: textes
         anchors.verticalCenter: parent.verticalCenter
-        x: l.icone ? 56 : 20
-        width: parent.width - x - (compte.visible ? compte.width + 28 : 20)
+        x: l.carre ? 64 : l.icone ? 52 : 18
+        width: parent.width - x - (l.fleche ? 44 : 18)
+        spacing: 2
         Text {
             width: parent.width
             text: l.texte
             textFormat: Text.PlainText
             color: l.danger ? Theme.danger : l.active ? Theme.accent : Theme.texte
-            font.pixelSize: Theme.normal
-            font.weight: l.active ? Font.DemiBold : Font.Normal
+            font.pixelSize: l.carre ? Theme.normal : Theme.moyen + 1
             elide: Text.ElideRight
         }
         Text {
@@ -46,16 +52,6 @@ Rectangle {
             wrapMode: Text.Wrap
         }
     }
-    property int nombre: -1
-    Text {
-        id: compte
-        visible: l.nombre >= 0
-        anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
-        text: l.nombre
-        color: Theme.pale
-        font.pixelSize: Theme.petit
-    }
-    // pressAndHold est à gérer par qui utilise la ligne.
-    signal appuiLong()
+    Icone { visible: l.fleche; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } nom: "droite"; taille: 20 }
     MouseArea { id: zone; anchors.fill: parent; onClicked: l.appui(); onPressAndHold: l.appuiLong() }
 }

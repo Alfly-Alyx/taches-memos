@@ -115,8 +115,14 @@ QVariantList Magasin::listes() const
         return pa != pb ? pa < pb : a["created_at"].toLongLong() < b["created_at"].toLongLong();
     });
     QVariantList v;
-    for (const Ligne &l : r)
-        v << QVariantMap{{"id", l["id"]}, {"nom", l["name"]}, {"nombre", nbOuvertes(l["id"].toString())}};
+    for (const Ligne &l : r) {
+        int faites = 0;
+        for (const Ligne &i : m_tables["items"])
+            faites += !supprime(i) && estTache(i) && faite(i) && i["list_id"].toString() == l["id"].toString();
+        const int ouvertes = nbOuvertes(l["id"].toString());
+        v << QVariantMap{{"id", l["id"]}, {"nom", l["name"]}, {"nombre", ouvertes},
+                         {"avancement", faites ? double(faites) / (faites + ouvertes) : 0.0}};
+    }
     return v;
 }
 
@@ -130,6 +136,7 @@ void Magasin::choisirListe(const QString &id)
 void Magasin::choisirPlanifie()
 {
     m_planifie = true;
+    m_periode = -1;
     m_listeId.clear();
     notifier(false);
 }
@@ -141,6 +148,34 @@ void Magasin::filtrer(const QString &texte)
     m_filtre = texte;
     m_mots = sansAccents(texte).split(' ', Qt::SkipEmptyParts);
     notifier(false);
+}
+
+void Magasin::filtrerImportance(int bits)
+{
+    m_filtreImportance = bits;
+    notifier(false);
+}
+
+void Magasin::choisirPeriode(int p)
+{
+    m_periode = p;
+    notifier(false);
+}
+
+int Magasin::periodeDe(const QString &echeance)
+{
+    const QDate auj = QDate::currentDate();
+    const qint64 j = auj.daysTo(QDate::fromString(echeance, Qt::ISODate));
+    return j < 0 ? 0 : j == 0 ? 1 : j == 1 ? 2 : j <= 7 - auj.dayOfWeek() ? 3 : 4;
+}
+
+QString Magasin::nomPeriode(int p)
+{
+    return p == 0 ? tr_("En retard")
+        : p == 1  ? tr_("Aujourd'hui")
+        : p == 2  ? tr_("Demain")
+        : p == 3  ? tr_("Cette semaine")
+                  : tr_("Plus tard");
 }
 
 void Magasin::trierParPriorite(bool oui)
@@ -167,6 +202,10 @@ bool Magasin::visible(const Ligne &i) const
 
 bool Magasin::correspond(const Ligne &i) const
 {
+    if (estTache(i) && m_filtreImportance && !(m_filtreImportance & 1 << i["importance"].toInt()))
+        return false;
+    if (m_planifie && m_periode >= 0 && estTache(i) && !faite(i) && periodeDe(i["due_date"].toString()) != m_periode)
+        return false;
     if (m_mots.isEmpty())
         return true;
     QString foin = i["title"].toString() + " " + i["body"].toString();
@@ -203,7 +242,7 @@ bool Magasin::avant(const Ligne &a, const Ligne &b) const
     return ca != cb ? ca < cb : a["id"].toString() < b["id"].toString();
 }
 
-QStringList Magasin::taches(bool terminees) const
+QStringList Magasin::taches(bool terminees, bool filtre) const
 {
     struct Cle {
         const Ligne *l;
@@ -212,7 +251,7 @@ QStringList Magasin::taches(bool terminees) const
     QList<Cle> r;
     const Table &t = table("items");
     for (auto it = t.cbegin(); it != t.cend(); ++it)
-        if (estTache(*it) && faite(*it) == terminees && visible(*it) && correspond(*it))
+        if (estTache(*it) && faite(*it) == terminees && visible(*it) && (!filtre || correspond(*it)))
             r.append({&*it, !terminees && bloquee(it.key())});
     std::sort(r.begin(), r.end(), [&](const Cle &x, const Cle &y) {
         const Ligne &a = *x.l, &b = *y.l;
@@ -233,12 +272,12 @@ QStringList Magasin::taches(bool terminees) const
     return ids;
 }
 
-QStringList Magasin::memos() const
+QStringList Magasin::memos(bool filtre) const
 {
     QList<const Ligne *> r;
     const Table &t = table("items");
     for (auto it = t.cbegin(); it != t.cend(); ++it)
-        if (!estTache(*it) && visible(*it) && correspond(*it))
+        if (!estTache(*it) && visible(*it) && (!filtre || correspond(*it)))
             r << &*it;
     std::sort(r.begin(), r.end(), [](const Ligne *a, const Ligne *b) {
         return (*a)["updated_at"].toLongLong() > (*b)["updated_at"].toLongLong();
@@ -257,7 +296,19 @@ QVariantMap Magasin::apercu(const QString &id) const
     const Ligne &i = *p;
     const QString due = i["due_date"].toString();
     const Ligne *l = liste(i["list_id"].toString());
+    QStringList attend;
+    if (estTache(i) && !faite(i))
+        for (const QString &a : attendues(id))
+            if (!faite(*element(a)))
+                attend << (*element(a))["title"].toString();
+    const int liens = int(liesA(id).size());
+    const QDateTime modifie = QDateTime::fromMSecsSinceEpoch(i["updated_at"].toLongLong());
+    const QDate auj = QDate::currentDate(), jour = modifie.date();
     return {{"id", id},
+            {"dateCourte", jour == auj ? modifie.toString("HH:mm")
+                 : locale().toString(jour, Langue::anglais() ? (jour.year() == auj.year() ? "MMM d" : "MMM d, yyyy")
+                                                             : (jour.year() == auj.year() ? "d MMM" : "d MMM yyyy"))},
+            {"attend", attend.isEmpty() ? QString() : tr_("Attend : %1").arg(attend.join(", "))},
             {"tache", estTache(i)},
             {"titre", i["title"]},
             {"extrait", i["body"].toString().simplified().left(160)},
@@ -269,7 +320,7 @@ QVariantMap Magasin::apercu(const QString &id) const
             {"duree", i["estimate_minutes"].toInt()},
             {"etapes", etapes(i)},
             {"liste", l && m_listeId.isEmpty() ? (*l)["name"].toString() : QString()},
-            {"liens", int(liesA(id).size())},
+            {"liens", liens == 0 ? QString() : liens == 1 ? tr_("1 lien") : tr_("%1 liens").arg(liens)},
             {"bloquee", bloquee(id)}};
 }
 
@@ -284,7 +335,16 @@ QVariantMap Magasin::fiche(const QString &id) const
     f["listeId"] = l ? (*l)["id"] : QString();
     f["listeNom"] = l ? (*l)["name"].toString() : QString();
     const QDateTime d = QDateTime::fromMSecsSinceEpoch((*i)["updated_at"].toLongLong());
-    f["modifie"] = tr_("Modifié le %1").arg(locale().toString(d, QLocale::ShortFormat));
+    const QString heure = d.toString("HH:mm");
+    f["modifie"] = d.date() == QDate::currentDate()
+        ? tr_("Modifié aujourd'hui à %1").arg(heure)
+        : tr_("Modifié le %1 à %2").arg(locale().toString(d.date(), Langue::anglais() ? "MMMM d, yyyy" : "d MMMM yyyy"), heure);
+    QStringList bloque;
+    for (const Ligne &x : m_tables["deps"])
+        if (!supprime(x) && x["depends_on_id"].toString() == id)
+            if (const Ligne *t = element(x["task_id"].toString()); t && !faite(*t))
+                bloque << (*t)["title"].toString();
+    f["bloque"] = bloque.isEmpty() ? QString() : tr_("Bloque : %1").arg(bloque.join(", "));
     QVariantList liens;
     for (const QString &a : attendues(id))
         liens << QVariantMap{{"id", a}, {"titre", (*element(a))["title"]}, {"attente", true}, {"tache", true}};
@@ -292,7 +352,8 @@ QVariantMap Magasin::fiche(const QString &id) const
         liens << QVariantMap{{"id", o},
                              {"titre", (*element(o))["title"]},
                              {"attente", false},
-                             {"tache", estTache(*element(o))}};
+                             {"tache", estTache(*element(o))},
+                             {"faite", faite(*element(o))}};
     f["relations"] = liens;
     return f;
 }
@@ -308,8 +369,6 @@ QString Magasin::texteEcheance(const QString &iso) const
     if (j == 1)
         return tr_("Demain");
     QString t = locale().toString(d, Langue::anglais() ? "ddd, MMM d" : "ddd d MMM");
-    if (d.year() != QDate::currentDate().year())
-        t += " " + QString::number(d.year());
     return j < 0 ? tr_("En retard · %1").arg(t) : t;
 }
 
@@ -367,6 +426,9 @@ QString Magasin::ajouter(const QString &type, const QString &titre)
               {"due_date", m_planifie && type == u"task" ? QVariant(dateDans(0)) : QVariant()},
               {"estimate_minutes", QVariant()}, {"completed_at", QVariant()},
               {"steps", QVariant()}, {"reminders", QVariant()}});
+    // Période du filtre qui cacherait la nouvelle tâche, datée d'aujourd'hui.
+    if (m_periode != 1)
+        m_periode = -1;
     enregistrer(i, {});
     notifier();
     return i["id"].toString();
@@ -462,12 +524,14 @@ void Magasin::effacer(const QString &id)
     m_supprimes += cibles;
 }
 
-void Magasin::supprimer(const QString &id)
+void Magasin::supprimerTous(const QStringList &ids)
 {
-    if (!element(id))
-        return;
     m_supprimes.clear();
-    m_base.transaction([&] { effacer(id); });
+    m_base.transaction([&] {
+        for (const QString &id : ids)
+            if (element(id))
+                effacer(id);
+    });
     notifier();
 }
 
@@ -803,7 +867,6 @@ void ModeleElements::actualiser()
         cible += m_magasin.taches(true);
 
     const bool planifie = m_magasin.property("planifie").toBool();
-    const QDate auj = QDate::currentDate();
     QHash<QString, QVariantMap> apercus;
     for (const QString &id : cible) {
         QVariantMap a = m_magasin.apercu(id);
@@ -811,12 +874,7 @@ void ModeleElements::actualiser()
         if (a["faite"].toBool()) {
             section = tr_("Terminées");
         } else if (planifie && !m_memos) {
-            const qint64 j = auj.daysTo(QDate::fromString(a["echeance"].toString(), Qt::ISODate));
-            section = j < 0 ? tr_("En retard")
-                : j == 0    ? tr_("Aujourd'hui")
-                : j == 1    ? tr_("Demain")
-                : j <= 7 - auj.dayOfWeek() ? tr_("Cette semaine")
-                                           : tr_("Plus tard");
+            section = Magasin::nomPeriode(Magasin::periodeDe(a["echeance"].toString()));
         }
         a["section"] = section;
         apercus.insert(id, a);

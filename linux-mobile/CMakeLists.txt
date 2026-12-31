@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19)
-project(taches-memos-mobile VERSION 0.1.2 LANGUAGES C CXX)
+project(taches-memos-mobile VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,6 +47,8 @@ install(TARGETS taches-memos-mobile DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES paquets/${ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES paquets/${ID}.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 install(FILES qml/icone.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME ${ID}.svg)
+
+install(FILES qml/polices/Inter-LICENSE.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/taches-memos-mobile)
 
 if(TESTS)
   find_package(Qt6 REQUIRED COMPONENTS Test)

@@ -1,17 +1,23 @@
 import QtQuick
 
-// Actions sur une tâche ou un mémo (appui long, ou ⋮ dans la fiche).
-Panneau {
+// Actions sur une tâche ou un mémo (⋮ de la barre de sélection et de la fiche).
+MenuDeroulant {
     id: m
     property string elementId
-    property bool dansFiche
-    readonly property var e: { magasin.revision; return visible ? magasin.apercu(elementId) : ({}) }
-    signal ouvrir(string id)
-    function montrer(id) { elementId = id; open() }
-    titre: e.titre || ""
-    LigneMenu { visible: !!m.e.tache; icone: "coche"; texte: m.e.faite ? L.t("Remettre à faire") : L.t("Terminer la tâche"); onAppui: { m.close(); magasin.basculerFaite(m.elementId) } }
-    LigneMenu { visible: !m.dansFiche; icone: "modifier"; texte: L.t("Ouvrir"); onAppui: { m.close(); m.ouvrir(m.elementId) } }
-    LigneMenu { icone: "transformer"; texte: m.e.tache ? L.t("Transformer en mémo") : L.t("Transformer en tâche"); onAppui: { m.close(); magasin.transformer(m.elementId) } }
-    LigneMenu { icone: "creerLie"; texte: m.e.tache ? L.t("Créer un mémo lié") : L.t("Créer une tâche liée"); onAppui: { m.close(); m.ouvrir(magasin.creerLie(m.elementId)) } }
-    LigneMenu { icone: "supprimer"; danger: true; texte: L.t("Supprimer"); onAppui: { m.close(); magasin.supprimer(m.elementId) } }
+    signal ouvrirElement(string id)
+    signal lier(string id)
+    function montrer(bouton, id, dansFiche) {
+        elementId = id
+        const t = !!magasin.apercu(id).tache
+        const l = [{ groupe: L.t("Actions courantes") }]
+        if (dansFiche)
+            l.push({ icone: "supprimer", texte: L.t("Supprimer"), danger: true, action: () => magasin.supprimer(id) })
+        else
+            l.push({ icone: "ouvrir", texte: L.t("Ouvrir"), action: () => m.ouvrirElement(id) })
+        l.push({ trait: true }, { groupe: L.t("Transformer") },
+               { icone: "transformer", texte: t ? L.t("Transformer en mémo") : L.t("Transformer en tâche"), action: () => magasin.transformer(id) },
+               { icone: "creerLie", texte: t ? L.t("Créer un mémo lié") : L.t("Créer une tâche liée"), action: () => m.ouvrirElement(magasin.creerLie(id)) },
+               { icone: "lien", texte: t ? L.t("Lier à un mémo…") : L.t("Lier à une tâche…"), action: () => m.lier(id) })
+        ouvrir(bouton, l)
+    }
 }

@@ -11,7 +11,9 @@ ApplicationWindow {
     title: L.t("Tâches et mémos")
     color: Theme.fond
 
-    function fiche(id) { if (id) pile.push("Fiche.qml", { elementId: id }) }
+    // La saisie est finie : le clavier ne se rouvre pas au retour.
+    function finSaisie() { accueil.forceActiveFocus() }
+    function fiche(id) { finSaisie(); if (id) pile.push("Fiche.qml", { elementId: id }) }
     Connections {
         target: pile.currentItem
         ignoreUnknownSignals: true
@@ -24,10 +26,16 @@ ApplicationWindow {
         focus: true
         // Échap ou touche Retour : page précédente.
         Keys.onPressed: ev => {
-            if ((ev.key === Qt.Key_Escape || ev.key === Qt.Key_Back) && depth > 1) {
+            if (ev.key !== Qt.Key_Escape && ev.key !== Qt.Key_Back)
+                return
+            const liste = pages.currentItem
+            if (depth > 1)
                 pop()
-                ev.accepted = true
-            }
+            else if (liste.choisis.length)
+                liste.choisis = []
+            else
+                return
+            ev.accepted = true
         }
         pushEnter: Transition { NumberAnimation { property: "x"; from: pile.width; to: 0; duration: 180; easing.type: Easing.OutCubic } }
         pushExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 1; duration: 180 } }
@@ -41,35 +49,27 @@ ApplicationWindow {
                 Entete {
                     icone: "menu"
                     titre: magasin.titre
-                    onGauche: volet.open()
+                    onGauche: { fenetre.finSaisie(); volet.open() }
                     BoutonIcone {
                         nom: "chercher"
                         couleur: barre.visible ? Theme.accent : Theme.texte
                         Accessible.name: L.t("Filtrer")
-                        onAppui: { barre.visible = !barre.visible; barre.visible ? filtre.forceActiveFocus() : filtre.clear() }
+                        onAppui: { barre.visible = !barre.visible; if (barre.visible) filtre.forceActiveFocus(); else fenetre.toutAfficher() }
                     }
-                    BoutonIcone { nom: "tri"; Accessible.name: L.t("Trier"); onAppui: tri.open() }
                     BoutonIcone {
-                        id: boutonSynchro
-                        visible: synchro.configuree
-                        nom: synchro.erreur && !synchro.enCours ? "probleme" : "synchro"
-                        couleur: synchro.erreur && !synchro.enCours ? Theme.danger : synchro.enCours ? Theme.accent : Theme.texte
-                        Accessible.name: L.t("Synchroniser maintenant")
-                        onAppui: synchro.erreur ? pile.push("Parametres.qml") : synchro.synchroniser(true)
+                        id: boutonTri
+                        nom: "tri"
+                        taille: 20
+                        Accessible.name: L.t("Trier")
+                        onAppui: { fenetre.finSaisie(); tri.ouvrir(boutonTri, [
+                            { texte: L.t("Priorité"), coche: magasin.parPriorite, action: () => magasin.parPriorite = true },
+                            { texte: L.t("Ordre de création"), coche: !magasin.parPriorite, action: () => magasin.parPriorite = false }]) }
                     }
-                }
-                Item {
-                    id: barre
-                    visible: false
-                    width: parent.width
-                    height: 54
-                    Champ {
-                        id: filtre
-                        x: 12
-                        width: parent.width - 24
-                        inputMethodHints: Qt.ImhNoPredictiveText
-                        placeholderText: L.t("Filtrer par mot-clé")
-                        onTextChanged: magasin.filtre = text
+                    BoutonIcone {
+                        nom: !synchro.configuree ? "horsLigne" : synchro.enCours ? "synchro" : synchro.erreur ? "probleme" : "enLigne"
+                        opacity: synchro.enCours ? 0.5 : 1
+                        Accessible.name: synchro.configuree ? L.t("Synchroniser maintenant") : L.t("Connecter un compte")
+                        onAppui: !synchro.configuree ? pile.push("Connexion.qml") : synchro.erreur ? pile.push("Parametres.qml") : synchro.synchroniser(true)
                     }
                 }
                 Row {
@@ -81,13 +81,74 @@ ApplicationWindow {
                             required property string modelData
                             readonly property bool actif: pages.currentIndex === index
                             width: accueil.width / 2
-                            height: 44
+                            height: 48
                             Accessible.role: Accessible.PageTab
                             Accessible.name: modelData
                             Accessible.onPressAction: pages.currentIndex = index
-                            Text { anchors.centerIn: parent; text: onglet.modelData; color: onglet.actif ? Theme.accent : Theme.discret; font.pixelSize: Theme.normal; font.weight: Font.DemiBold }
-                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: onglet.actif ? 2 : 1; color: onglet.actif ? Theme.accent : Theme.trait }
+                            Text { id: nomOnglet; anchors.centerIn: parent; text: onglet.modelData; color: onglet.actif ? Theme.texte : Theme.discret; font.pixelSize: 13; font.weight: onglet.actif ? Font.DemiBold : Font.Medium }
+                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.trait }
+                            Item {
+                                visible: onglet.actif
+                                anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                                width: nomOnglet.width
+                                height: 3
+                                clip: true
+                                Rectangle { width: parent.width; height: 6; radius: 3; color: Theme.accent }
+                            }
                             MouseArea { anchors.fill: parent; onClicked: pages.currentIndex = onglet.index }
+                        }
+                    }
+                }
+                Column {
+                    id: barre
+                    visible: false
+                    x: 12
+                    width: parent.width - 24
+                    topPadding: 10
+                    bottomPadding: 2
+                    spacing: 8
+                    TextField {
+                        id: filtre
+                        width: parent.width
+                        height: 38
+                        leftPadding: 36
+                        rightPadding: 36
+                        color: Theme.texte
+                        font.pixelSize: Theme.moyen
+                        inputMethodHints: Qt.ImhNoPredictiveText
+                        placeholderText: L.t("Filtrer par mot-clé")
+                        placeholderTextColor: Theme.pale
+                        selectionColor: Theme.accent
+                        selectedTextColor: Theme.surAccent
+                        onTextChanged: magasin.filtre = text
+                        background: Rectangle { radius: 8; color: Theme.survol; border.width: filtre.activeFocus ? 1.2 : 0; border.color: Theme.accent }
+                        Icone { x: 9; anchors.verticalCenter: parent.verticalCenter; nom: "chercher"; taille: 18 }
+                        BoutonIcone { visible: filtre.length > 0; anchors.right: parent.right; width: 38; height: 38; nom: "fermer"; taille: 16; couleur: Theme.discret; Accessible.name: L.t("Effacer"); onAppui: filtre.clear() }
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: 6
+                        Repeater {
+                            model: pages.currentIndex === 0 ? [[3, L.t("Haute"), "importance"], [2, L.t("Normale"), "drapeau"], [1, L.t("Basse"), "drapeau"], [0, L.t("Sans"), "sans"]] : []
+                            Pastille {
+                                required property var modelData
+                                petite: true
+                                icone: modelData[2]
+                                texte: modelData[1]
+                                active: (magasin.filtreImportance & 1 << modelData[0]) !== 0
+                                onAppui: magasin.filtreImportance ^= 1 << modelData[0]
+                            }
+                        }
+                        Text {
+                            visible: magasin.filtreImportance !== 0 || magasin.filtre
+                            height: 30
+                            leftPadding: 8
+                            verticalAlignment: Text.AlignVCenter
+                            text: L.t("Tout afficher")
+                            color: Theme.discret
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            TapHandler { onTapped: fenetre.toutAfficher() }
                         }
                     }
                 }
@@ -96,19 +157,15 @@ ApplicationWindow {
                 id: pages
                 anchors.fill: parent
                 clip: true
-                ListeElements { onOuvrir: id => fenetre.fiche(id); onMenu: id => menuElement.montrer(id) }
-                ListeElements { memos: true; onOuvrir: id => fenetre.fiche(id); onMenu: id => menuElement.montrer(id) }
+                onCurrentIndexChanged: fenetre.finSaisie()
+                ListeElements { onOuvrir: id => fenetre.fiche(id) }
+                ListeElements { memos: true; onOuvrir: id => fenetre.fiche(id) }
             }
         }
     }
 
-    MenuElement { id: menuElement; onOuvrir: id => fenetre.fiche(id) }
-    Panneau {
-        id: tri
-        titre: L.t("Trier les tâches")
-        LigneMenu { texte: L.t("Priorité"); detail: L.t("Importance et échéance"); active: magasin.parPriorite; onAppui: { magasin.parPriorite = true; tri.close() } }
-        LigneMenu { texte: L.t("Ordre de création"); active: !magasin.parPriorite; onAppui: { magasin.parPriorite = false; tri.close() } }
-    }
+    function toutAfficher() { filtre.clear(); magasin.filtreImportance = 0 }
+    MenuDeroulant { id: tri }
     Volet {
         id: volet
         interactive: pile.depth === 1
@@ -116,13 +173,15 @@ ApplicationWindow {
         onNommer: (id, nom) => { dialogueNom.idListe = id; nomListe.text = nom; dialogueNom.open(); nomListe.forceActiveFocus() }
         onSupprimer: (id, nom) => { dialogueSuppression.idListe = id; dialogueSuppression.nom = nom; dialogueSuppression.open() }
     }
-    Panneau {
+    Dialogue {
         id: dialogueNom
         property string idListe
-        focus: true
         titre: idListe ? L.t("Renommer la liste") : L.t("Nouvelle liste")
-        function valider() {
+        possible: nomListe.text.trim() || nomListe.preeditText
+        onValide: {
             clavier.valider()
+            if (!nomListe.text.trim())
+                return
             if (idListe)
                 magasin.renommerListe(idListe, nomListe.text)
             else
@@ -130,17 +189,16 @@ ApplicationWindow {
             close()
             volet.close()
         }
-        Champ { id: nomListe; x: 18; width: parent.width - 36; placeholderText: L.t("Nom"); onAccepted: dialogueNom.valider() }
-        Item { width: 1; height: 12 }
-        Bouton { x: 18; width: parent.width - 36; plein: true; text: L.t("Enregistrer"); onClicked: dialogueNom.valider() }
+        Champ { id: nomListe; x: 24; width: parent.width - 48; fond: Theme.carte; placeholderText: L.t("Nom"); onAccepted: dialogueNom.valide() }
     }
-    Panneau {
+    Dialogue {
         id: dialogueSuppression
         property string idListe
         property string nom
         titre: L.t("Supprimer la liste « %1 » ?").arg(nom)
-        Text { x: 20; width: parent.width - 40; bottomPadding: 14; wrapMode: Text.Wrap; text: L.t("Ses tâches et ses mémos seront supprimés aussi."); color: Theme.discret; font.pixelSize: Theme.normal }
-        Bouton { x: 18; width: parent.width - 36; danger: true; text: L.t("Supprimer"); onClicked: { magasin.supprimerListe(dialogueSuppression.idListe); dialogueSuppression.close(); volet.close() } }
+        valider: L.t("Supprimer")
+        onValide: { magasin.supprimerListe(idListe); close(); volet.close() }
+        Text { x: 24; width: parent.width - 48; wrapMode: Text.Wrap; text: L.t("Ses tâches et ses mémos seront supprimés aussi."); color: Theme.texte; font.pixelSize: Theme.moyen }
     }
 
     // « Supprimé · Annuler », au-dessus du champ d'ajout.
@@ -153,7 +211,7 @@ ApplicationWindow {
         height: 48
         radius: 10
         color: Theme.sombre ? "#EDEDEF" : "#2B2B2E"
-        y: parent.height - (pile.depth === 1 ? 74 : 12) - height
+        y: parent.height - (pile.depth === 1 ? 80 : 12) - height
         visible: opacity > 0
         opacity: montree ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140 } }

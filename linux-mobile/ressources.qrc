@@ -7,7 +7,13 @@
     <file>qml/Pastille.qml</file>
     <file>qml/Bouton.qml</file>
     <file>qml/Champ.qml</file>
-    <file>qml/Panneau.qml</file>
+    <file>qml/ZoneTexte.qml</file>
+    <file>qml/ChoixDate.qml</file>
+    <file>qml/Dialogue.qml</file>
+    <file>qml/MenuDeroulant.qml</file>
+    <file>qml/BarreSelection.qml</file>
+    <file>qml/Anneau.qml</file>
+    <file>qml/Selecteur.qml</file>
     <file>qml/LigneMenu.qml</file>
     <file>qml/Defilant.qml</file>
     <file>qml/Entete.qml</file>
@@ -22,6 +28,10 @@
     <file>qml/MenuElement.qml</file>
     <file>qml/qmldir</file>
     <file>qml/icones.otf</file>
+    <file>qml/polices/Inter-Regular.ttf</file>
+    <file>qml/polices/Inter-Medium.ttf</file>
+    <file>qml/polices/Inter-SemiBold.ttf</file>
+    <file>qml/polices/InterDisplay-SemiBold.ttf</file>
     <file>traductions/en.json</file>
   </qresource>
 </RCC>

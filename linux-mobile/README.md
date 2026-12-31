@@ -8,21 +8,21 @@ elle lit et écrit le même espace de synchronisation chiffré.
 
 **Comprend :** tâches, mémos, étapes, listes, échéance, importance, durée,
 liens, tâches en attente d'une autre, vue Planifié, filtre par mot-clé,
-annulation d'une suppression, synchronisation SFTP, Nextcloud et WebDAV,
+annulation d'une suppression, sélection multiple par appui long, synchronisation SFTP, Nextcloud et WebDAV,
 thème clair ou sombre, français et anglais.
 
 **Ne comprend pas encore :** les rappels (ceux des autres appareils sont
-conservés, mais ne sonnent pas ici), la sélection multiple, l'import de
-fichiers, FTPS, Google Drive, OneDrive, les autres services de tâches et les
+conservés, mais ne sonnent pas ici), l'import de fichiers, la sauvegarde des
+réglages, la couleur d'accent, FTPS, Google Drive, OneDrive, les autres services de tâches et les
 certificats auto-signés.
 
 ## Installer
 
 | Système | Paquet |
 |---|---|
-| PureOS Crimson et Dawn, Mobian, Debian 12 et suivants | `sudo apt install ./taches-memos-mobile_0.1.2-1_arm64.deb` |
-| Fedora | `sudo dnf install ./taches-memos-mobile-0.1.2-1.aarch64.rpm` |
-| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.1.2-1.aarch64.rpm` |
+| PureOS Crimson et Dawn, Mobian, Debian 12 et suivants | `sudo apt install ./taches-memos-mobile_0.2.0-1_arm64.deb` |
+| Fedora | `sudo dnf install ./taches-memos-mobile-0.2.0-1.aarch64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.2.0-1.aarch64.rpm` |
 
 Puis Menu › Paramètres › Connecter un compte, avec les mêmes réglages que sur
 Android ou Windows, pseudo compris. Le mot de passe est gardé dans le
@@ -55,20 +55,20 @@ Windows app, it reads and writes the same encrypted sync space.
 
 **Included:** tasks, memos, steps, lists, due date, importance, duration,
 links, tasks waiting for another one, Planned view, keyword filter, undo after
-deleting, SFTP, Nextcloud and WebDAV sync, light or dark theme, English and
+deleting, multiple selection by long press, SFTP, Nextcloud and WebDAV sync, light or dark theme, English and
 French.
 
 **Not included yet:** reminders (those set on other devices are kept, but do
-not ring here), multiple selection, file import, FTPS, Google Drive, OneDrive,
+not ring here), file import, settings backup, accent colour, FTPS, Google Drive, OneDrive,
 other task services and self-signed certificates.
 
 ## Install
 
 | System | Package |
 |---|---|
-| PureOS Crimson and Dawn, Mobian, Debian 12 and later | `sudo apt install ./taches-memos-mobile_0.1.2-1_arm64.deb` |
-| Fedora | `sudo dnf install ./taches-memos-mobile-0.1.2-1.aarch64.rpm` |
-| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.1.2-1.aarch64.rpm` |
+| PureOS Crimson and Dawn, Mobian, Debian 12 and later | `sudo apt install ./taches-memos-mobile_0.2.0-1_arm64.deb` |
+| Fedora | `sudo dnf install ./taches-memos-mobile-0.2.0-1.aarch64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.2.0-1.aarch64.rpm` |
 
 Then Menu › Settings › Connect an account, with the same settings as on
 Android or Windows, including the nickname. The password is kept in the system

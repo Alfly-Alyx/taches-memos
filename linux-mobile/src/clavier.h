@@ -62,6 +62,7 @@ private:
     QPointer<QObject> m_champ;
     QString m_propose;
     QElapsedTimer m_demande;
+    QElapsedTimer m_depuis;
     QTimer m_etat;
     /// Bureau dont le clavier recouvre l'appli.
     bool m_pousse = false;
