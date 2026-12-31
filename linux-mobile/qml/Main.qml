@@ -55,7 +55,7 @@ ApplicationWindow {
                         nom: synchro.erreur && !synchro.enCours ? "probleme" : "synchro"
                         couleur: synchro.erreur && !synchro.enCours ? Theme.danger : synchro.enCours ? Theme.accent : Theme.texte
                         Accessible.name: L.t("Synchroniser maintenant")
-                        onAppui: synchro.erreur ? pile.push("Parametres.qml") : synchro.synchroniser()
+                        onAppui: synchro.erreur ? pile.push("Parametres.qml") : synchro.synchroniser(true)
                     }
                 }
                 Item {

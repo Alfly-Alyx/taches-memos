@@ -38,7 +38,8 @@ public:
     /// À la fermeture : envoie ce qui reste, en attendant au plus [ms].
     void viderAvantFermeture(int ms);
 
-    Q_INVOKABLE void synchroniser();
+    /// [demande] : par l'utilisateur, et non d'elle-même.
+    Q_INVOKABLE void synchroniser(bool demande = false);
     /// {type: "sftp"|"webdav"|"nextcloud", serveur, port, identifiant,
     ///  motDePasse, clePrivee, phraseCle, pseudo}
     Q_INVOKABLE void connecter(const QVariantMap &saisie);
@@ -56,7 +57,6 @@ private:
     void finir(std::shared_ptr<Travail> t);
     void programmer();
     void etatAppli(Qt::ApplicationState etat);
-    void enregistrerCompte(const Travail &t);
 
     Base &m_base;
     Magasin &m_magasin;
@@ -66,6 +66,7 @@ private:
     QByteArray m_cle;
     bool m_configuree = false;
     bool m_encore = false;
+    bool m_secretsRefuses = false;
     bool m_actif = true;
     int m_calmes = 0;
     QString m_erreur;

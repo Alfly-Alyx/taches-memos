@@ -8,12 +8,37 @@
 
 #include <QEventLoop>
 #include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 
 namespace {
 constexpr int kApresModif = 10 * 1000;
 constexpr int kPeriode = 5 * 60 * 1000;
 constexpr int kPeriodeMax = 30 * 60 * 1000;
+
+void enregistrerSecrets(const Compte &c, const QByteArray &cle)
+{
+    Secrets::ecrire(QString::fromUtf8(QJsonDocument(QJsonObject{
+        {"cle", QString::fromLatin1(cle.toBase64())},
+        {"mot_de_passe", c.motDePasse},
+        {"cle_privee", c.clePrivee},
+        {"phrase_cle", c.phraseCle}}).toJson(QJsonDocument::Compact)));
+}
+
+/// Complète le compte avec ses secrets et rend la clé de l'espace.
+QByteArray lireSecrets(Compte &c, bool motDePasseAussi)
+{
+    const QJsonObject o = QJsonDocument::fromJson(Secrets::lire().toUtf8()).object();
+    const QByteArray cle = QByteArray::fromBase64(o["cle"].toString().toLatin1());
+    if (cle.size() != 32)
+        throw Erreur(tr_("Mot de passe introuvable dans le trousseau : reconnectez le compte."));
+    if (motDePasseAussi)
+        c.motDePasse = o["mot_de_passe"].toString();
+    c.clePrivee = o["cle_privee"].toString();
+    c.phraseCle = o["phrase_cle"].toString();
+    return cle;
+}
 }
 
 /// Ce qui passe au fil de synchronisation, et ce qui en revient.
@@ -22,6 +47,8 @@ struct Synchro::Travail {
     QByteArray cle;
     QString idConnu;
     bool connexion = false;
+    /// Compte déjà connecté dont les secrets sont encore dans le trousseau.
+    bool lireSecrets = false;
     // Résultat.
     Bilan bilan;
     QString idEspace;
@@ -37,8 +64,8 @@ Synchro::Synchro(Base &base, Magasin &magasin, QString fichierBase, QObject *par
     m_periodique.setSingleShot(true);
     // Quelques secondes d'écart sont sans importance : moins de réveils.
     m_periodique.setTimerType(Qt::VeryCoarseTimer);
-    connect(&m_apresModif, &QTimer::timeout, this, &Synchro::synchroniser);
-    connect(&m_periodique, &QTimer::timeout, this, &Synchro::synchroniser);
+    connect(&m_apresModif, &QTimer::timeout, this, [this] { synchroniser(); });
+    connect(&m_periodique, &QTimer::timeout, this, [this] { synchroniser(); });
     connect(&magasin, &Magasin::modifie, this, [this] {
         if (m_configuree)
             m_apresModif.start();
@@ -60,16 +87,6 @@ void Synchro::demarrer()
         return;
     m_compte = Compte::depuisJson(compte);
     m_configuree = true;
-    try {
-        m_cle = QByteArray::fromBase64(Secrets::lire("cle_espace").toLatin1());
-        m_compte.motDePasse = Secrets::lire("mot_de_passe");
-        m_compte.clePrivee = Secrets::lire("cle_privee");
-        m_compte.phraseCle = Secrets::lire("phrase_cle");
-        if (m_cle.size() != 32)
-            m_erreur = tr_("Mot de passe introuvable dans le trousseau : reconnectez le compte.");
-    } catch (const Erreur &e) {
-        m_erreur = e.message();
-    }
     emit change();
     synchroniser();
 }
@@ -83,9 +100,10 @@ QString Synchro::derniere() const
         .toString(QDateTime::fromMSecsSinceEpoch(t), QLocale::ShortFormat);
 }
 
-void Synchro::synchroniser()
+void Synchro::synchroniser(bool demande)
 {
-    if (!m_configuree || m_cle.size() != 32)
+    // Trousseau resté fermé : ne pas redemander sans cesse son mot de passe.
+    if (!m_configuree || (m_secretsRefuses && !demande))
         return;
     if (m_fil) {
         m_encore = true;
@@ -94,6 +112,7 @@ void Synchro::synchroniser()
     auto t = std::make_shared<Travail>();
     t->compte = m_compte;
     t->cle = m_cle;
+    t->lireSecrets = m_cle.isEmpty();
     lancer(t);
 }
 
@@ -134,6 +153,7 @@ void Synchro::changerMotDePasse(const QString &mdp)
     t->compte = m_compte;
     t->compte.motDePasse = mdp;
     t->cle = m_cle;
+    t->lireSecrets = m_cle.isEmpty();
     t->idConnu = m_base.reglage("sync_space_id");
     t->connexion = true;
     lancer(t);
@@ -146,12 +166,15 @@ void Synchro::lancer(std::shared_ptr<Travail> t)
     m_encore = false;
     m_fil = QThread::create([t, fichier = m_fichier, appareil = m_appareil] {
         try {
+            if (t->lireSecrets)
+                t->cle = lireSecrets(t->compte, !t->connexion);
             const auto stockage = ouvrirStockage(t->compte);
             Base base(fichier);
             if (t->connexion) {
                 stockage->verifier();
                 const Espace e = ouvrirEspace(*stockage, t->compte.secretAcces(), t->cle, t->idConnu);
                 t->cle = e.chiffreur.cle();
+                enregistrerSecrets(t->compte, t->cle);
                 t->idEspace = e.id;
                 // Autre espace qu'avant : tout est à lire et à envoyer.
                 if (base.reglage("sync_space_id") != e.id) {
@@ -175,15 +198,17 @@ void Synchro::finir(std::shared_ptr<Travail> t)
 {
     m_fil->deleteLater();
     m_fil = nullptr;
-    QString erreur = t->erreur;
+    const QString erreur = t->erreur;
     // Connecté, même si le premier échange a échoué : le compte est bon.
     if (t->connexion && !t->idEspace.isEmpty()) {
-        try {
-            enregistrerCompte(*t);
-        } catch (const Erreur &e) {
-            erreur = e.message();
-        }
+        m_base.ecrireReglage("compte", t->compte.versJson());
+        m_configuree = true;
     }
+    if (t->cle.size() == 32 && (!t->connexion || !t->idEspace.isEmpty())) {
+        m_compte = t->compte;
+        m_cle = t->cle;
+    }
+    m_secretsRefuses = m_configuree && m_cle.isEmpty();
     if (t->bilan.recus > 0)
         m_magasin.relire();
     m_calmes = t->bilan.recus + t->bilan.envoyes == 0 ? m_calmes + 1 : 0;
@@ -211,18 +236,6 @@ void Synchro::finir(std::shared_ptr<Travail> t)
         programmer();
 }
 
-void Synchro::enregistrerCompte(const Travail &t)
-{
-    Secrets::ecrire("cle_espace", QString::fromLatin1(t.cle.toBase64()));
-    Secrets::ecrire("mot_de_passe", t.compte.motDePasse);
-    Secrets::ecrire("cle_privee", t.compte.clePrivee);
-    Secrets::ecrire("phrase_cle", t.compte.phraseCle);
-    m_base.ecrireReglage("compte", t.compte.versJson());
-    m_compte = t.compte;
-    m_cle = t.cle;
-    m_configuree = true;
-}
-
 void Synchro::deconnecter()
 {
     if (m_fil)
@@ -235,8 +248,7 @@ void Synchro::deconnecter()
     m_cle.clear();
     m_erreur.clear();
     try {
-        for (const char *c : {"cle_espace", "mot_de_passe", "cle_privee", "phrase_cle"})
-            Secrets::ecrire(c, {});
+        Secrets::ecrire({});
     } catch (const Erreur &e) {
         m_erreur = e.message();
     }
@@ -270,8 +282,10 @@ void Synchro::etatAppli(Qt::ApplicationState etat)
 
 void Synchro::viderAvantFermeture(int ms)
 {
-    if (!m_configuree || m_cle.size() != 32)
+    if (!m_configuree || m_cle.isEmpty()) {
+        Secrets::abandonner();
         return;
+    }
     QEventLoop boucle;
     QTimer::singleShot(ms, &boucle, &QEventLoop::quit);
     const auto suite = [this, &boucle] {

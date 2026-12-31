@@ -22,11 +22,9 @@ Page {
                 p.StackView.view.pop(null)
         }
     }
-    Flickable {
+    Defilant {
         anchors.fill: parent
         contentHeight: col.height + 30
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
         Column {
             id: col
             x: 18
@@ -64,9 +62,10 @@ Page {
             Nom { visible: !p.sftp || !p.parCle; text: L.t("Mot de passe") }
             Champ { id: mdp; visible: !p.sftp || !p.parCle; width: parent.width; echoMode: voir.checked ? TextInput.Normal : TextInput.Password; inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData }
             Row {
+                x: -14
                 visible: mdp.visible
                 height: 40
-                Rond { id: voir; property bool checked; coche: checked; x: -14; height: 40; taille: 18; onBascule: checked = !checked }
+                Rond { id: voir; property bool checked; coche: checked; height: 40; taille: 18; onBascule: checked = !checked }
                 Text { height: 40; verticalAlignment: Text.AlignVCenter; text: L.t("Afficher le mot de passe"); color: Theme.discret; font.pixelSize: Theme.petit + 1; TapHandler { onTapped: voir.checked = !voir.checked } }
             }
             Nom { visible: p.sftp && p.parCle; text: L.t("Clé privée (texte complet)") }
@@ -89,11 +88,12 @@ Page {
             Nom { visible: cle.visible; text: L.t("Phrase de la clé, si elle en a une") }
             Champ { id: phrase; visible: cle.visible; width: parent.width; echoMode: TextInput.Password }
             Nom { text: L.t("Pseudo") }
-            Champ { id: pseudo; width: parent.width; inputMethodHints: Qt.ImhNoPredictiveText }
+            Champ { id: pseudo; width: parent.width; onAccepted: connecter.clicked(); inputMethodHints: Qt.ImhNoPredictiveText }
             Aide { text: L.t("Chaque personne a son espace sur le serveur, à son pseudo.") }
             Text { visible: text; width: parent.width; wrapMode: Text.Wrap; topPadding: 14; text: p.message; color: Theme.danger; font.pixelSize: Theme.normal }
             Item { width: 1; height: 18 }
             Bouton {
+                id: connecter
                 width: parent.width
                 plein: true
                 text: p.attente ? L.t("Connexion…") : L.t("Connecter")

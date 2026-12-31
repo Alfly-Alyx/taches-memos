@@ -15,6 +15,8 @@ Apparence::Apparence(QObject *parent) : QObject(parent)
     const QString service = QStringLiteral("org.freedesktop.portal.Desktop");
     const QString chemin = QStringLiteral("/org/freedesktop/portal/desktop");
     const QString interface = QStringLiteral("org.freedesktop.portal.Settings");
+    // Sinon Qt ne reconnaît pas encore ce type et refuse la connexion.
+    qRegisterMetaType<QDBusVariant>("QDBusVariant");
     QDBusConnection bus = QDBusConnection::sessionBus();
     bus.connect(service, chemin, interface, QStringLiteral("SettingChanged"), this,
                 SLOT(regle(QString, QString, QDBusVariant)));

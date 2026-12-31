@@ -47,21 +47,9 @@ Page {
         onGauche: f.StackView.view.pop()
         BoutonIcone { nom: "points"; Accessible.name: L.t("Actions"); onAppui: { f.enregistrer(); actions.open() } }
     }
-    Flickable {
-        id: defile
+    Defilant {
         anchors.fill: parent
         contentHeight: col.height + 24
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollIndicator.vertical: ScrollIndicator {}
-        // Garde le curseur de la note visible au-dessus du clavier.
-        function montrer(champ, r) {
-            const y = champ.mapToItem(contentItem, 0, r.y).y
-            if (y < contentY)
-                contentY = Math.max(0, y - 12)
-            else if (y + r.height > contentY + height)
-                contentY = y + r.height - height + 12
-        }
         Column {
             id: col
             x: 18
@@ -161,7 +149,6 @@ Page {
                 background: Rectangle { radius: 12; color: Theme.tuile }
                 onTextChanged: if (activeFocus) attente.restart()
                 onActiveFocusChanged: if (!activeFocus) f.enregistrer()
-                onCursorRectangleChanged: if (activeFocus) defile.montrer(note, cursorRectangle)
             }
             Sous { text: L.t("Liens") }
             Repeater {

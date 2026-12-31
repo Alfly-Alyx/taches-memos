@@ -12,6 +12,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QScreen>
 #include <QStandardPaths>
 
 int main(int argc, char **argv)
@@ -20,6 +21,12 @@ int main(int argc, char **argv)
     QGuiApplication::setApplicationVersion(VERSION_APPLI);
     QGuiApplication::setDesktopFileName("io.github.alfly_alyx.taches_memos");
     QGuiApplication app(argc, argv);
+
+    // Sur un téléphone, la fenêtre occupe tout l'écran : pas de barre de
+    // titre dessinée par Qt.
+    const QSize ecran = app.primaryScreen()->size();
+    if (qMin(ecran.width(), ecran.height()) < 600)
+        qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
 
     Langue::charger();
     // Style de base de Qt : le plus léger, les couleurs sont dans Theme.qml.
