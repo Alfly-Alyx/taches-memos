@@ -14,7 +14,7 @@ Flickable {
     onCurseurChanged: Qt.callLater(montrer)
     onHeightChanged: Qt.callLater(montrer)
     // Hauteur que le clavier peut cacher quand il recouvre l'appli.
-    readonly property real cache: clavier.recouvre ? Window.height * 0.55 : 0
+    readonly property real cache: clavier.recouvre ? clavier.hauteur || Window.height * 0.55 : 0
     bottomMargin: cache
     onCacheChanged: Qt.callLater(() => { returnToBounds(); montrer() })
     function montrer() {

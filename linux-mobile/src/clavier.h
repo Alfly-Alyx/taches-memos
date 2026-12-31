@@ -20,14 +20,18 @@ class Clavier : public QObject {
     Q_OBJECT
     /// Une saisie est en cours sur un bureau dont le clavier recouvre
     /// l'appli : GNOME Shell mobile ne réduit pas la fenêtre, il la pousse
-    /// hors de l'écran si le curseur est trop bas. La saisie doit alors tenir
-    /// dans le haut de l'écran.
+    /// hors de l'écran si le curseur est trop bas.
     Q_PROPERTY(bool recouvre READ recouvre NOTIFY recouvreChange)
+    /// Bas de la fenêtre caché par ce clavier : les pages gardent la saisie
+    /// juste au-dessus. 0 si rien n'est caché, ou si la hauteur est inconnue
+    /// (Qt parle lui-même au clavier) : la saisie passe alors en haut.
+    Q_PROPERTY(qreal hauteur READ hauteur NOTIFY recouvreChange)
 public:
     explicit Clavier(QObject *parent = nullptr);
     ~Clavier() override;
 
     bool recouvre() const { return m_recouvre; }
+    qreal hauteur() const;
 
     /// Valide le texte proposé par le clavier et pas encore confirmé.
     Q_INVOKABLE void valider();
@@ -62,7 +66,6 @@ private:
     QPointer<QObject> m_champ;
     QString m_propose;
     QElapsedTimer m_demande;
-    QElapsedTimer m_depuis;
     QTimer m_etat;
     /// Bureau dont le clavier recouvre l'appli.
     bool m_pousse = false;

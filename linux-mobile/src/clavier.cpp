@@ -186,9 +186,23 @@ void Clavier::suivre()
     if (saisie == m_recouvre || (saisie && m_appui))
         return;
     m_recouvre = saisie;
-    if (saisie)
-        m_depuis.start();
     emit recouvreChange();
+}
+
+// GNOME Shell ne dit pas à l'appli quelle place prend son clavier. Le calcul
+// est le même que le sien (js/ui/keyboard.js, version mobile) : des touches une
+// fois et demie plus hautes que larges, et 8 points au-dessus.
+qreal Clavier::hauteur() const
+{
+    if (!m_recouvre || !m_saisie)
+        return 0;
+    const QSizeF e = QGuiApplication::primaryScreen()->geometry().size();
+    // Linux Mobile Shell 3 : clavier de 11,5 colonnes sans rangée de
+    // suggestions. Ailleurs, le cas le plus haut : 10 colonnes et suggestions.
+    static const bool lms = qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(u"LinuxMobileShell");
+    const qreal touches = e.width() * 4 / (lms ? 11.5 : 10);
+    const qreal barre = 18; // barre du bas, hors de la fenêtre
+    return qMin((lms ? 8 : 44) + (e.width() > e.height() ? touches / 1.5 : touches * 1.5), e.height() * 0.55 - barre);
 }
 
 void Clavier::entrer(bool dedans)
@@ -216,12 +230,9 @@ void Clavier::actualiser(bool redemander)
     QObject *avant = m_champ;
     m_champ = f;
     const bool texte = f && demander(f, Qt::ImEnabled).toBool() && !demander(f, Qt::ImReadOnly).toBool();
-    if (texte && m_pousse && (m_appui || (m_depuis.isValid() && m_depuis.elapsed() < 50))) {
-        // La page remonte le champ avant que le bureau reçoive la position du
-        // curseur, sinon la fenêtre bougerait un instant.
+    if (texte && m_pousse && m_appui) {
+        // Le clavier s'ouvre quand le doigt se lève, avec le champ qui monte.
         m_champ = avant;
-        if (!m_appui)
-            QTimer::singleShot(60, this, [this, redemander] { actualiser(redemander); });
         return;
     }
     // L'appui qui vient d'activer le champ ne compte pas deux fois : certains
@@ -274,7 +285,10 @@ void Clavier::envoyerEtat()
                                                autour.left(ancre).toUtf8().size());
 
     const QRect r = QGuiApplication::inputMethod()->cursorRectangle().toRect();
-    zwp_text_input_v3_set_cursor_rectangle(m_saisie, r.x(), r.y(), qMax(1, r.width()), qMax(1, r.height()));
+    // GNOME Shell pousse la fenêtre si le curseur est sous le clavier. L'appli
+    // place déjà la saisie au-dessus : elle annonce une position haute.
+    const int y = m_pousse ? qMin(r.y(), 80) : r.y();
+    zwp_text_input_v3_set_cursor_rectangle(m_saisie, r.x(), y, qMax(1, r.width()), qMax(1, r.height()));
     zwp_text_input_v3_commit(m_saisie);
     wl_display_flush(connexionDeQt);
 }

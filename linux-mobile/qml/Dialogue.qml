@@ -2,8 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Templates as T
 
-// Boîte de dialogue au milieu de l'écran, ou en haut pendant une saisie si le
-// clavier recouvre l'appli. « Annuler » et le bouton de validation en bas.
+// Boîte de dialogue au milieu de la place laissée par le clavier. « Annuler » et le bouton de validation en bas.
 Popup {
     id: d
     property string titre
@@ -15,7 +14,7 @@ Popup {
     parent: T.Overlay.overlay
     width: parent ? Math.min(parent.width - 48, 420) : 300
     x: parent ? (parent.width - width) / 2 : 0
-    y: !parent ? 0 : clavier.recouvre && visible ? 16 : (parent.height - height) / 2
+    y: !parent ? 0 : clavier.recouvre && visible ? Math.max(16, clavier.hauteur ? (parent.height - clavier.hauteur - height) / 2 : 0) : (parent.height - height) / 2
     height: Math.min(implicitContentHeight, parent ? parent.height - 32 : 600)
     padding: 0
     modal: true
