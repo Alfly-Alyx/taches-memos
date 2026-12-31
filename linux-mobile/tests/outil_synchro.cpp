@@ -61,7 +61,7 @@ int main(int argc, char **argv)
         for (const Ligne &l : base.lire("items"))
             if (l["deleted"].toInt() == 0) {
                 QJsonObject x = QJsonObject::fromVariantMap(l);
-                x["liens"] = m.apercu(l["id"].toString())["liens"].toInt();
+                x["liens"] = m.fiche(l["id"].toString())["relations"].toList().size();
                 elements.append(x);
             }
         const QJsonObject r{{"envoyes", b.envoyes}, {"recus", b.recus}, {"illisibles", b.illisibles},
