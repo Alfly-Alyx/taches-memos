@@ -1,20 +1,24 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Onglet Tâches ou Mémos : la liste, puis le champ d'ajout en bas.
+// Onglet Tâches ou Mémos : la liste, puis le champ d'ajout en bas. Il passe en
+// haut pendant la saisie si le clavier recouvre l'appli.
 Item {
     id: o
     property bool memos
     signal ouvrir(string id)
     signal menu(string id)
+    readonly property bool enHaut: clavier.recouvre && champ.activeFocus
+    // Hauteur de la liste que le clavier peut cacher.
+    readonly property real cache: enHaut ? Window.height * 0.4 : 0
 
     ListView {
         id: vue
-        anchors { top: parent.top; bottom: ajout.top; left: parent.left; right: parent.right }
+        anchors { fill: parent; topMargin: o.enHaut ? ajout.height : 0; bottomMargin: o.enHaut ? 0 : ajout.height }
         clip: true
         model: o.memos ? modeleMemos : modeleTaches
         topMargin: 8
-        bottomMargin: 8
+        bottomMargin: 8 + o.cache
         // Quelques lignes d'avance seulement : mémoire et processeur.
         cacheBuffer: 200
         reuseItems: true
@@ -71,24 +75,36 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: magasin.filtre ? L.t("Rien ne correspond au filtre.") : o.memos ? L.t("Notez une idée, un code, une adresse…") : L.t("Écrivez une tâche dans le champ du bas.")
+            text: magasin.filtre ? L.t("Rien ne correspond au filtre.") : o.memos ? L.t("Notez une idée, un code, une adresse…") : L.t("Écrivez une tâche dans le champ « Nouvelle tâche ».")
             color: Theme.discret
             font.pixelSize: Theme.petit + 1
         }
     }
     Rectangle {
         id: ajout
-        anchors.bottom: parent.bottom
+        y: o.enHaut ? 0 : parent.height - height
         width: parent.width
         height: 62
         color: Theme.fond
-        Rectangle { width: parent.width; height: 1; color: Theme.trait }
+        Rectangle { y: o.enHaut ? parent.height - 1 : 0; width: parent.width; height: 1; color: Theme.trait }
         function valider() {
             // Texte encore en cours de saisie au clavier : pris en compte.
             clavier.valider()
-            if (magasin.ajouter(o.memos ? "memo" : "task", champ.text))
-                vue.positionViewAtIndex(0, ListView.Contain)
+            const id = magasin.ajouter(o.memos ? "memo" : "task", champ.text)
             champ.clear()
+            if (id)
+                montrer(vue.model.rang(id))
+        }
+        // Le nouvel élément est visible, au-dessus du clavier.
+        function montrer(rang) {
+            if (rang < 0)
+                return
+            vue.forceLayout()
+            vue.positionViewAtIndex(rang, ListView.Contain)
+            const e = vue.itemAtIndex(rang)
+            const trop = e ? e.y + e.height - vue.contentY - (vue.height - o.cache) : 0
+            if (trop > 0)
+                vue.contentY += trop
         }
         Champ {
             id: champ

@@ -18,9 +18,16 @@ struct zwp_text_input_v3;
 /// bureau qui accepte un protocole connu de Qt (Plasma Mobile).
 class Clavier : public QObject {
     Q_OBJECT
+    /// Une saisie est en cours sur un bureau dont le clavier recouvre
+    /// l'appli : GNOME Shell mobile ne réduit pas la fenêtre, il la pousse
+    /// hors de l'écran si le curseur est trop bas. La saisie doit alors tenir
+    /// dans le haut de l'écran.
+    Q_PROPERTY(bool recouvre READ recouvre NOTIFY recouvreChange)
 public:
     explicit Clavier(QObject *parent = nullptr);
     ~Clavier() override;
+
+    bool recouvre() const { return m_recouvre; }
 
     /// Valide le texte proposé par le clavier et pas encore confirmé.
     Q_INVOKABLE void valider();
@@ -36,11 +43,15 @@ public:
     void entrer(bool dedans);
     void appliquer();
 
+signals:
+    void recouvreChange();
+
 protected:
     bool eventFilter(QObject *objet, QEvent *evenement) override;
 
 private:
     void lireEvenements();
+    void suivre();
     void actualiser(bool redemander);
     void envoyerEtat();
 
@@ -52,6 +63,11 @@ private:
     QString m_propose;
     QElapsedTimer m_demande;
     QTimer m_etat;
+    /// Bureau dont le clavier recouvre l'appli.
+    bool m_pousse = false;
+    bool m_recouvre = false;
+    /// Doigt posé : rien ne bouge avant qu'il se lève.
+    bool m_appui = false;
     bool m_dedans = false;
     bool m_actif = false;
 };

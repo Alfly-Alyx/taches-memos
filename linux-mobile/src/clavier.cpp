@@ -6,6 +6,7 @@
 #include <QEvent>
 #include <QFile>
 #include <QGuiApplication>
+#include <QScreen>
 #include <QInputMethod>
 #include <QInputMethodEvent>
 #include <dlfcn.h>
@@ -92,6 +93,13 @@ QVariant demander(QObject *o, Qt::InputMethodQuery quoi)
 
 Clavier::Clavier(QObject *parent) : QObject(parent)
 {
+    const QStringList bureau = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(u':');
+    const QSize ecran = QGuiApplication::primaryScreen()->size();
+    m_pousse = bureau.contains(u"GNOME") && !bureau.contains(u"Phosh") && qMin(ecran.width(), ecran.height()) < 600;
+    if (m_pousse) {
+        connect(qApp, &QGuiApplication::focusObjectChanged, this, &Clavier::suivre);
+        qApp->installEventFilter(this);
+    }
     if (!connexionDeQt || !QGuiApplication::platformName().startsWith(u"wayland")
         || !qEnvironmentVariableIsEmpty("QT_IM_MODULE") || qtLeConnait())
         return;
@@ -149,14 +157,44 @@ void Clavier::lireEvenements() { wl_display_dispatch_queue_pending(connexionDeQt
 bool Clavier::eventFilter(QObject *objet, QEvent *e)
 {
     // Un appui sur le champ déjà actif rouvre le clavier s'il a été replié.
-    if (objet->isWindowType() && (e->type() == QEvent::TouchEnd || e->type() == QEvent::MouseButtonRelease))
-        QTimer::singleShot(0, this, [this] { actualiser(true); });
+    if (!objet->isWindowType())
+        return false;
+    switch (e->type()) {
+    case QEvent::TouchBegin:
+    case QEvent::MouseButtonPress:
+        m_appui = true;
+        break;
+    case QEvent::TouchEnd:
+    case QEvent::TouchCancel:
+    case QEvent::MouseButtonRelease:
+        m_appui = false;
+        QTimer::singleShot(0, this, [this] {
+            suivre();
+            // La page a le temps de remonter le champ : le bureau reçoit
+            // tout de suite la bonne position du curseur.
+            QTimer::singleShot(m_pousse ? 50 : 0, this, [this] { actualiser(true); });
+        });
+        break;
+    default:
+        break;
+    }
     return false;
+}
+
+void Clavier::suivre()
+{
+    QObject *f = qGuiApp->focusObject();
+    const bool saisie = m_pousse && f && demander(f, Qt::ImEnabled).toBool() && !demander(f, Qt::ImReadOnly).toBool();
+    if (saisie == m_recouvre || (saisie && m_appui))
+        return;
+    m_recouvre = saisie;
+    emit recouvreChange();
 }
 
 void Clavier::entrer(bool dedans)
 {
     m_dedans = dedans;
+    m_appui = false;
     if (dedans) {
         actualiser(false);
         return;
@@ -175,8 +213,13 @@ void Clavier::actualiser(bool redemander)
     const bool nouveau = f != m_champ;
     if (nouveau)
         valider();
+    QObject *avant = m_champ;
     m_champ = f;
     const bool texte = f && demander(f, Qt::ImEnabled).toBool() && !demander(f, Qt::ImReadOnly).toBool();
+    if (texte && m_pousse && m_appui) {
+        m_champ = avant;
+        return;
+    }
     // L'appui qui vient d'activer le champ ne compte pas deux fois : certains
     // compositeurs replient le clavier à la seconde demande.
     const bool encore = redemander && !(m_demande.isValid() && m_demande.elapsed() < 400);

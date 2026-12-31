@@ -13,6 +13,10 @@ Flickable {
     onChampChanged: Qt.callLater(montrer)
     onCurseurChanged: Qt.callLater(montrer)
     onHeightChanged: Qt.callLater(montrer)
+    // Hauteur que le clavier peut cacher quand il recouvre l'appli.
+    readonly property real cache: clavier.recouvre ? Window.height * 0.55 : 0
+    bottomMargin: cache
+    onCacheChanged: Qt.callLater(() => { returnToBounds(); montrer() })
     function montrer() {
         let p = champ
         while (p && p !== contentItem)
@@ -23,7 +27,7 @@ Flickable {
         const marge = 26
         if (y - marge < contentY)
             contentY = Math.max(0, y - marge)
-        else if (y + curseur.height + marge > contentY + height)
-            contentY = Math.min(Math.max(0, contentHeight - height), y + curseur.height + marge - height)
+        else if (y + curseur.height + marge > contentY + height - cache)
+            contentY = Math.min(Math.max(0, contentHeight + cache - height), y + curseur.height + marge - height + cache)
     }
 }
