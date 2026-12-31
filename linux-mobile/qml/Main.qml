@@ -122,7 +122,7 @@ ApplicationWindow {
         focus: true
         titre: idListe ? L.t("Renommer la liste") : L.t("Nouvelle liste")
         function valider() {
-            Qt.inputMethod.commit()
+            clavier.valider()
             if (idListe)
                 magasin.renommerListe(idListe, nomListe.text)
             else

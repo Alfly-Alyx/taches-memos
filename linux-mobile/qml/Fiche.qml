@@ -17,7 +17,7 @@ Page {
         attente.stop()
         if (!existe)
             return
-        Qt.inputMethod.commit()
+        clavier.valider()
         if (titre.text.trim() && titre.text !== e.titre)
             magasin.changer(elementId, "title", titre.text)
         if (note.text !== e.note)
@@ -130,7 +130,7 @@ Page {
                 visible: !!f.e.tache
                 width: parent.width
                 placeholderText: L.t("Ajouter une étape")
-                onAccepted: { Qt.inputMethod.commit(); magasin.ajouterEtape(f.elementId, text); clear() }
+                onAccepted: { clavier.valider(); magasin.ajouterEtape(f.elementId, text); clear() }
             }
             Sous { visible: !!f.e.tache; text: L.t("Note") }
             Item { visible: !f.e.tache; width: 1; height: 12 }

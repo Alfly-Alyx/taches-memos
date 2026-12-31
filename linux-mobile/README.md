@@ -20,9 +20,9 @@ certificats auto-signés.
 
 | Système | Paquet |
 |---|---|
-| PureOS Crimson et Dawn, Mobian, Debian 12 et suivants | `sudo apt install ./taches-memos-mobile_0.1.0-1_arm64.deb` |
-| Fedora | `sudo dnf install ./taches-memos-mobile-0.1.0-1.aarch64.rpm` |
-| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.1.0-1.aarch64.rpm` |
+| PureOS Crimson et Dawn, Mobian, Debian 12 et suivants | `sudo apt install ./taches-memos-mobile_0.1.1-1_arm64.deb` |
+| Fedora | `sudo dnf install ./taches-memos-mobile-0.1.1-1.aarch64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.1.1-1.aarch64.rpm` |
 
 Puis Menu › Paramètres › Connecter un compte, avec les mêmes réglages que sur
 Android ou Windows, pseudo compris. Le mot de passe est gardé dans le
@@ -33,7 +33,7 @@ trousseau du système. Les données sont dans `~/.local/share/taches-memos`.
 Paquets ARM64, avec Docker : `paquets/compiler.sh`.
 
 Sur le téléphone ou un PC, il faut Qt 6.2 ou plus récent, libssh2, OpenSSL 3,
-libargon2 et libsecret :
+libargon2, libsecret et wayland-client :
 
 ```
 cmake -S . -B build && cmake --build build && build/essais
@@ -66,9 +66,9 @@ other task services and self-signed certificates.
 
 | System | Package |
 |---|---|
-| PureOS Crimson and Dawn, Mobian, Debian 12 and later | `sudo apt install ./taches-memos-mobile_0.1.0-1_arm64.deb` |
-| Fedora | `sudo dnf install ./taches-memos-mobile-0.1.0-1.aarch64.rpm` |
-| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.1.0-1.aarch64.rpm` |
+| PureOS Crimson and Dawn, Mobian, Debian 12 and later | `sudo apt install ./taches-memos-mobile_0.1.1-1_arm64.deb` |
+| Fedora | `sudo dnf install ./taches-memos-mobile-0.1.1-1.aarch64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./taches-memos-mobile-0.1.1-1.aarch64.rpm` |
 
 Then Menu › Settings › Connect an account, with the same settings as on
 Android or Windows, including the nickname. The password is kept in the system
@@ -78,8 +78,8 @@ keyring. Data is stored in `~/.local/share/taches-memos`.
 
 ARM64 packages, with Docker: `paquets/compiler.sh`.
 
-On the phone or a PC, you need Qt 6.2 or later, libssh2, OpenSSL 3, libargon2
-and libsecret:
+On the phone or a PC, you need Qt 6.2 or later, libssh2, OpenSSL 3, libargon2,
+libsecret and wayland-client:
 
 ```
 cmake -S . -B build && cmake --build build && build/essais

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19)
-project(taches-memos-mobile VERSION 0.1.0 LANGUAGES CXX)
+project(taches-memos-mobile VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,9 +25,22 @@ target_include_directories(coeur PUBLIC src)
 target_link_libraries(coeur PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Sql PkgConfig::DEPS)
 target_compile_options(coeur PRIVATE -Wall -Wextra)
 
-add_executable(taches-memos-mobile src/main.cpp src/apparence.cpp src/apparence.h src/clavier.cpp ressources.qrc)
+# Clavier à l'écran : protocole Wayland text-input v3.
+pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
+find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+set(TI ${CMAKE_CURRENT_BINARY_DIR}/text-input-unstable-v3)
+set(TI_XML ${CMAKE_CURRENT_SOURCE_DIR}/protocoles/text-input-unstable-v3.xml)
+add_custom_command(OUTPUT ${TI}-client-protocol.h ${TI}-protocol.c DEPENDS ${TI_XML}
+  COMMAND ${WAYLAND_SCANNER} client-header ${TI_XML} ${TI}-client-protocol.h
+  COMMAND ${WAYLAND_SCANNER} private-code ${TI_XML} ${TI}-protocol.c)
+
+add_executable(taches-memos-mobile src/main.cpp src/apparence.cpp src/apparence.h src/clavier.cpp src/clavier.h
+  ${TI}-client-protocol.h ${TI}-protocol.c ressources.qrc)
 target_compile_definitions(taches-memos-mobile PRIVATE VERSION_APPLI="${PROJECT_VERSION}")
-target_link_libraries(taches-memos-mobile PRIVATE coeur Qt6::DBus Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(taches-memos-mobile PRIVATE coeur Qt6::DBus Qt6::Qml Qt6::Quick Qt6::QuickControls2
+  PkgConfig::WAYLAND ${CMAKE_DL_LIBS})
+target_include_directories(taches-memos-mobile PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_options(taches-memos-mobile PRIVATE -Wl,--export-dynamic-symbol=wl_display_connect)
 
 set(ID io.github.alfly_alyx.taches_memos)
 install(TARGETS taches-memos-mobile DESTINATION ${CMAKE_INSTALL_BINDIR})
