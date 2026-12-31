@@ -1,0 +1,26 @@
+<RCC>
+  <qresource prefix="/">
+    <file>qml/Main.qml</file>
+    <file>qml/Theme.qml</file>
+    <file>qml/Icone.qml</file>
+    <file>qml/Rond.qml</file>
+    <file>qml/Pastille.qml</file>
+    <file>qml/Bouton.qml</file>
+    <file>qml/Champ.qml</file>
+    <file>qml/Panneau.qml</file>
+    <file>qml/LigneMenu.qml</file>
+    <file>qml/Entete.qml</file>
+    <file>qml/BoutonIcone.qml</file>
+    <file>qml/ListeElements.qml</file>
+    <file>qml/LigneElement.qml</file>
+    <file>qml/Fiche.qml</file>
+    <file>qml/Volet.qml</file>
+    <file>qml/Parametres.qml</file>
+    <file>qml/Connexion.qml</file>
+    <file>qml/Calendrier.qml</file>
+    <file>qml/MenuElement.qml</file>
+    <file>qml/qmldir</file>
+    <file>qml/icones.otf</file>
+    <file>traductions/en.json</file>
+  </qresource>
+</RCC>
