@@ -23,7 +23,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   // Lancé par le Planificateur de Windows ou par la désinstallation : pas de
   // fenêtre.
-  const std::wstring options = command_line;
+  std::wstring options = command_line;
+  // Selon le mode de lancement, Windows ajoute une espace à la fin.
+  options.erase(options.find_last_not_of(L' ') + 1);
   if (options == rappels::kOptionDeclencher || options == rappels::kOptionRetirer) {
     int code = EXIT_SUCCESS;
     try {
