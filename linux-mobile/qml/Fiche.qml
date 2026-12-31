@@ -24,7 +24,7 @@ Page {
             magasin.changer(elementId, "body", note.text)
     }
     function recharger() {
-        if (!existe)
+        if (e.id === undefined)
             return
         if (!titre.activeFocus && titre.text !== e.titre)
             titre.text = e.titre
@@ -67,10 +67,11 @@ Page {
             x: 18
             width: parent.width - 36
             Row {
-                width: parent.width
+                // Le rond s'aligne sur le bord des autres blocs.
+                x: rond.visible ? -14 : 0
+                width: parent.width - x
                 Rond {
                     id: rond
-                    x: -14
                     visible: !!f.e.tache
                     taille: 26
                     coche: !!f.e.faite

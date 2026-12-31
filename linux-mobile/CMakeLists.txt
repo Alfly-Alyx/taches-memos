@@ -25,7 +25,7 @@ target_include_directories(coeur PUBLIC src)
 target_link_libraries(coeur PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Sql PkgConfig::DEPS)
 target_compile_options(coeur PRIVATE -Wall -Wextra)
 
-add_executable(taches-memos-mobile src/main.cpp src/clavier.cpp ressources.qrc)
+add_executable(taches-memos-mobile src/main.cpp src/apparence.cpp src/apparence.h src/clavier.cpp ressources.qrc)
 target_compile_definitions(taches-memos-mobile PRIVATE VERSION_APPLI="${PROJECT_VERSION}")
 target_link_libraries(taches-memos-mobile PRIVATE coeur Qt6::DBus Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Tasks and memos
+Name[fr]=Tâches et mémos
+GenericName=Task list
+GenericName[fr]=Liste de tâches
+Comment=Tasks and memos, synced and encrypted
+Comment[fr]=Tâches et mémos, synchronisés et chiffrés
+Exec=taches-memos-mobile
+Icon=io.github.alfly_alyx.taches_memos
+Terminal=false
+Categories=Office;ProjectManagement;Qt;
+Keywords=todo;task;memo;note;
+Keywords[fr]=tâche;mémo;note;liste;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;

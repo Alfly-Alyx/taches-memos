@@ -7,7 +7,7 @@ QtObject {
     readonly property string icones: police.name
 
     property SystemPalette systeme: SystemPalette {}
-    readonly property bool sombre: systeme.window.hslLightness < 0.5
+    readonly property bool sombre: apparence.connu ? apparence.sombre : systeme.window.hslLightness < 0.5
 
     readonly property color fond: sombre ? "#19191B" : "#FFFFFF"
     readonly property color volet: sombre ? "#131315" : "#F7F7F5"

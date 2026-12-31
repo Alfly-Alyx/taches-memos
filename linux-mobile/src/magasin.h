@@ -48,7 +48,7 @@ public:
     QStringList taches(bool terminees) const;
     QStringList memos() const;
     const Ligne *element(const QString &id) const;
-    QVariantMap apercu(const QString &id) const;
+    Q_INVOKABLE QVariantMap apercu(const QString &id) const;
 
     Q_INVOKABLE void choisirPlanifie();
     Q_INVOKABLE QVariantMap fiche(const QString &id) const;
