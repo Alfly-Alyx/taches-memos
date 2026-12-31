@@ -47,7 +47,7 @@ jobs:
       # tient mal dans les 7 Go de ces machines.
       - name: Moteur d'IA
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/petit.gguf" https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf
+          curl -fsSL --retry 5 --retry-delay 20 -o "$RUNNER_TEMP/petit.gguf" https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf
           LLAMA_EMBARQUE_LIB="$APP/Contents/Frameworks/llama_embarque.framework/llama_embarque" \
           MODELE_GGUF="$RUNNER_TEMP/petit.gguf" \
             flutter test test_mesures/moteur_test.dart
