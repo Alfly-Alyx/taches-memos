@@ -7,6 +7,9 @@ Microsoft To Do and Vikunja, with **built-in AI** (no data sent to an online
 AI service, no external software) and file-based sync to a storage you
 control (SFTP first).
 
+A separate, lighter app **without AI** exists for **Linux phones** (Librem 5,
+PureOS, Mobian…): see [linux-mobile](linux-mobile/README.md).
+
 The app follows the system language: **French or English**.
 
 > **Pre-release.** There is no 1.0 yet: every published version is a test

@@ -7,6 +7,9 @@ simple dans l'esprit de Microsoft To Do et de Vikunja, avec une **IA intégrée*
 (aucune donnée envoyée à un service d'IA en ligne, aucun logiciel
 externe) et une synchronisation par fichiers sur un espace que vous contrôlez (SFTP en priorité).
 
+Une appli séparée, plus légère et **sans IA**, existe pour les **téléphones
+Linux** (Librem 5, PureOS, Mobian…) : voir [linux-mobile](linux-mobile/README.md).
+
 > **Préversion.** Il n'y a pas encore de version 1.0 : toutes les versions
 > publiées sont des versions de test (suffixe `-test`, dernière en date
 > [v0.3.10-test](https://github.com/Alfly-Alyx/taches-memos/releases)).
@@ -457,6 +460,7 @@ lib/
   ui/         Écrans (téléphone et PC)
 packages/
   llama_embarque/  llama.cpp compilé dans l'appli (C + FFI)
+linux-mobile/ Appli Linux mobile (Qt, QML et C++), même format de synchronisation
 ```
 
 L'architecture complète et les étapes suivantes sont décrites dans
