@@ -30,7 +30,7 @@ Page {
                 Para { topPadding: 4; text: synchro.enCours ? L.t("Synchronisation en cours…") : L.t("Dernière réussite : %1").arg(synchro.derniere) }
                 Para { visible: text; topPadding: 6; text: synchro.erreur; color: Theme.danger }
                 Item { width: 1; height: 10 }
-                LigneMenu { icone: "synchro"; enabled: !synchro.enCours; opacity: enabled ? 1 : 0.5; texte: L.t("Synchroniser maintenant"); onAppui: synchro.synchroniser() }
+                LigneMenu { icone: "synchro"; enabled: !synchro.enCours; opacity: enabled ? 1 : 0.5; texte: L.t("Synchroniser maintenant"); onAppui: synchro.synchroniser(true) }
                 LigneMenu { icone: "modifier"; enabled: !synchro.enCours; opacity: enabled ? 1 : 0.5; texte: L.t("Modifier le mot de passe"); onAppui: { mdp.clear(); nouveauMdp.message = ""; nouveauMdp.open(); mdp.forceActiveFocus() } }
                 LigneMenu { icone: "fermer"; danger: true; enabled: !synchro.enCours; opacity: enabled ? 1 : 0.5; texte: L.t("Déconnecter cet appareil"); onAppui: deconnexion.open() }
             }

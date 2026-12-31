@@ -131,6 +131,7 @@
  "Trier": "Sort",
  "Trier les tâches": "Sort tasks",
  "Trousseau de mots de passe du système indisponible : %1": "System password keyring unavailable: %1",
+ "Trousseau de mots de passe verrouillé : ouvrez-le pour synchroniser.": "Password keyring locked: open it to sync.",
  "Tâche": "Task",
  "Tâches (%1)": "Tasks (%1)",
  "Tâches et mémos": "Tasks and memos",

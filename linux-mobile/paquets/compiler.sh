@@ -13,6 +13,6 @@ SORTIE=${1:-$ICI/../build/linux-mobile}
 ARCH=${2:-arm64}
 mkdir -p "$SORTIE"
 SORTIE=$(cd "$SORTIE" && pwd)
-exec docker run --rm --platform "linux/$ARCH" $OPTIONS_DOCKER \
+exec ${DOCKER:-docker} run --rm --platform "linux/$ARCH" $OPTIONS_DOCKER \
   -v "$ICI:/source:ro" -v "$SORTIE:/sortie" -v "taches-memos-compilation-$ARCH:/compilation" \
   "${IMAGE:-ubuntu:22.04}" sh /source/paquets/dans-conteneur.sh

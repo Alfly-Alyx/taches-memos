@@ -6,7 +6,7 @@ export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 if [ ! -f /etapes-faites ]; then
   apt-get update -q
   apt-get install -qy --no-install-recommends g++ cmake ninja-build pkg-config rpm file \
-    qt6-base-dev qt6-declarative-dev libgl-dev libssh2-1-dev libssl-dev \
+    qt6-base-dev qt6-declarative-dev libqt6opengl6-dev libgl-dev libssh2-1-dev libssl-dev \
     libargon2-dev libsecret-1-dev libqt6sql6-sqlite
   touch /etapes-faites
 fi
