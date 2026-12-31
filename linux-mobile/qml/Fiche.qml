@@ -239,7 +239,7 @@ Page {
         id: selecteur
         property bool attente
         function montrer() { f.enregistrer(); recherche.clear(); open() }
-        titre: attente ? L.t("À faire avant cette tâche") : f.e.tache ? L.t("Lier un mémo") : L.t("Lier une tâche")
+        titre: selecteur.attente ? L.t("À faire avant cette tâche") : f.e.tache ? L.t("Lier un mémo") : L.t("Lier une tâche")
         Champ { id: recherche; x: 18; width: parent.width - 36; placeholderText: L.t("Chercher") }
         Item { width: 1; height: 8 }
         Repeater {

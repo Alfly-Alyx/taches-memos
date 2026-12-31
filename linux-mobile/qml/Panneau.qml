@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Templates as T
 
-// Panneau qui monte du bas, par-dessus l'écran. Toucher à côté le ferme.
+// Panneau qui monte du bas, par-dessus l'écran. Toucher à côté le ferme. Il
+// passe en haut pendant une saisie si le clavier recouvre l'appli.
 Popup {
     id: p
     property string titre
@@ -10,7 +11,8 @@ Popup {
     parent: T.Overlay.overlay
     x: 0
     width: parent ? parent.width : 0
-    y: parent ? parent.height - height : 0
+    readonly property bool enHaut: clavier.recouvre && visible
+    y: enHaut || !parent ? 0 : parent.height - height
     height: Math.min(defile.contentHeight + 28, parent ? parent.height * 0.88 : 0)
     padding: 0
     modal: true
@@ -20,7 +22,7 @@ Popup {
     background: Rectangle {
         color: Theme.carte
         radius: 18
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 18; color: parent.color }
+        Rectangle { y: p.enHaut ? 0 : parent.height - height; width: parent.width; height: 18; color: parent.color }
     }
     enter: Transition {
         NumberAnimation { property: "y"; from: p.parent ? p.parent.height : 0; duration: 180; easing.type: Easing.OutCubic }
