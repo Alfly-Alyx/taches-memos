@@ -62,6 +62,14 @@ jobs:
           pkill -x "$nom"
           grep -q premier_affichage sortie/journal-macos.txt
           ! grep '"e":"erreur"' sortie/journal-macos.txt
+      # Mise au point : captures lisibles dans le journal de la compilation.
+      - name: Captures dans le journal
+        if: always()
+        run: |
+          for f in sortie/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out "$RUNNER_TEMP/c.jpg" >/dev/null
+            echo "CAPTURE $f"; base64 -i "$RUNNER_TEMP/c.jpg" | fold -w 200; echo "FIN"
+          done
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -103,6 +111,14 @@ jobs:
           find "$donnees" -path '*journal*' -type f -exec cat {} + | tee sortie/journal-ios.txt
           grep -q premier_affichage sortie/journal-ios.txt
           ! grep '"e":"erreur"' sortie/journal-ios.txt
+      # Mise au point : captures lisibles dans le journal de la compilation.
+      - name: Captures dans le journal
+        if: always()
+        run: |
+          for f in sortie/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out "$RUNNER_TEMP/c.jpg" >/dev/null
+            echo "CAPTURE $f"; base64 -i "$RUNNER_TEMP/c.jpg" | fold -w 200; echo "FIN"
+          done
       - uses: actions/upload-artifact@v6
         if: always()
         with:
