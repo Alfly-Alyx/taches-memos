@@ -201,8 +201,8 @@ qreal Clavier::hauteur() const
     // suggestions. Ailleurs, le cas le plus haut : 10 colonnes et suggestions.
     static const bool lms = qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(u"LinuxMobileShell");
     const qreal touches = e.width() * 4 / (lms ? 11.5 : 10);
-    const qreal barre = 18; // barre du bas, hors de la fenêtre
-    return qMin((lms ? 8 : 44) + (e.width() > e.height() ? touches / 1.5 : touches * 1.5), e.height() * 0.55 - barre);
+    const qreal barre = 18; // barre du bas de l'écran, la fenêtre passe dessous
+    return qMin(barre + (lms ? 8 : 44) + (e.width() > e.height() ? touches / 1.5 : touches * 1.5), e.height() * 0.55);
 }
 
 void Clavier::entrer(bool dedans)
