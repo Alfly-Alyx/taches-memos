@@ -284,6 +284,11 @@ flutter test
 flutter run -d windows
 ```
 
+macOS and iOS: a Mac with an Apple chip, Xcode and CMake, after
+`flutter config --enable-macos-arm64-only`. On iPhone, the AI needs 8 GB
+of memory (iPhone 15 Pro, 16 and later) and only works while the app is
+open. No reminders or built-in updates on these two systems yet.
+
 Interface texts are written in French in the code as `tr('…')`; the English
 translation is in `lib/l10n/en.dart`, and `test/l10n_test.dart` checks that
 every text has one. Screenshots: `flutter test test_shots --update-goldens`
