@@ -4,7 +4,7 @@ import QtQuick
 Item {
     id: rond
     property bool coche
-    property int taille: 22
+    property int taille: 18
     signal bascule()
     implicitWidth: 54
     implicitHeight: Theme.cible
@@ -18,13 +18,13 @@ Item {
         height: width
         radius: width / 2
         color: rond.coche ? Theme.accent : "transparent"
-        border.width: rond.coche ? 0 : 1.6
-        border.color: Theme.pale
+        border.width: 1.5
+        border.color: rond.coche ? Theme.accent : Theme.pale
         Icone {
             anchors.centerIn: parent
             visible: rond.coche
             nom: "coche"
-            taille: rond.taille * 0.72
+            taille: rond.taille - 6
             color: Theme.surAccent
         }
     }

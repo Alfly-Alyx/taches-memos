@@ -12,6 +12,8 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QFont>
+#include <QFontDatabase>
 #include <QScreen>
 #include <QStandardPaths>
 
@@ -29,6 +31,13 @@ int main(int argc, char **argv)
         qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
 
     Langue::charger();
+    // Même police que l'appli Android et Windows.
+    for (const char *f : {"Inter-Regular", "Inter-Medium", "Inter-SemiBold", "InterDisplay-SemiBold"})
+        QFontDatabase::addApplicationFont(QString(":/qml/polices/%1.ttf").arg(f));
+    QFont police("Inter");
+    police.setPixelSize(14);
+    police.setLetterSpacing(QFont::AbsoluteSpacing, -0.1);
+    app.setFont(police);
     // Style de base de Qt : le plus léger, les couleurs sont dans Theme.qml.
     QQuickStyle::setStyle("Basic");
 

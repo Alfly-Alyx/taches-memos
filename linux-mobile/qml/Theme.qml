@@ -23,9 +23,13 @@ QtObject {
     readonly property color surAccent: sombre ? "#111114" : "#FFFFFF"
     readonly property color danger: sombre ? "#F0776D" : "#D1453B"
 
-    readonly property int petit: 13
-    readonly property int normal: 15
-    readonly property int grand: 20
+    readonly property color survol: sombre ? "#232326" : "#F2F2EF"
+    readonly property color choisi: sombre ? "#2A2A2F" : "#EBEBE7"
+
+    readonly property int petit: 12
+    readonly property int moyen: 14
+    readonly property int normal: 16
+    readonly property int grand: 17
     // Zone touchable minimale.
-    readonly property int cible: 46
+    readonly property int cible: 48
 }

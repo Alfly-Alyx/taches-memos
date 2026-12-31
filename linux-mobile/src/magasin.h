@@ -14,6 +14,11 @@ class Magasin : public QObject {
     Q_PROPERTY(bool planifie MEMBER m_planifie NOTIFY change)
     Q_PROPERTY(QString titre READ titre NOTIFY change)
     Q_PROPERTY(QString filtre MEMBER m_filtre WRITE filtrer NOTIFY change)
+    /// Importances gardées par le filtre : un bit par niveau (1 << importance).
+    Q_PROPERTY(int filtreImportance MEMBER m_filtreImportance WRITE filtrerImportance NOTIFY change)
+    /// Période de la vue Planifié : 0 en retard, 1 aujourd'hui, 2 demain,
+    /// 3 cette semaine, 4 plus tard ; -1 : toutes.
+    Q_PROPERTY(int periode MEMBER m_periode WRITE choisirPeriode NOTIFY change)
     Q_PROPERTY(bool parPriorite MEMBER m_parPriorite WRITE trierParPriorite NOTIFY change)
     Q_PROPERTY(bool montrerTerminees MEMBER m_montrerTerminees WRITE montrerTerminees NOTIFY change)
     Q_PROPERTY(int nbTaches READ nbTaches NOTIFY change)
@@ -29,9 +34,9 @@ public:
 
     int revision() const { return m_revision; }
     QString titre() const;
-    int nbTaches() const { return int(taches(false).size()); }
+    int nbTaches() const { return int(taches(false, false).size()); }
     int nbTerminees() const { return int(taches(true).size()); }
-    int nbMemos() const { return int(memos().size()); }
+    int nbMemos() const { return int(memos(false).size()); }
     int nbPlanifie() const;
     int nbTout() const { return nbOuvertes({}); }
     QVariantList listes() const;
@@ -39,14 +44,18 @@ public:
 
     void choisirListe(const QString &id);
     void filtrer(const QString &texte);
+    void filtrerImportance(int bits);
+    void choisirPeriode(int p);
     void trierParPriorite(bool oui);
     void montrerTerminees(bool oui);
 
     /// Relit la base, après une synchronisation.
     void relire();
     /// Identifiants affichés, dans l'ordre.
-    QStringList taches(bool terminees) const;
-    QStringList memos() const;
+    QStringList taches(bool terminees, bool filtre = true) const;
+    QStringList memos(bool filtre = true) const;
+    static int periodeDe(const QString &echeance);
+    static QString nomPeriode(int periode);
     const Ligne *element(const QString &id) const;
     Q_INVOKABLE QVariantMap apercu(const QString &id) const;
 
@@ -57,7 +66,8 @@ public:
     /// list_id. `undefined` ou `null` efface la valeur.
     Q_INVOKABLE void changer(const QString &id, const QString &champ, const QVariant &valeur);
     Q_INVOKABLE void basculerFaite(const QString &id);
-    Q_INVOKABLE void supprimer(const QString &id);
+    Q_INVOKABLE void supprimer(const QString &id) { supprimerTous({id}); }
+    Q_INVOKABLE void supprimerTous(const QStringList &ids);
     Q_INVOKABLE void annulerSuppression();
     /// La dernière suppression n'est plus annulable.
     Q_INVOKABLE void oublierSuppression();
@@ -118,6 +128,8 @@ private:
     bool m_planifie = false;
     QString m_filtre;
     QStringList m_mots;
+    int m_filtreImportance = 0;
+    int m_periode = -1;
     bool m_parPriorite = true;
     bool m_montrerTerminees = false;
     /// Dernière suppression, annulable : (table, identifiant).

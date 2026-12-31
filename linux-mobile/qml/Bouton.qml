@@ -7,9 +7,9 @@ Button {
     property bool plein
     property bool danger
     readonly property color encre: plein ? Theme.surAccent : danger ? Theme.danger : Theme.accent
-    implicitHeight: 44
-    leftPadding: 18
-    rightPadding: 18
+    implicitHeight: 46
+    leftPadding: 16
+    rightPadding: 16
     opacity: enabled ? 1 : 0.45
     contentItem: Item {
         implicitWidth: r.width
@@ -17,12 +17,12 @@ Button {
             id: r
             anchors.centerIn: parent
             spacing: 8
-            Icone { visible: b.icone; nom: b.icone; taille: 20; color: b.encre; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: b.text; color: b.encre; font.pixelSize: Theme.normal; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+            Icone { visible: b.icone; nom: b.icone; taille: 18; color: b.encre; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: b.text; color: b.encre; font.pixelSize: Theme.moyen; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
         }
     }
     background: Rectangle {
-        radius: 10
+        radius: 8
         color: b.plein ? (b.down ? Qt.darker(Theme.accent, 1.12) : Theme.accent) : (b.down ? Theme.tuileAppui : "transparent")
         border.width: b.plein || b.flat ? 0 : 1
         border.color: Theme.trait
